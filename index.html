@@ -91,6 +91,9 @@ body.lifting .trash{display:flex}
 .phai{position:absolute;left:0;top:0;font-size:10px;line-height:16px;background:var(--acc);color:#fff;padding:0 4px;border-radius:0 0 6px 0}
 .tray{border:1px dashed var(--line);border-radius:8px;padding:8px;margin-bottom:8px}
 .goodrow{display:flex;gap:6px;align-items:center;margin-top:6px}
+.goodrow .gchk{flex:none;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.goodrow .gchk input{flex:none;width:18px;height:18px;padding:0;margin:0}
+.goodrow .gcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .goodrow img{width:40px;height:40px;object-fit:cover;border-radius:4px;flex:none}
 .goodrow input,.goodrow select{flex:1;min-width:0;font:inherit;font-size:13px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 .ph{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -178,6 +181,16 @@ body.picking .issue .photos{margin-top:2px}
 .pv .pb button{margin:0}
 .pv .pm{color:#ddd;font-size:12px;margin-top:6px;min-height:16px}
 .addph{display:inline-flex;width:40px;height:40px;align-items:center;justify-content:center;border:1px dashed var(--acc);border-radius:6px;color:var(--acc);font-size:18px;cursor:pointer}
+.itp .itcur{font-size:15px;padding:6px 0}
+.itpanel{display:none;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:8px}
+.itpanel.open{display:block}
+.itlist{max-height:40vh;overflow-y:auto;margin:6px 0}
+.itrow{display:block;width:100%;text-align:left;margin:0 0 4px;padding:8px 10px;font-size:14px;background:transparent;border:1px solid var(--line);color:inherit;border-radius:6px}
+.itrow.on{border-color:var(--acc);color:var(--acc)}
+.edclose{display:block;width:100%;margin-top:10px}
+.fxc{margin:6px 0 2px;font-size:12px;color:var(--muted,#999);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fxc .fxb{margin:0;padding:4px 10px;font-size:13px;border-radius:14px;background:transparent;border:1px solid var(--line);color:inherit;width:auto}
+.fxc .fxb.on{border-color:var(--acc);color:var(--acc)}
 </style>
 </head>
 <body>
@@ -198,7 +211,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 41;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 42;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -246,15 +259,36 @@ function opts(list, cur) { return list.map(([v, l]) => '<option value="' + esc(v
 function itemOpts(cur) { return '<option value="">（項目なし）</option>' + (last.items || []).map(i => '<option value="' + esc(i.id) + '"' + (i.id === cur ? ' selected' : '') + '>' + esc(i.name) + '</option>').join(''); }
 function fixesOf(item) { const i = (last.items || []).find(x => x.id === item); return i ? (i.fixes || []) : []; }
 // 是正指示：登録の選択肢＋「自分で入力する」。入力欄は「自分で入力する」を選んだとき（または登録がない・登録と違う文のとき）だけ出す（11/5 鶴岡）
-function fixOpts(item, kz, custom) {
+// 42（12/4 鶴岡）：是正指示は入力欄1つだけ。登録の是正指示は欄の下に「候補」として並べ、押すと欄に入る（選ぶ欄と「自分で入力する」はやめた）
+function fixOpts(item, kz, custom, id) {
   const f = fixesOf(item);
   if (!f.length) return '';
-  return '<label>是正指示</label><select onchange="pickFix(this)" data-item="' + esc(item) + '"><option value="">（選ばない）</option>'
-    + f.map(x => '<option value="' + esc(x.id) + '"' + (x.id === kz && !custom ? ' selected' : '') + '>' + esc(x.title) + '</option>').join('')
-    + '<option value="__own"' + (custom ? ' selected' : '') + '>✏️ 自分で入力する</option></select>';
+  return '<div class="fxc">候補：' + f.map(x => '<button type="button" class="fxb' + (x.id === kz && !custom ? ' on' : '') + '" onclick="pickFix(\'' + (id || '') + '\',\'' + esc(item) + '\',\'' + esc(x.id) + '\')">' + esc(x.title) + '</button>').join('') + '</div>';
 }
 function isCustomFix(item, kz, fix) { const f = fixesOf(item); if (!f.length || !fix) return !f.length; const x = f.find(y => y.id === kz); return !x || x.how !== fix; }
 const FROM = { '記録書': '記録書', '改善策': '登録', 'AI案': 'AI案', 'AI案（確認済）': 'AI案・確認済', '改善策（確認画面）': '登録', '確認画面': '手入力' };
+// 42（12/4 鶴岡）：項目は全部を並べる選択画面をやめる。今の項目と、指摘の文に近い候補3つを並べ、ほかは「ほかの項目から選ぶ」で検索して選ぶ
+function bigrams(t) { t = String(t || '').normalize('NFKC').replace(/[\s（）()・、。：:\/]/g, ''); const a = new Set(); for (let i = 0; i < t.length - 1; i++) a.add(t.slice(i, i + 2)); return a; }
+function itemCands(text, cur) {
+  const b = bigrams(text);
+  return (last.items || []).filter(i => i.id !== cur).map(i => { let n = 0; bigrams(i.name).forEach(g => { if (b.has(g)) n++; }); return [n, i]; })
+    .filter(x => x[0] >= 2).sort((a, b2) => b2[0] - a[0]).slice(0, 3).map(x => x[1]);
+}
+function itemPicker(k, cur, text) {
+  const c = itemCands(text, cur);
+  return '<div class="itp"><div class="itcur">' + (esc(itemName(cur)) || '（項目なし）') + '</div>'
+    + (c.length ? '<div class="fxc">候補：' + c.map(i => '<button type="button" class="fxb" onclick="setp(\'' + k + '\',\'item\',\'' + esc(i.id) + '\')">' + esc(i.name) + '</button>').join('') + '</div>' : '')
+    + '<button type="button" class="sec small" onclick="toggle(\'ip' + k + '\');setTimeout(()=>{const q=document.getElementById(\'iq-' + k + '\');if(q)q.focus();},50)">ほかの項目から選ぶ</button>'
+    + '<div class="itpanel" id="ed-ip' + k + '"><input type="text" id="iq-' + k + '" placeholder="言葉で探す（例：金物、釘）" oninput="itFilter(\'' + k + '\',this.value)">'
+    + '<div class="itlist" id="il-' + k + '">' + itemList(k, cur, '') + '</div>'
+    + '<button type="button" class="sec small" onclick="toggle(\'ip' + k + '\')">閉じる</button></div></div>';
+}
+function itemList(k, cur, q) {
+  q = String(q || '').normalize('NFKC').trim();
+  const list = [{ id: '', name: '（項目なし）' }].concat(last.items || []).filter(i => !q || String(i.name).normalize('NFKC').indexOf(q) >= 0);
+  return list.map(i => '<button type="button" class="itrow' + (i.id === cur ? ' on' : '') + '" onclick="openSet.delete(\'ip' + k + '\');setp(\'' + k + '\',\'item\',\'' + esc(i.id) + '\')">' + esc(i.name) + '</button>').join('') || '<div class="l2">当たる項目がありません</div>';
+}
+function itFilter(k, q) { const s0 = last.shiteki.find(x => x.id === k); const cur = s0 ? ((pend[k] || {}).item ?? s0.itemId) : ''; const el = document.getElementById('il-' + k); if (el) el.innerHTML = itemList(k, cur, q); }
 function itemName(id) { const i = (last.items || []).find(x => x.id === id); return i ? i.name : ''; }
 
 function render(d) {
@@ -326,11 +360,12 @@ function issueHtml(s, isMemo) {   // isMemo：申し送り（内容・写真・�
       + '<div class="edit" id="ed-' + k + '">'
       + (isMemo ? '' : '<label>報告書に出す文</label><input type="text" value="' + esc(v.rtext || s.text) + '" onchange="setp(\'' + k + '\',\'rtext\',this.value)" oninput="setq(\'' + k + '\',\'rtext\',this.value)">')
       + '<label>種別</label><select onchange="setp(\'' + k + '\',\'kind\',this.value)">' + opts(KINDS.map(x => [x, x]), v.kind) + '</select>'
-      + (isMemo ? '' : '<label>項目</label><select onchange="setp(\'' + k + '\',\'item\',this.value)">' + itemOpts(v.item) + '</select>'
+      + (isMemo ? '' : '<label>項目</label>' + itemPicker(k, v.item, (v.rtext || '') + ' ' + (s.text || '') + ' ' + (s.place || ''))
       + '<label>か所数</label><select onchange="setp(\'' + k + '\',\'places\',this.value)">' + opts(PLACES, v.places) + '</select>'
-      + fixOpts(v.item, v.kz, isCustomFix(v.item, v.kz, v.fix)).replace('pickFix(this)', 'pickFix(this,\'' + k + '\')')
-      + '<div class="fixin' + (isCustomFix(v.item, v.kz, v.fix) ? ' open' : '') + '" id="fi-' + k + '"><label>' + (fixesOf(v.item).length ? '是正指示（入力）' : '是正指示') + '</label><input type="text" id="fx-' + k + '" value="' + esc(v.fix) + '" onchange="setp(\'' + k + '\',\'fix\',this.value)" oninput="setq(\'' + k + '\',\'fix\',this.value)"></div>')
+      + '<div class="fixin open" id="fi-' + k + '"><label>是正指示</label><input type="text" id="fx-' + k + '" value="' + esc(v.fix) + '" onchange="fixTyped(\'' + k + '\',\'' + esc(v.item) + '\',this.value)" oninput="setq(\'' + k + '\',\'fix\',this.value)"></div>'
+      + fixOpts(v.item, v.kz, isCustomFix(v.item, v.kz, v.fix), k))
       + '<label><input type="checkbox"' + (v.cancel ? ' checked' : '') + ' onchange="setp(\'' + k + '\',\'cancel\',this.checked)"> 取消（' + (isMemo ? 'この申し送りを外す' : 'この指摘は数えない') + '）</label>'
+      + '<button type="button" class="sec small edclose" onclick="toggle(\'' + k + '\')">閉じる（直したところは保存されています）</button>'
       + '</div>';
   }
   return h + '</div>';
@@ -353,30 +388,39 @@ function newForm() {
     + '<label>種別</label><select id="n-kind">' + opts(KINDS.map(x => [x, x]), '指摘') + '</select>'
     + '<label>項目</label><select id="n-item" onchange="newItem(this.value)">' + itemOpts('') + '</select>'
     + '<label>か所数</label><select id="n-places">' + opts(PLACES, '1') + '</select>'
+    + '<div class="fixin open" id="fi-new"><label>是正指示</label><input type="text" id="n-fix" onchange="const z=document.getElementById(\'n-kz\'),it=document.getElementById(\'n-item\');if(z)z.value=((it?fixesOf(it.value):[]).find(f=>f.how===this.value)||{}).id||\'\'"></div>'
     + '<div id="n-fixsel"></div>'
-    + '<div class="fixin open" id="fi-new"><label>是正指示</label><input type="text" id="n-fix"></div>'
     + '<button onclick="addNew()">一覧に加える</button><span class="muted">（加えると自動で保存します）</span></div>';
 }
 
-function pickFix(sel, id) {
-  const own = sel.value === '__own';
-  const x = own ? null : fixesOf(sel.dataset.item).find(f => f.id === sel.value);
-  const box = document.getElementById('fi-' + (id || 'new')), inp = document.getElementById(id ? 'fx-' + id : 'n-fix');
-  if (box) box.classList.toggle('open', own || !sel.value);
+function pickFix(id, item, xid) {   // 42：候補を押す → 欄に入れる（登録の是正指示として保存）
+  const x = fixesOf(item).find(f => f.id === xid);
+  if (!x) return;
+  const inp = document.getElementById(id ? 'fx-' + id : 'n-fix');
+  if (inp) inp.value = x.how;
   if (id) {
-    pend[id] = Object.assign(pend[id] || {}, { kz: own ? '' : sel.value });
-    if (x) { pend[id].fix = x.how; if (inp) inp.value = x.how; }
-    setp(id, 'kz', own ? '' : sel.value);
-  } else {
-    document.getElementById('n-kz').value = own ? '' : sel.value; if (x && inp) inp.value = x.how;
-  }
-  if (own && inp) { inp.focus(); }
+    pend[id] = Object.assign(pend[id] || {}, { kz: xid, fix: x.how });
+    setp(id, 'fix', x.how); setp(id, 'kz', xid);
+  } else { const kzEl = document.getElementById('n-kz'); if (kzEl) kzEl.value = xid; }
+  const box = inp ? inp.closest('.fixin') : null, wrap = box ? box.parentElement : null;
+  if (wrap) wrap.querySelectorAll('.fxb').forEach(b => b.classList.toggle('on', b.getAttribute('onclick').indexOf("'" + xid + "'") >= 0));
+}
+function fixTyped(id, item, val) {   // 42：自分で書き換えたら、登録と同じ文のときだけ登録の是正指示として扱う
+  const x = fixesOf(item).find(f => f.how === val);
+  setp(id, 'fix', val); setp(id, 'kz', x ? x.id : '');
 }
 function newItem(item) {
-  document.getElementById('n-fixsel').innerHTML = fixOpts(item, '') + '<input type="hidden" id="n-kz" value="">';
-  const box = document.getElementById('fi-new'); if (box) box.classList.toggle('open', true);
+  document.getElementById('n-fixsel').innerHTML = fixOpts(item, '', false, '') + '<input type="hidden" id="n-kz" value="">';
 }
-function toggle(id) { const e = document.getElementById('ed-' + id); if (!e) return; e.classList.toggle('open'); if (e.classList.contains('open')) openSet.add(id); else openSet.delete(id); }
+function toggle(id) {
+  const e = document.getElementById('ed-' + id); if (!e) return;
+  const opening = !e.classList.contains('open');
+  if (opening && e.classList.contains('edit')) {   // 42（12/4 鶴岡）：指摘の「直す」は1つずつ。別の指摘を開くと、前に開いていた欄は閉じる
+    document.querySelectorAll('.edit.open').forEach(o => { o.classList.remove('open'); openSet.delete(o.id.slice(3)); });
+  }
+  e.classList.toggle('open', opening); if (opening) openSet.add(id); else openSet.delete(id);
+  if (!opening) { const card = e.closest('.card, .issue') || e.parentElement; if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' }); }
+}
 function setp(id, key, val) {
   const s = last.shiteki.find(x => x.id === id); if (!s) return;
   pend[id] = Object.assign(pend[id] || {}, { [key]: val });
@@ -507,16 +551,17 @@ function zenHtml() {        // 全景（表紙。1枚・任意）：押すと写
   return '<div data-drop="__zen"><div class="k">全景（表紙）</div><div class="photos">' + list.map(tile).join('') + up.map(upTile).join('')
     + addBtn('__zen', '📷 選び直す') + moveBtn('__zen', '選んだ写真を全景へ') + '</div></div>';
 }
-function goodHtml() {       // 好例（任意。報告書には載せない）
+function goodHtml() {       // 好例（任意）。42（12/4 鶴岡）：チェックしたもの（初期はすべて）を報告書の「よかった点」にコメント付きで載せる。点数には関係しない
   const list = photosWhere(x => x.good), up = upq.filter(x => x.sid === '__good');
   if (!list.length && !up.length && !last.editable) return '';
   if (!list.length && !up.length && !helpOpen.has('good')) return last.editable ? '<div><button class="sec small" onclick="helpOpen.add(\'good\');rerender()">＋ 好例（その他）を追加</button></div>' : '';
-  let h = '<div data-drop="__good"><div class="k">好例（その他）・報告書には載せません</div><div class="photos">' + list.map(tile).join('') + up.map(upTile).join('')
+  let h = '<div data-drop="__good"><div class="k">好例（その他）・✓を付けたものは報告書の「よかった点」に載ります（点数には関係しません）</div><div class="photos">' + list.map(tile).join('') + up.map(upTile).join('')
     + addBtn('__good', '📷 好例を貼る') + moveBtn('__good', '選んだ写真を好例へ') + '</div>';
   list.forEach(x => {
     const dis = last.editable ? '' : ' disabled';
-    h += '<div class="goodrow">' + img64(x.thumb) + '<input type="text" placeholder="見出し（任意）" value="' + esc(x.title) + '" onchange="setGood(\'' + esc(x.id) + '\',this.value,null)"' + dis + '>'
-      + '<select onchange="setGood(\'' + esc(x.id) + '\',null,this.value)"' + dis + '>' + itemOpts(x.item) + '</select></div>';
+    h += '<div class="goodrow"><label class="gchk"><input type="checkbox"' + (x.hide ? '' : ' checked') + ' onchange="setGood(\'' + esc(x.id) + '\',null,null,!this.checked)"' + dis + '>載せる</label>' + img64(x.thumb)
+      + '<div class="gcol"><input type="text" placeholder="コメント（任意・報告書に載ります）" value="' + esc(x.title) + '" onchange="setGood(\'' + esc(x.id) + '\',this.value,null)"' + dis + '>'
+      + '<select onchange="setGood(\'' + esc(x.id) + '\',null,this.value)"' + dis + '>' + itemOpts(x.item) + '</select></div></div>';
   });
   return h + '</div>';
 }
@@ -601,11 +646,11 @@ async function movePhotos(to) {
   try { const d = await postData({ a: 'photoMove', pids: pids, to: to }); if (!d.ok) throw new Error(d.error || ''); last.photos = mergePhotos(d.photos); refreshSoon(); }
   catch (e) { flashPhoto('写真を移せませんでした。開き直してもう一度お試しください'); }
 }
-async function setGood(pid, title, item) {
+async function setGood(pid, title, item, hide) {
   const x = photosWhere(p => p.id === pid)[0]; if (!x) return;
-  if (title !== null) x.title = title; if (item !== null) x.item = item;
-  try { const d = await postData({ a: 'photoGood', pid: pid, title: x.title, item: x.item }); if (!d.ok) throw new Error(d.error || ''); }
-  catch (e) { flashPhoto('好例の見出しを保存できませんでした。もう一度お試しください'); }
+  if (title !== null) x.title = title; if (item !== null) x.item = item; if (hide !== undefined) x.hide = !!hide;
+  try { const d = await postData({ a: 'photoGood', pid: pid, title: x.title, item: x.item, hide: !!x.hide }); if (!d.ok) throw new Error(d.error || ''); }
+  catch (e) { flashPhoto('好例を保存できませんでした。もう一度お試しください'); }
 }
 function refreshSoon() { if (typing() || drag) { renderLater = true; return; } rerender(); }
 function clearPick() { selPh.clear(); refreshSoon(); }
