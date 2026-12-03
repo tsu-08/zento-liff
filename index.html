@@ -7,7 +7,8 @@
 <meta name="description" content="全棟品質評価の確認画面">
 <meta property="og:title" content="記録書の確認">
 <meta property="og:description" content="全棟品質評価の確認画面">
-<!-- 全棟品質評価 確認画面（LIFF）v39 2026-11-27（v38 から：11/27 鶴岡 ToDo 3・4。①上に「B検査／C検査」（M_会社の会社区分から自動。管理画面で変えられる）②物件名が分からないときの「案件一覧を待つ」と、案件一覧の候補（まだつないでいない案件、新しい順）から押すだけでつなぐ。案件一覧待ちの物件は確定のあとでも候補から選べる）
+<!-- 全棟品質評価 確認画面（LIFF）v40 2026-12-02（v39 から：12/2 鶴岡。本人確認の札（IDトークン）の期限が切れたら、画面が自動で取り直して開き直す（PCのブラウザで開いたままにすると「本人の確認ができませんでした」から抜けられなかった）。LINEの中ならそのまま開き直し、ブラウザならログインし直す。続けて失敗したら止めて案内）
+     v39 2026-11-27（v38 から：11/27 鶴岡 ToDo 3・4。①上に「B検査／C検査」（M_会社の会社区分から自動。管理画面で変えられる）②物件名が分からないときの「案件一覧を待つ」と、案件一覧の候補（まだつないでいない案件、新しい順）から押すだけでつなぐ。案件一覧待ちの物件は確定のあとでも候補から選べる）
      v38 2026-11-25（v37 から：11/25 鶴岡 A＋B。押さえて大きくなるまでを0.6秒に延ばす（考えている間に出にくく）。2回続けて押すと大きくしたままにし、どこを押しても戻る（1回押しの「選ぶ」は2回目を待つため0.3秒後））
      v37 2026-11-25（v36 から：11/25 鶴岡。写真は押さえている間だけ大きく表示し、離すと戻る（ボタンは出さない。一度見た大きい写真は覚えておく）。軽く押すと選ぶ／外す、押さえたまま動かすと指摘へ移す。今までは選んでいる写真があると押しても大きくならなかった）
      v36 2026-11-25（v35 から：11/25 鶴岡。①「≡ 検査の一覧へ」をいちばん左上に ②「⇄ 別の検査へ移す」を文字起こしの一覧を開かなくても出す ③外した文字起こし・音声を「外した文字起こし」として出し、「この検査に入れる」で入れられる）
@@ -197,7 +198,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 39;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 41;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -208,20 +209,37 @@ let savedIds = new Set(); // この画面で保存した指摘
 let savedMsg = '';         // 保存直後に下に出す文
 let sending = false, failed = false, timer = null, renderLater = false, savedAt = '';
 const openSet = new Set();   // 開いている「直す」欄
-let upq = [], upBusy = false, upFailed = false, removedPhotos = [];   // 写真の送信待ち
+let upq = [], upBusy = false, upFailed = false, upErr = '', removedPhotos = [];   // 写真の送信待ち
 let pend = {};            // 直したが未保存のもの { 指摘ID: {kind,item,places,fix,cancel} }
 let adds = [];            // 追記したが未保存のもの
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const placesKey = s => (s.common || Number(s.places) >= 3) ? '3+' : (Number(s.places) === 2 ? '2' : '1');
 
+// v40：本人確認の札（IDトークン）の期限切れ → 自動で取り直す。1分以内に2回目なら止めて案内（繰り返さない）
+function tokenOk() { try { const d = liff.getDecodedIDToken(); return !!(d && d.exp && d.exp * 1000 - Date.now() > 60000); } catch (e) { return false; } }
+function reauth() {
+  let n = 0; try { const r = JSON.parse(sessionStorage.getItem('reauth') || '{}'); if (Date.now() - (r.t || 0) < 60000) n = r.n || 0; } catch (e) { }
+  if (n >= 1) { app.innerHTML = '<p class="err">本人の確認ができませんでした。この画面を閉じて、LINEのトークの「確認画面を開く」から開き直してください。</p>'; return false; }
+  try { sessionStorage.setItem('reauth', JSON.stringify({ t: Date.now(), n: n + 1 })); } catch (e) { }
+  app.textContent = 'ログインし直しています…';
+  if (liff.isInClient()) { location.replace(location.pathname + '?f=' + encodeURIComponent(fileId) + '&t=' + Date.now()); }
+  else { try { liff.logout(); } catch (e) { } liff.login({ redirectUri: location.href }); }
+  return true;
+}
+function idTok() { if (!tokenOk()) { reauth(); throw new Error('ログインし直しています…'); } return liff.getIDToken(); }
+function authFail(d) { const f = d && !d.ok && /本人の確認/.test(String(d.error || '')); if (d && !f) { try { sessionStorage.removeItem('reauth'); } catch (e) { } } return f; }   // 返事が届いたら回数を戻す
 async function getData(extra) {
-  const q = new URLSearchParams(Object.assign({ t: liff.getIDToken(), f: fileId, s: sessionStart, act: actMs }, extra || {}));
-  return (await fetch(API_URL + '?' + q.toString())).json();
+  const q = new URLSearchParams(Object.assign({ t: idTok(), f: fileId, s: sessionStart, act: actMs }, extra || {}));
+  const d = await (await fetch(API_URL + '?' + q.toString())).json();
+  if (authFail(d)) { reauth(); throw new Error('ログインし直しています…'); }
+  return d;
 }
 async function postData(body) {
   const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(Object.assign({ liff: true, t: liff.getIDToken(), f: fileId, s: sessionStart, act: actMs }, body)) });
-  return res.json();
+    body: JSON.stringify(Object.assign({ liff: true, t: idTok(), f: fileId, s: sessionStart, act: actMs }, body)) });
+  const d = await res.json();
+  if (authFail(d)) { reauth(); throw new Error('ログインし直しています…'); }
+  return d;
 }
 
 function opts(list, cur) { return list.map(([v, l]) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>').join(''); }
@@ -391,7 +409,7 @@ function removeAdd(i) { adds.splice(i, 1); rerender(); }
 function discard() { pend = {}; adds = []; rerender(); }
 function updateBar(msg) {
   const n = Object.keys(pend).length + adds.length;
-  const text = msg ? msg : upFailed ? '写真を送れませんでした（残り' + upq.length + '枚）。電波のよい所で「もう一度送る」を押してください。'
+  const text = msg ? msg : upFailed ? (upErr ? '写真を送れませんでした（残り' + upq.length + '枚）：' + upErr + '　「もう一度送る」を押してください。' : '写真を送れませんでした（残り' + upq.length + '枚）。電波のよい所で「もう一度送る」を押してください。')
     : failed ? '保存できませんでした（' + n + '件）。電波のよい所で「もう一度送る」を押してください。'
     : assigning ? 'AIが写真を指摘に振り分け中…（作業は続けられます）'
     : upq.length ? '写真を送信中 残り' + upq.length + '枚…（作業は続けられます。送り終わるまで閉じないでください）'
@@ -517,7 +535,18 @@ async function shrink(file, max, q) {
 async function addPhotos(to, input) {
   let files = [...input.files]; input.value = '';
   if (to === '__zen') { files = files.slice(0, 1); upq = upq.filter(x => x.sid !== '__zen'); }
-  for (const f of files) { const thumb = await shrink(f, 200, 0.6).catch(() => ''); upq.push({ sid: to, file: f, thumb: thumb, taken: f.lastModified || '' }); }
+  // 41（12/4）：選んだ直後に全部読み込んでおく。AndroidのLINEでは、選んでから時間がたつと写真が読めなくなる（2枚目以降が「送れませんでした」になった）
+  let bad = 0;
+  for (const f of files) {
+    try {
+      const data = await shrink(f, 1600, 0.8);
+      const ai = to === '' ? await shrink(f, 640, 0.6).catch(() => '') : '';
+      const thumb = await shrink(f, 200, 0.6).catch(() => '');
+      upq.push({ sid: to, data: data, ai: ai, thumb: thumb, taken: f.lastModified || '' });
+      refreshSoon(); pumpUploads();
+    } catch (e) { bad++; }
+  }
+  if (bad) flashPhoto(bad + '枚は読み込めませんでした。その写真だけ、もう一度選んでください');
   refreshSoon(); pumpUploads();
 }
 async function pumpUploads() {
@@ -526,15 +555,20 @@ async function pumpUploads() {
   while (upq.length) {
     const x = upq[0];
     try {
-      const data = await shrink(x.file, 1600, 0.8);
-      const ai = x.sid === '' ? await shrink(x.file, 640, 0.6) : '';
-      const d = await postData({ a: 'photo', sid: x.sid, data: data, ai: ai, thumb: x.thumb, taken: x.taken });
-      if (!d.ok) throw new Error(d.error || '');
+      let d = null, lastErr = '';
+      for (let k = 0; k < 3 && !d; k++) {   // 41：通信の失敗は2回まで自動でやり直す（2秒・5秒あけて）
+        if (k) await new Promise(r => setTimeout(r, k === 1 ? 2000 : 5000));
+        try { d = await postData({ a: 'photo', sid: x.sid, data: x.data, ai: x.ai, thumb: x.thumb, taken: x.taken }); }
+        catch (e) { lastErr = (e && e.message) || ''; if (/ログインし直し/.test(lastErr)) throw e; }
+      }
+      if (!d) throw new Error('');
+      if (!d.ok) { upErr = d.error || ''; throw new Error(upErr); }
       if (d.photo.zen) { photosWhere(p => p.zen).forEach(p => removedPhotos.push(p.id)); last.photos = (last.photos || []).filter(p => !p.zen); }
       (last.photos = last.photos || []).push(d.photo);
       if (x.sid === '') newUnassigned++;
       upq.shift();
     } catch (e) { upFailed = true; break; }
+    upErr = '';
     updateBar(); refreshSoon();
   }
   upBusy = false; updateBar(); refreshSoon();
@@ -1029,6 +1063,7 @@ async function answerName() {
 liff.init({ liffId: LIFF_ID }).then(() => {
   if (!liff.isLoggedIn()) { liff.login(); return; }
   if (!fileId) { app.innerHTML = '<p class="err">開き方が違います。LINEのボタンから開いてください。</p>'; return; }
+  if (!tokenOk()) { if (reauth()) return; }
   load();
 }).catch(() => { app.innerHTML = '<p class="err">LINEの中で開いてください。</p>'; });
 </script>
