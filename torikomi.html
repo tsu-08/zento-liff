@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>取り込み</title>
-<!-- 取り込みの画面 v9 2026-12-09（12/9 鶴岡：「入れ終わったら…確認画面へで確定」の文をなくす。ボタンは「報告書作成へ →」。古い画面のままにならないよう、開いたときに新しい版があれば読み直す）v8 2026-12-09（12/9 鶴岡：この画面は「これから入れるものの箱」。前に入れた写真・音声は数だけ出し、今回入れた分だけ並べて ✕ で取り消せる。✕ は白丸。消すのはまとめて1回で送る）v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
+<!-- 取り込みの画面 v10 2026-12-09（12/9 鶴岡 A：記録書を読み終えた確定前の案件は、押したら報告書作成の画面（確認画面 v46）を直接開く。写真・音声はそちらの上の「入れる」から）v9 2026-12-09（12/9 鶴岡：「入れ終わったら…確認画面へで確定」の文をなくす。ボタンは「報告書作成へ →」。古い画面のままにならないよう、開いたときに新しい版があれば読み直す）v8 2026-12-09（12/9 鶴岡：この画面は「これから入れるものの箱」。前に入れた写真・音声は数だけ出し、今回入れた分だけ並べて ✕ で取り消せる。✕ は白丸。消すのはまとめて1回で送る）v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --new:#e8f4f1; --last:#fff7d6; }
@@ -141,7 +141,8 @@ async function loadList() {
   cases = d.cases; LS.set('list', cases.map(c => Object.assign({}, c))); drawList();
 }
 function caseBtn(c) {
-  return '<button class="case' + (c.last ? ' last' : '') + '" onclick="openCase(\'' + esc(c.id) + '\')">'
+  const go = c.f && !c.done ? 'goKakunin(\'' + esc(c.f) + '\')' : 'openCase(\'' + esc(c.id) + '\')';   // v10：読みとり済みは報告書作成の画面へ直接
+  return '<button class="case' + (c.last ? ' last' : '') + '" onclick="' + go + '">'
     + '<div class="t">' + esc(c.name) + '</div>'
     + '<div class="m">' + esc(c.date) + (c.process ? '　' + esc(c.process) : '') + '　📄' + c.nRec + '　📷' + c.nPh + '　🎤' + c.nAu + '</div>' + tagsHtml(c.tags) + '</button>';
 }
@@ -443,7 +444,7 @@ document.addEventListener('drop', e => {
 });
 
 // v9：この画面の版。置き場の方が新しければ読み直す（LINEが古い画面を覚えていることがあるため）
-const TK_VER = 9;
+const TK_VER = 10;
 fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/const TK_VER = (\d+)/), n = m ? Number(m[1]) : 0, q = new URLSearchParams(location.search);
   if (n > TK_VER && Number(q.get('v') || 0) < n) location.replace(location.pathname + '?v=' + n + '&t=' + Date.now());

@@ -7,7 +7,7 @@
 <meta name="description" content="全棟品質評価の確認画面">
 <meta property="og:title" content="記録書の確認">
 <meta property="og:description" content="全棟品質評価の確認画面">
-<!-- 全棟品質評価 確認画面（LIFF）v45 2026-12-09（12/9 鶴岡「送信待ちが長い。さも登録されたように見せて裏で送って」：写真は選んだらすぐ普通の写真として並べ、指摘へ動かす・削除・拡大もすぐできる。送るのは裏で2枚ずつ。送り終わる前に閉じようとしたときだけ知らせる）v44 2026-12-08（v43 から：12/8 鶴岡。①文字・ボタンを大きく ②「物件はこれでよいですか？」「検査員はあなたでいいですか？」をやめ、記録書から読めなかったときだけ確定を押したときにポップアップで聞く ③文字起こしの欄・「外した文字起こし」をなくす（新しい文字起こしがあるときの「読み直す」だけ「やること」に出す）。選ぶ画面のカードから写真・文字起こしの頭をなくす ④ゴミ箱は「🗑 削除」。入れたら削除（確かめない） ⑤写真は開いたあと裏で大きい写真を先に読んでおき、押したらすぐ大きく出す（「読み込んでいます」は出さない） ⑥「＋ 全景（表紙）」はANDPAD検査を使わない会社の案件だけ（取り込み側が andpad:false を返す）。v43 2026-12-04：指摘を追加するときに写真を付けられる）
+<!-- 全棟品質評価 確認画面（LIFF）v46 2026-12-09（12/9 鶴岡 A：記録書を読み終えた案件は取り込みの画面から直接ここを開く。上に「← 一覧」と「入れる」（写真・録音・音声ファイル・貼り付け）を出す）v45 2026-12-09（12/9 鶴岡「送信待ちが長い。さも登録されたように見せて裏で送って」：写真は選んだらすぐ普通の写真として並べ、指摘へ動かす・削除・拡大もすぐできる。送るのは裏で2枚ずつ。送り終わる前に閉じようとしたときだけ知らせる）v44 2026-12-08（v43 から：12/8 鶴岡。①文字・ボタンを大きく ②「物件はこれでよいですか？」「検査員はあなたでいいですか？」をやめ、記録書から読めなかったときだけ確定を押したときにポップアップで聞く ③文字起こしの欄・「外した文字起こし」をなくす（新しい文字起こしがあるときの「読み直す」だけ「やること」に出す）。選ぶ画面のカードから写真・文字起こしの頭をなくす ④ゴミ箱は「🗑 削除」。入れたら削除（確かめない） ⑤写真は開いたあと裏で大きい写真を先に読んでおき、押したらすぐ大きく出す（「読み込んでいます」は出さない） ⑥「＋ 全景（表紙）」はANDPAD検査を使わない会社の案件だけ（取り込み側が andpad:false を返す）。v43 2026-12-04：指摘を追加するときに写真を付けられる）
      v40 2026-12-02（v39 から：12/2 鶴岡。本人確認の札（IDトークン）の期限が切れたら、画面が自動で取り直して開き直す（PCのブラウザで開いたままにすると「本人の確認ができませんでした」から抜けられなかった）。LINEの中ならそのまま開き直し、ブラウザならログインし直す。続けて失敗したら止めて案内）
      v39 2026-11-27（v38 から：11/27 鶴岡 ToDo 3・4。①上に「B検査／C検査」（M_会社の会社区分から自動。管理画面で変えられる）②物件名が分からないときの「案件一覧を待つ」と、案件一覧の候補（まだつないでいない案件、新しい順）から押すだけでつなぐ。案件一覧待ちの物件は確定のあとでも候補から選べる）
      v38 2026-11-25（v37 から：11/25 鶴岡 A＋B。押さえて大きくなるまでを0.6秒に延ばす（考えている間に出にくく）。2回続けて押すと大きくしたままにし、どこを押しても戻る（1回押しの「選ぶ」は2回目を待つため0.3秒後））
@@ -229,6 +229,10 @@ button.small{padding:8px 14px;min-height:44px;font-size:16px}
 .mdl input{font:inherit;font-size:18px;width:100%;padding:10px;min-height:48px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 .mdl .big{display:block;width:100%;margin:8px 0 0;text-align:left}
 .mdl .row3{display:flex;gap:8px;margin-top:12px}.mdl .row3 button{flex:1;margin:0}
+  .inbox { border:2px solid #1f7a6d; border-radius:12px; padding:10px 12px; margin:10px 0; }
+  .inbtns { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .inb { flex:1 1 40%; min-height:56px; font-size:18px; font-weight:700; display:flex; align-items:center; justify-content:center; border-radius:10px; background:#1f7a6d; color:#fff; border:1px solid #1f7a6d; cursor:pointer; padding:8px; }
+  .inb.sec { background:#fff; color:#1f7a6d; }
 </style>
 </head>
 <body>
@@ -249,7 +253,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 45;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 46;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -341,7 +345,8 @@ function render(d) {
   const o = d.others || [];
   let h = (o.length || d.waiting > 0) ? '<button class="sec back" onclick="goHome()">≡ 検査の一覧へ（ほかの確定前 ' + o.length + '件' + (d.waiting > 0 ? '・行き先待ち ' + d.waiting + '件' : '') + '）</button>' : '';
   h += d.answer ? '<p class="ok">' + esc(d.answer) + '</p>' : '';
-  h += headHtml(d) + topHtml(d);   // 44：文字起こしの欄はなくす
+  h = '<button class="sec back" onclick="location.href=\'https://liff.line.me/\' + LIFF_ID + \'/torikomi.html\'">← 一覧</button>' + h;   // 46：取り込みの画面の一覧へ
+  h += headHtml(d) + (d.editable ? inHtml() : '') + topHtml(d);   // 44：文字起こしの欄はなくす
   const isMemo = s => ((pend[s.id] || {}).kind ?? s.kind) === '申し送り';
   const main = d.shiteki.filter(s => !isMemo(s)), memo = d.shiteki.filter(isMemo);
   h += '<div class="sec2"><h2>指摘（' + main.length + '件）</h2>' + qBtn('iss') + '</div>'
@@ -719,7 +724,7 @@ async function pumpUploads() {
   upBusy = false; updateBar(); refreshSoon();
   if (!upFailed && !upq.length && newUnassigned) runAssign();
 }
-window.addEventListener('beforeunload', e => { if (upq.length) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (upq.length || auPend || (rec && rec.state === 'recording')) { e.preventDefault(); e.returnValue = ''; } });
 function mergePhotos(list) {
   const ids = new Set((list || []).map(x => x.id)), gone = new Set(removedPhotos);
   return (list || []).filter(x => !gone.has(x.id)).concat(((last && last.photos) || []).filter(x => !ids.has(x.id) && !gone.has(x.id)));
@@ -907,6 +912,58 @@ const helpOpen = new Set();
 function qBtn(id) { return '<button class="q" onclick="toggleHelp(\'' + id + '\')">？</button>'; }
 function helpBox(id, text) { return '<div class="help' + (helpOpen.has(id) ? ' open' : '') + '" id="hp-' + id + '">' + text + '</div>'; }
 function toggleHelp(id) { if (helpOpen.has(id)) helpOpen.delete(id); else helpOpen.add(id); const e = document.getElementById('hp-' + id); if (e) e.classList.toggle('open'); }
+// 46（12/9 鶴岡）：この画面の上で、写真・音声メモを入れる（入れる画面を通らなくてよい）
+function inHtml() {
+  return '<div class="inbox"><div class="k">入れる</div><div class="inbtns">'
+    + '<label class="inb">📷 写真<input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos(\'\', this)"></label>'
+    + '<button class="inb" id="recBtn" onclick="toggleRec()">' + (rec && rec.state === 'recording' ? '■ ' + Math.round((Date.now() - recStart) / 1000) + '秒' : '● 録音') + '</button>'
+    + '<label class="inb sec">音声ファイル<input type="file" accept="audio/*,.m4a,.mp3,.wav,.txt,text/plain" multiple style="display:none" onchange="pickAudio(this)"></label>'
+    + '<button class="inb sec" onclick="pasteOpen()">貼り付け</button></div>'
+    + (auPend ? '<div class="muted">⏳ 音声・メモを送っています（' + auPend + '件）</div>' : '')
+    + (openSet.has('paste') ? '<div><textarea id="pasteTx" placeholder="ここを長押しして文字起こしを貼り付け" style="width:100%;min-height:120px;font-size:17px"></textarea><button onclick="pasteSend()">入れる</button> <button class="sec" onclick="openSet.delete(\'paste\');rerender()">やめる</button></div>' : '')
+    + '</div>';
+}
+let auPend = 0, rec = null, recStart = 0, recChunks = [], recTimer = null;
+const b64of = blob => new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ng; r.readAsDataURL(blob); });
+async function sendAuK(body, label) {
+  auPend++; refreshSoon();
+  let d = null;
+  for (let k = 0; k < 3 && !(d && d.ok); k++) {
+    if (k) await new Promise(r => setTimeout(r, k * 2500));
+    try { d = await postData(Object.assign({ id: 'K:' + last.kid }, body)); } catch (e) { d = null; }
+    if (d && !d.ok) break;
+  }
+  auPend--;
+  flashPhoto(d && d.ok ? '✓ ' + label + 'が入りました。指摘に反映するときは「読み直す」を押してください' : '⚠ ' + label + 'を送れませんでした。もう一度入れてください' + (d && d.error ? '（' + d.error + '）' : ''));
+  refreshSoon();
+}
+function pasteOpen() { openSet.add('paste'); refreshSoon(); setTimeout(() => { const t = document.getElementById('pasteTx'); if (t) t.focus(); }, 50); }
+function pasteSend() { const t = document.getElementById('pasteTx'), v = t ? t.value.trim() : ''; openSet.delete('paste'); if (t) t.blur(); refreshSoon(); if (v) sendAuK({ a: 'tkMemo', text: v }, 'メモ'); }
+async function pickAudio(input) {
+  const files = [...input.files]; input.value = '';
+  for (const f of files) {
+    if (/\.txt$/i.test(f.name) || f.type === 'text/plain') sendAuK({ a: 'tkMemo', text: await f.text() }, 'メモ');
+    else { const blob = new Blob([await f.arrayBuffer()], { type: f.type || 'audio/mp4' }); sendAuK({ a: 'tkAudio', mime: f.type || 'audio/mp4', label: f.name, data: await b64of(blob) }, '音声'); }
+  }
+}
+async function toggleRec() {
+  if (rec && rec.state === 'recording') { rec.stop(); return; }
+  if (!window.MediaRecorder || !navigator.mediaDevices) { flashPhoto('ここでは録音できません。「音声ファイル」から入れてください'); return; }
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recChunks = []; rec = new MediaRecorder(st);
+    rec.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+    rec.onstop = async () => {
+      clearInterval(recTimer); st.getTracks().forEach(t => t.stop());
+      const type = rec.mimeType || 'audio/webm', blob = new Blob(recChunks, { type: type }), sec = Math.round((Date.now() - recStart) / 1000);
+      rec = null; refreshSoon();
+      sendAuK({ a: 'tkAudio', mime: type, label: '録音 ' + sec + '秒', data: await b64of(blob) }, '録音');
+    };
+    rec.start(1000); recStart = Date.now();
+    recTimer = setInterval(() => { const b = document.getElementById('recBtn'); if (b) b.textContent = '■ ' + Math.round((Date.now() - recStart) / 1000) + '秒'; }, 500);
+    refreshSoon();
+  } catch (e) { flashPhoto('録音を始められませんでした'); }
+}
 function headHtml(d) {
   let h = '<div class="head"><div><div class="nm">' + esc(d.name || (d.prop && d.prop.wait ? '（案件一覧待ち）' : '（物件名なし）')) + '</div><div class="muted">' + (d.reqKind ? '<span class="tag ' + (d.reqKind === 'C' ? 'warn' : 'acc') + '">' + esc(d.reqKind) + '検査</span>' : '') + esc(d.process) + '　' + esc(d.date) + '</div>'
     + compHtml(d)
