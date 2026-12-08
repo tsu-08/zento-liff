@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>取り込み</title>
-<!-- 取り込みの画面 v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
+<!-- 取り込みの画面 v8 2026-12-09（12/9 鶴岡：この画面は「これから入れるものの箱」。前に入れた写真・音声は数だけ出し、今回入れた分だけ並べて ✕ で取り消せる。✕ は白丸。消すのはまとめて1回で送る）v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --new:#e8f4f1; --last:#fff7d6; }
@@ -66,7 +66,7 @@
   .th { padding:0; margin:0; border:none; background:none; min-height:0; width:64px; height:64px; }
   .th img, .thumbs > img { width:64px; height:64px; object-fit:cover; border-radius:6px; display:block; }
   .ph { position:relative; width:64px; height:64px; }
-  .xb { position:absolute; top:-8px; right:-8px; width:34px; height:34px; min-height:0; padding:0; margin:0; border-radius:50%; background:#b4271a; border:2px solid #fff; color:#fff; font-size:18px; font-weight:700; line-height:1; }
+  .xb { position:absolute; top:-8px; right:-8px; width:34px; height:34px; min-height:0; padding:0; margin:0; border-radius:50%; background:#fff; border:1px solid #9aa5a0; color:#333; font-size:17px; font-weight:700; line-height:1; box-shadow:0 1px 3px rgba(0,0,0,.25); }
   .arow { display:flex; align-items:center; gap:8px; margin:8px 0 0; }
   .arow .item { margin:0; flex:1; }
   .arow .xb { position:static; width:44px; height:44px; flex:none; }
@@ -197,14 +197,15 @@ async function openCase(id) {
   clearTimeout(pollT); const my = ++nav;
   if (!cur || cur.id !== id) {
     const old = LS.get('c_' + id) || (cases.find(c => c.id === id) ? Object.assign({ photos: [], audio: [] }, cases.find(c => c.id === id)) : null);
-    if (old) { cur = old; cur.localThumbs = []; drawCase(); } else { cur = null; app.innerHTML = '<p class="sub">読み込み中…</p>'; }
+    if (old) { cur = old; drawCase(); } else { cur = null; app.innerHTML = '<p class="sub">読み込み中…</p>'; }
   }
   const d = await post3({ a: 'tkOpen', id: id });
   if (my !== nav) return;
   if (!d || !d.ok) { app.innerHTML = '<button class="back" onclick="loadList()">← 一覧</button><p class="err">' + esc(d && d.error || 'つながりません') + '</p>'; return; }
-  const keep = cur && cur.id === id ? cur.localThumbs || [] : [];
-  const keepAu = cur && cur.id === id ? cur.localAu || [] : [];
-  cur = d.c; cur.localThumbs = busy() ? keep : []; cur.localAu = pend ? keepAu : []; LS.set('c_' + id, Object.assign({}, d.c, { localThumbs: [] })); drawCase();
+  d.c.photos = []; d.c.audio = [];   // v8：前に入れたものは数だけ（並べるのは今回入れた分＝SESS）
+  LS.set('c_' + id, d.c); cur = Object.assign({}, d.c);
+  cur.nPh += sess(id).ph.filter(x => x.st === 'wait').length; cur.nAu += sess(id).au.filter(x => x.st === 'wait').length;   // まだ届いていない分も数に入れる
+  drawCase();
   if (cur.rec === 'reading') pollT = setTimeout(() => { if (cur && cur.id === id && !busy()) openCase(id); }, 15000);
 }
 let jobs = { rec: '', ph: '', au: '' };
@@ -242,10 +243,9 @@ function drawCase() {
   if (c.rec === 'reading') nextLine = '記録書を読みとり中（1〜2分）。写真や音声はそのまま入れられます';
   if (now === 4 || (now === 3 && c.f)) nextLine = c.f ? '入れ終わったら：いちばん下の「確認画面へ」で確定' : nextLine;
   if (nextLine) notes = '<div class="next">' + esc(nextLine) + '</div>' + notes;
-  const local = (c.localThumbs || []).map(u => '<img alt="" src="' + u + '" style="opacity:.6">');
-  const shown = (c.photos || []).slice(0, 24).map(p => p.thumb ? '<div class="ph"><img alt="" src="data:image/jpeg;base64,' + p.thumb + '" style="width:64px;height:64px;object-fit:cover;border-radius:6px;display:block">'
-    + (c.locked ? '' : '<button class="xb" aria-label="この写真を消す" onclick="delItem(\'' + esc(p.id) + '\',\'写真\')">✕</button>') + '</div>' : '');
-  const thumbs = local.concat(shown);
+  const ss = sess(c.id);
+  const thumbs = ss.ph.filter(x => x.st !== 'gone' && x.st !== 'ng').map(x => '<div class="ph"><img alt="" src="' + x.url + '" style="width:64px;height:64px;object-fit:cover;border-radius:6px;display:block' + (x.st === 'wait' ? ';opacity:.55' : '') + '">'
+    + '<button class="xb" aria-label="この写真を取り消す" onclick="undo(\'ph\',' + x.key + ')">✕</button></div>');
   app.innerHTML = '<button class="back" onclick="loadList()">← 一覧</button>'
     + '<h2>' + esc(c.name) + '</h2><div class="sub">' + esc(c.date) + (c.process ? '　' + esc(c.process) : '') + '</div><div style="margin:4px 0 12px">' + tagsHtml(c.tags) + '</div>'
     + notes
@@ -255,15 +255,15 @@ function drawCase() {
     + step(2) + head(2, '📷', '写真', c.nPh > 0, '<span class="n" id="n-ph">' + c.nPh + '枚</span>'
       + '<button class="big" aria-label="写真を入れる" onclick="document.getElementById(\'fph\').click()"' + dis + '>＋</button><input id="fph" type="file" accept="image/*" multiple style="display:none" onchange="pickPhotos(this)">')
     + '<div class="st" id="st-ph">' + jobs.ph + '</div>'
-    + (thumbs.length ? '<div class="thumbs" style="gap:10px;padding-top:8px">' + thumbs.join('') + '</div>' : '') + '</div>'
+    + (thumbs.length ? '<div class="thumbs" style="gap:10px;padding-top:8px">' + thumbs.join('') + '</div>' : '')
+    + (c.nPh > thumbs.length && c.f && !c.locked ? '<div class="sub">前に入れた写真は確認画面で直せます</div>' : '') + '</div>'
     + step(3) + head(3, '🎤', '音声・メモ', c.nAu > 0, '<span class="n" id="n-au">' + c.nAu + '件</span>')
     + '<div class="btns"><button id="recBtn" onclick="toggleRec()"' + dis + '>● 録音</button>'
     + '<button class="sec" onclick="document.getElementById(\'fau\').click()"' + dis + '>ファイル</button><input id="fau" type="file" accept="audio/*,.m4a,.mp3,.wav,.txt,text/plain" multiple style="display:none" onchange="pickAudio(this)">'
     + '<button class="sec" onclick="pasteSheet()"' + dis + '>貼り付け</button></div>'
     + '<div class="st" id="st-au">' + jobs.au + '</div>'
-    + (c.localAu || []).map(t => '<div class="item wait">⏳ ' + esc(t) + '</div>').join('')
-    + (c.audio || []).map(a => '<div class="arow"><div class="item" style="padding:12px">' + (a.kind === '音声' ? '🎤 ' : '📝 ') + esc(a.at) + '　' + esc(a.text) + '</div>'
-      + (c.locked ? '' : '<button class="xb" aria-label="これを消す" onclick="delItem(\'' + esc(a.id) + '\',\'' + esc(a.kind) + '\')">✕</button>') + '</div>').join('')
+    + ss.au.filter(x => x.st !== 'gone' && x.st !== 'ng').map(x => '<div class="arow"><div class="item' + (x.st === 'wait' ? ' wait' : '') + '" style="padding:12px">' + esc(x.label) + '</div>'
+      + '<button class="xb" aria-label="取り消す" onclick="undo(\'au\',' + x.key + ')">✕</button></div>').join('')
     + '</div>'
     + (c.f && !c.locked ? '<button class="wide" onclick="goKakunin(\'' + esc(c.f) + '\')">確認画面へ →</button>' : '');
 }
@@ -274,38 +274,32 @@ function toast(t) {
   el.textContent = t; el.classList.add('on');
   clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), 4000);
 }
-// 写真・音声・メモを押したとき：外す／別の案件へ移す
-function itemSheet(item, kind) {
-  if (!cur || cur.locked) return;
-  openSheet('<h3>この' + esc(kind) + 'を</h3><button class="wide" style="background:#b4271a;border-color:#b4271a" onclick="fixItem(\'' + esc(item) + '\',\'\',\'' + esc(kind) + '\')">外す</button>'
-    + '<button class="wide sec" onclick="moveSheet(\'' + esc(item) + '\',\'' + esc(kind) + '\')">別の案件へ移す</button>');
+// v8（12/9 鶴岡）：今回入れた分だけを覚えて並べる（案件ごと。画面を閉じたら消える）。✕ で取り消し
+const SESS = {}; let skey = 0;
+const sess = id => SESS[id] || (SESS[id] = { ph: [], au: [] });
+const sessN = (id, k) => sess(id)[k].filter(x => x.st === 'wait' || x.st === 'ok').length;
+let rmQ = {}, rmT = null;
+function undo(k, key) {
+  if (!cur) return;
+  const id = cur.id, x = sess(id)[k].find(y => y.key === key);
+  if (!x || x.st === 'gone') return;
+  const was = x.st; x.st = 'gone';
+  if (k === 'ph') cur.nPh = Math.max(0, cur.nPh - 1); else cur.nAu = Math.max(0, cur.nAu - 1);
+  drawCase();
+  if (was === 'ok' && x.id) queueRm(id, x.id);   // 送り終わった分は消す。送っている途中の分は、届いたあとで消す
 }
-// v6（12/9 鶴岡）：✕ を押したらすぐ消す（確かめない・移す選択なし）。消すのは裏で送る
-async function delItem(item, kind) {
-  if (!cur || cur.locked) return;
-  const id = cur.id, c0 = cur, isPh = kind === '写真';
-  if (isPh) { c0.photos = (c0.photos || []).filter(p => p.id !== item); c0.nPh = Math.max(0, c0.nPh - 1); }
-  else { c0.audio = (c0.audio || []).filter(a => a.id !== item); c0.nAu = Math.max(0, c0.nAu - 1); }
-  LS.set('c_' + id, Object.assign({}, c0, { localThumbs: [], localAu: [] }));
-  if (cur === c0) drawCase();
-  pendAdd(1);
-  const d = await post3({ a: 'tkRemove', id: id, item: item });
-  if (!d || !d.ok) msg((d && d.error) || '消せませんでした。もう一度押してください。');
-  pendAdd(-1);
+function queueRm(id, item) {
+  (rmQ[id] = rmQ[id] || []).push(item);
+  clearTimeout(rmT); rmT = setTimeout(flushRm, 1200);   // 続けて押した分はまとめて1回で
 }
-async function moveSheet(item, kind) {
-  openSheet('<p class="sub">読み込み中…</p>');
-  if (!cases.length) { const d = await post3({ a: 'tkList' }); if (d && d.ok) cases = d.cases; }
-  const list = cases.filter(c => !c.done && c.id !== cur.id);
-  openSheet('<h3>どの案件へ移しますか</h3>' + (list.length ? list.map(c => '<button class="wide sec" onclick="fixItem(\'' + esc(item) + '\',\'' + esc(c.id) + '\',\'' + esc(kind) + '\')">' + esc(c.name) + (c.process ? '　' + esc(c.process) : '') + '　' + esc(c.date) + '</button>').join('') : '<p>移せる案件がありません</p>'));
-}
-async function fixItem(item, to, kind) {
-  closeSheet();
-  const d = await post3(to ? { a: 'tkMove', id: cur.id, item: item, to: to } : { a: 'tkRemove', id: cur.id, item: item });
-  if (!d || !d.ok) { msg(d && d.error || 'できませんでした'); return; }
-  const name = to ? (cases.find(c => c.id === to) || {}).name || '' : '';
-  toast(to ? '✓ ' + kind + 'を「' + name + '」へ移しました' : '✓ ' + kind + 'を外しました');
-  openCase(cur.id);
+async function flushRm() {
+  const q = rmQ; rmQ = {};
+  for (const id of Object.keys(q)) {
+    pendAdd(1);
+    const d = await post3({ a: 'tkRemove', id: id, items: q[id] });
+    pendAdd(-1);
+    if (!d || !d.ok) msg('取り消しを送れませんでした。もう一度 ✕ を押すか、確認画面で外してください。');
+  }
 }
 function setSt(k, html) { jobs[k] = html; const el = document.getElementById('st-' + k); if (el) el.innerHTML = html; }
 function setN(k, n) { const el = document.getElementById('n-' + k); if (el) el.textContent = n; }
@@ -322,7 +316,7 @@ async function pickPhotos(input) {
   if (!files.length) return;
   const id = cur.id;
   const list = (await Promise.all(files.map(f => f.arrayBuffer().then(b => ({ blob: new Blob([b], { type: f.type || 'image/jpeg' }), taken: f.lastModified })).catch(() => null)))).filter(Boolean);
-  list.forEach(x => cur.localThumbs.unshift(URL.createObjectURL(x.blob)));
+  list.forEach(x => { x.key = ++skey; x.st = 'wait'; x.url = URL.createObjectURL(x.blob); sess(id).ph.unshift(x); });
   cur.nPh += list.length;   // v5：数はすぐ増やす（送れなかった分はあとで戻す）
   if (cur.id === id) drawCase();
   sendPhotos(list, id);
@@ -333,17 +327,22 @@ async function sendPhotos(list, id) {
   // v7：4枚ずつ1回で送る（1回ごとの待ちが大きいので、回数を減らす）。2つ並べて送る
   const worker = async () => {
     while (i < list.length) {
-      const part = list.slice(i, i + 4); i += part.length;
+      let part = list.slice(i, i + 4); i += part.length;
+      const skip = part.filter(x => x.st === 'gone'); part = part.filter(x => x.st !== 'gone');   // 送る前に取り消した分は送らない
+      if (skip.length) pendAdd(-skip.length);
+      if (!part.length) continue;
       let d = null;
       try { d = await post3({ a: 'tkPhoto', id: id, list: await Promise.all(part.map(async x => ({ data: await shrink(x.blob, 1600, 0.75), thumb: await shrink(x.blob, 160, 0.6), taken: x.taken }))) }); } catch (e) { d = null; }
-      if (d && d.ok) done += part.length; else { failed = failed.concat(part); if (cur && cur.id === id) { cur.nPh -= part.length; setN('ph', cur.nPh + '枚'); } }
+      if (d && d.ok) { done += part.length; part.forEach((x, k) => { x.id = (d.photos || [])[k] || ''; if (x.st === 'gone') { if (x.id) queueRm(id, x.id); } else x.st = 'ok'; }); if (cur && cur.id === id) drawCase(); }
+      else { failed = failed.concat(part); part.forEach(x => { if (x.st !== 'gone') x.st = 'ng'; }); if (cur && cur.id === id) { cur.nPh -= part.filter(x => x.st === 'ng').length; drawCase(); } }
       pendAdd(-part.length);
       if (d && !d.ok && !d.net) { const rest = list.slice(i); failed = failed.concat(rest); pendAdd(-rest.length); i = list.length; msg(d.error); }
     }
   };
   await Promise.all([worker(), worker()]);
   if (done) toast('✓ 写真' + done + '枚が入りました');
-  window._phRetry = () => { setSt('ph', ''); if (cur && cur.id === id) { cur.nPh += failed.length; setN('ph', cur.nPh + '枚'); } sendPhotos(failed, id); };
+  failed = failed.filter(x => x.st === 'ng');
+  window._phRetry = () => { setSt('ph', ''); failed.forEach(x => x.st = 'wait'); if (cur && cur.id === id) { cur.nPh += failed.length; drawCase(); } sendPhotos(failed, id); };
   setSt('ph', failed.length ? '<span class="err">⚠ ' + failed.length + '枚 送れませんでした</span> <button class="sec" onclick="_phRetry()">もう一度</button>' : '');
 }
 
@@ -364,14 +363,13 @@ async function pickRec(input) {
 
 // 音声・メモ
 async function sendAu(body, label) {
-  const id = cur.id, c0 = cur;
-  c0.localAu = c0.localAu || []; c0.localAu.unshift(label || '送っています'); pendAdd(1);
-  if (cur === c0) drawCase();
+  const id = cur.id, x = { key: ++skey, st: 'wait', label: label || '送っています' };
+  sess(id).au.unshift(x); cur.nAu++; pendAdd(1);
+  drawCase();
   const d = await post3(Object.assign({ id: id }, body));
-  const k = c0.localAu.indexOf(label || '送っています'); if (k >= 0) c0.localAu.splice(k, 1);
-  if (d && d.ok) { if (cur && cur.id === id) { cur.nAu++; setN('au', cur.nAu + '件'); } }
-  else msg(d && !d.net ? d.error : '送れませんでした。もう一度入れてください。');
-  if (cur === c0) drawCase();
+  if (d && d.ok) { x.id = d.id || ''; if (x.st === 'gone') { if (x.id) queueRm(id, x.id); } else x.st = 'ok'; }
+  else { if (x.st !== 'gone') { x.st = 'ng'; if (cur && cur.id === id) cur.nAu = Math.max(0, cur.nAu - 1); } msg(d && !d.net ? d.error : '送れませんでした。もう一度入れてください。'); }
+  if (cur && cur.id === id) drawCase();
   pendAdd(-1);
   return !!(d && d.ok);
 }
