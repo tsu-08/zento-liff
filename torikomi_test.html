@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>取り込みの画面（試験）</title>
+<!--
+  取り込みの画面の試験 v1 2026-12-08（12/8 鶴岡決定「取り込みの画面を作る」の先の試験）
+  ①写真のまとめ送り（何枚でも選んで、1枚ずつ送る。途中で止まっても続きを送れる）
+  ②その場の録音（LINEの中で録音できるか）と、音声・文字のファイルを選んで送れるか
+  送ったものは取り込みの「99_取り込み画面の試験（消してよい）」フォルダに入るだけで、検査には入らない
+-->
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;margin:0;background:#f4f4f2;color:#222;font-size:17px}
+header{background:#1E5E45;color:#fff;padding:14px 16px;font-weight:bold;font-size:18px}
+main{padding:14px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h2{font-size:17px;margin:0 0 10px}
+.btn{display:block;width:100%;box-sizing:border-box;text-align:center;padding:15px;border-radius:10px;border:0;background:#1E5E45;color:#fff;font-size:17px;font-weight:bold;margin:8px 0}
+.btn.sec{background:#fff;color:#1E5E45;border:2px solid #1E5E45}
+.btn.red{background:#c0392b}
+.btn:disabled{opacity:.4}
+.muted{color:#777;font-size:14px}
+.ok{color:#1E5E45;font-weight:bold}.ng{color:#c0392b;font-weight:bold}
+.bar{height:10px;background:#e5e5e5;border-radius:5px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:#1E5E45;width:0}
+.th{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.th img{width:56px;height:56px;object-fit:cover;border-radius:6px}
+pre{white-space:pre-wrap;font-size:12px;background:#f7f7f7;padding:8px;border-radius:6px}
+</style>
+</head>
+<body>
+<header>取り込みの画面（試験）</header>
+<main id="app">読み込み中…</main>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+const LIFF_ID = '2012275755-X1vUnCK8';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
+const app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let me = null, queue = [], sentN = 0, failN = 0, pumping = false, rec = null, chunks = [], recStart = 0, recTimer = null;
+const env = () => [liff.isInClient() ? 'LINEの中' : 'ブラウザ', liff.getOS(), 'LINE ' + (liff.getLineVersion() || '-'), 'MediaRecorder ' + (window.MediaRecorder ? 'あり' : 'なし'), navigator.userAgent].join(' / ');
+
+async function post(body) {
+  const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ liff: true, t: liff.getIDToken() }, body)) });
+  return res.json();
+}
+function shrink(blob, max, q) {
+  return new Promise((ok, ng) => {
+    const url = URL.createObjectURL(blob), img = new Image();
+    img.onload = () => { const r = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)); const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', q).split(',')[1]); };
+    img.onerror = e => { URL.revokeObjectURL(url); ng(e); };
+    img.src = url;
+  });
+}
+const b64 = blob => new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ng; r.readAsDataURL(blob); });
+
+function draw() {
+  app.innerHTML = '<div class="card"><b>' + esc(me.name) + '</b> さん<div class="muted">送ったものは試験用のフォルダに入るだけで、検査には入りません。</div></div>'
+    + '<div class="card"><h2>① 写真をまとめて送る</h2><label class="btn">＋ 写真を選ぶ（何枚でも）<input type="file" accept="image/*" multiple style="display:none" onchange="pick(this)"></label>'
+    + '<div id="ph"></div></div>'
+    + '<div class="card"><h2>② その場で録音する</h2><button class="btn" id="recBtn" onclick="toggleRec()">● 録音をはじめる</button><div id="rc" class="muted"></div></div>'
+    + '<div class="card"><h2>③ 音声・文字のファイルを選ぶ</h2><label class="btn sec">＋ ファイルを選ぶ<input type="file" accept="audio/*,.m4a,.mp3,.wav,.txt,text/plain" multiple style="display:none" onchange="pickFile(this)"></label><div id="fl" class="muted"></div></div>'
+    + '<div class="card"><div class="muted">この端末：</div><pre>' + esc(env()) + '</pre></div>';
+}
+function phView(msg) {
+  const all = sentN + failN + queue.length;
+  document.getElementById('ph').innerHTML = (all ? '<div class="bar"><i style="width:' + Math.round(sentN / all * 100) + '%"></i></div><div>' + sentN + ' / ' + all + ' 枚 送りました' + (failN ? '　<span class="ng">' + failN + '枚 送れませんでした</span>' : '') + '</div>' : '')
+    + (msg ? '<div class="muted">' + esc(msg) + '</div>' : '') + (failN && !pumping ? '<button class="btn red" onclick="retry()">続きを送る</button>' : '');
+}
+let failed = [];
+async function pick(input) {
+  const files = [...input.files]; input.value = '';
+  const t0 = Date.now();
+  phView('写真を読み込んでいます… ' + files.length + '枚');
+  // 選んだ直後に全部の中身を写し取る（AndroidのLINEで2枚目以降が読めなくなる対策。確認画面 v43 と同じ）
+  const raws = await Promise.all(files.map(f => f.arrayBuffer().then(b => new Blob([b], { type: f.type || 'image/jpeg' })).catch(() => null)));
+  let bad = 0;
+  for (let i = 0; i < raws.length; i++) {
+    if (!raws[i]) { bad++; continue; }
+    try { queue.push({ name: 'photo_' + (i + 1) + '.jpg', data: await shrink(raws[i], 1600, 0.8) }); } catch (e) { bad++; }
+  }
+  phView((bad ? bad + '枚は読み込めませんでした。' : '') + '読み込み ' + ((Date.now() - t0) / 1000).toFixed(1) + '秒。送っています…');
+  pump();
+}
+async function pump() {
+  if (pumping) return; pumping = true; const t0 = Date.now();
+  while (queue.length) {
+    const x = queue.shift();
+    let d = null;
+    for (let k = 0; k < 3 && !(d && d.ok); k++) { if (k) await new Promise(r => setTimeout(r, k * 2500)); try { d = await post({ a: 'tkTestUp', name: x.name, mime: 'image/jpeg', data: x.data, env: env() }); } catch (e) { d = null; } }
+    if (d && d.ok) sentN++; else { failN++; failed.push(x); }
+    phView('送っています…');
+  }
+  pumping = false;
+  phView('送り終わりました（' + ((Date.now() - t0) / 1000).toFixed(1) + '秒）');
+}
+function retry() { queue = queue.concat(failed); failed = []; failN = 0; pump(); }
+
+async function toggleRec() {
+  const b = document.getElementById('recBtn'), rc = document.getElementById('rc');
+  if (rec && rec.state === 'recording') { rec.stop(); return; }
+  if (!window.MediaRecorder || !navigator.mediaDevices) { rc.innerHTML = '<span class="ng">この画面では録音できません（MediaRecorder なし）</span>'; return; }
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+    chunks = []; rec = new MediaRecorder(st);
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = async () => {
+      clearInterval(recTimer); st.getTracks().forEach(t => t.stop());
+      b.textContent = '● 録音をはじめる'; b.classList.remove('red');
+      const type = rec.mimeType || 'audio/webm', blob = new Blob(chunks, { type: type });
+      const sec = Math.round((Date.now() - recStart) / 1000);
+      rc.textContent = sec + '秒・' + Math.round(blob.size / 1024) + 'KB（' + type + '）を送っています…';
+      try { const d = await post({ a: 'tkTestUp', name: 'rec_' + sec + 's.' + (type.indexOf('mp4') >= 0 ? 'm4a' : 'webm'), mime: type, data: await b64(blob), env: env() });
+        rc.innerHTML = d.ok ? '<span class="ok">送りました（' + sec + '秒）</span>' : '<span class="ng">送れませんでした：' + esc(d.error) + '</span>';
+      } catch (e) { rc.innerHTML = '<span class="ng">送れませんでした（通信）</span>'; }
+    };
+    rec.start(1000); recStart = Date.now();
+    b.textContent = '■ 録音をとめて送る'; b.classList.add('red');
+    recTimer = setInterval(() => { rc.textContent = '録音中 ' + Math.round((Date.now() - recStart) / 1000) + '秒'; }, 500);
+  } catch (e) { rc.innerHTML = '<span class="ng">録音を始められませんでした：' + esc(e && (e.name || e.message)) + '</span>'; }
+}
+async function pickFile(input) {
+  const files = [...input.files]; input.value = '';
+  const fl = document.getElementById('fl'); fl.textContent = files.length + '件を送っています…';
+  let ok = 0, ng = 0;
+  for (const f of files) {
+    try { const d = await post({ a: 'tkTestUp', name: f.name, mime: f.type || 'application/octet-stream', data: await b64(f), env: env() }); d.ok ? ok++ : ng++; } catch (e) { ng++; }
+  }
+  fl.innerHTML = '<span class="ok">' + ok + '件 送りました</span>' + (ng ? '　<span class="ng">' + ng + '件 送れませんでした</span>' : '');
+}
+
+liff.init({ liffId: LIFF_ID }).then(async () => {
+  if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+  try { const d = await post({ a: 'tkPing' }); if (!d.ok) { app.innerHTML = '<p class="ng">' + esc(d.error) + '</p>'; return; } me = d; draw(); }
+  catch (e) { app.innerHTML = '<p class="ng">つながりませんでした。電波のよいところで開き直してください。</p>'; }
+}).catch(e => { app.innerHTML = '<p class="ng">開けませんでした：' + esc(e && e.message) + '</p>'; });
+</script>
+</body>
+</html>
