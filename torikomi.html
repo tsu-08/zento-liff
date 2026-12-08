@@ -25,6 +25,12 @@
   .tag.確認待ち { border-color:var(--warn); color:var(--warn); }
   .tag.紐づけ確認 { border-color:#a8329a; color:#a8329a; }
   .tag.済み { background:var(--line); }
+  .case.work { border:2px solid #2e7d32; background:#eaf6ea; }
+  .case.work.last { border:3px solid #c9a227; }
+  .tag.作業できる { border-color:#2e7d32; background:#2e7d32; color:#fff; }
+  .tag.自分 { border-color:var(--ink); color:var(--ink); }
+  .case.wait { opacity:.75; }
+  @media (prefers-color-scheme: dark) { .case.work { background:#173022; border-color:#5fbf6a; } .tag.作業できる { background:#2e7d32; } }
   button { font:inherit; border-radius:10px; border:1px solid var(--acc); background:var(--acc); color:#fff; padding:10px 16px; margin:6px 6px 0 0; min-height:52px; }
   button.sec { background:transparent; color:var(--acc); }
   button.wide { width:100%; margin:0 0 10px; font-size:20px; }
@@ -90,6 +96,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnC
 const app = document.getElementById('app'), sheetEl = document.getElementById('sheet');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TAGS = {
+  '作業できる': '記録書を読み終えた。押すと報告書作成へ',
+  '自分': '自分の案件（送った・検査員・作業担当）',
   '入れ中': '確定の前',
   '読みとり中': '記録書を読んでいる（1〜2分）',
   '確認待ち': '確認画面で確定する',
@@ -139,12 +147,14 @@ async function loadList() {
   if (my !== nav) return;   // 待っている間に案件を開いた
   if (!d || !d.ok) { if (!old) app.innerHTML = '<p class="err">' + esc(d && d.error || 'つながりません') + '</p><button onclick="loadList()">やり直す</button>'; return; }
   cases = d.cases; LS.set('list', cases.map(c => Object.assign({}, c))); drawList();
+  if (cases.some(c => c.rec === 'reading' && !c.done)) pollT = setTimeout(() => { if (my === nav && !cur) loadList(); }, 20000);   // v11：読みとり中があれば20秒ごとに見直す
 }
 function caseBtn(c) {
-  const go = c.f && !c.done ? 'goKakunin(\'' + esc(c.f) + '\')' : 'openCase(\'' + esc(c.id) + '\')';   // v10：読みとり済みは報告書作成の画面へ直接
-  return '<button class="case' + (c.last ? ' last' : '') + '" onclick="' + go + '">'
+  const go = c.wait ? 'toast(\'記録書を読んでいます。1〜2分で開けます\')' : c.f && !c.done ? 'goKakunin(\'' + esc(c.f) + '\')' : 'openCase(\'' + esc(c.id) + '\')';   // v10：読みとり済みは報告書作成の画面へ直接
+  const tags = (c.work ? ['作業できる'] : []).concat(c.mine && !c.done ? ['自分'] : []).concat((c.tags || []).filter(t => !(c.work && (t === '入れ中' || t === '確認待ち'))));   // v11：作業できる案件を上に緑で
+  return '<button class="case' + (c.work ? ' work' : '') + (c.wait ? ' wait' : '') + (c.last ? ' last' : '') + '" onclick="' + go + '">'
     + '<div class="t">' + esc(c.name) + '</div>'
-    + '<div class="m">' + esc(c.date) + (c.process ? '　' + esc(c.process) : '') + '　📄' + c.nRec + '　📷' + c.nPh + '　🎤' + c.nAu + '</div>' + tagsHtml(c.tags) + '</button>';
+    + '<div class="m">' + esc(c.date) + (c.process ? '　' + esc(c.process) : '') + '　📄' + c.nRec + '　📷' + c.nPh + '　🎤' + c.nAu + '</div>' + tagsHtml(tags) + '</button>';
 }
 function drawList() {
   app.innerHTML = '<header><h1>取り込み</h1><button class="ib" aria-label="さがす" onclick="toggleSearch()">🔍</button><button class="ib" aria-label="タグの説明" onclick="tagHelp()">？</button></header>'
@@ -444,7 +454,7 @@ document.addEventListener('drop', e => {
 });
 
 // v9：この画面の版。置き場の方が新しければ読み直す（LINEが古い画面を覚えていることがあるため）
-const TK_VER = 10;
+const TK_VER = 11;
 fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/const TK_VER = (\d+)/), n = m ? Number(m[1]) : 0, q = new URLSearchParams(location.search);
   if (n > TK_VER && Number(q.get('v') || 0) < n) location.replace(location.pathname + '?v=' + n + '&t=' + Date.now());
