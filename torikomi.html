@@ -4,8 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>取り込み</title>
-<!-- 取り込みの画面 v10 2026-12-09（12/9 鶴岡 A：記録書を読み終えた確定前の案件は、押したら報告書作成の画面（確認画面 v46）を直接開く。写真・音声はそちらの上の「入れる」から）v9 2026-12-09（12/9 鶴岡：「入れ終わったら…確認画面へで確定」の文をなくす。ボタンは「報告書作成へ →」。古い画面のままにならないよう、開いたときに新しい版があれば読み直す）v8 2026-12-09（12/9 鶴岡：この画面は「これから入れるものの箱」。前に入れた写真・音声は数だけ出し、今回入れた分だけ並べて ✕ で取り消せる。✕ は白丸。消すのはまとめて1回で送る）v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
+<!-- 取り込みの画面 v13 2026-12-09（12/9 鶴岡「段階1」「ログインはアプリで1回、LINEは不要」：ホーム画面のアイコンから開くアプリにも。最初の1回だけ招待コード→端末の合言葉。報告書作成へもLINEを通さない）v10 2026-12-09（12/9 鶴岡 A：記録書を読み終えた確定前の案件は、押したら報告書作成の画面（確認画面 v46）を直接開く。写真・音声はそちらの上の「入れる」から）v9 2026-12-09（12/9 鶴岡：「入れ終わったら…確認画面へで確定」の文をなくす。ボタンは「報告書作成へ →」。古い画面のままにならないよう、開いたときに新しい版があれば読み直す）v8 2026-12-09（12/9 鶴岡：この画面は「これから入れるものの箱」。前に入れた写真・音声は数だけ出し、今回入れた分だけ並べて ✕ で取り消せる。✕ は白丸。消すのはまとめて1回で送る）v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="全棟品質">
+<meta name="theme-color" content="#1f7a6d">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script src="app-auth.js?v=1"></script>
 <style>
   :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --new:#e8f4f1; --last:#fff7d6; }
   @media (prefers-color-scheme: dark) { :root { --bg:#111614; --card:#1a201d; --ink:#e8eeeb; --sub:#9aa8a1; --line:#2c3531; --acc:#4fb8a6; --warn:#f0a36b; --warnbg:#2b2018; --new:#17302b; --last:#2e2a14; } }
@@ -107,8 +114,10 @@ const TAGS = {
 let me = null, cases = [], cur = null, showDone = false, q = '', searching = false, pollT = null;
 
 async function post(body, keep) {
-  const res = await fetch(API_URL, { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ liff: true, t: liff.getIDToken() }, body)) });
-  return res.json();
+  const res = await fetch(API_URL, { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ liff: true }, ZAPP.cred(), body)) });
+  const d = await res.json();
+  ZAPP.check(d);   // アプリ：この端末が止められていれば招待コードの画面へ
+  return d;
 }
 async function post3(body) {   // 3回まで試す
   let d = null;
@@ -145,6 +154,7 @@ async function loadList() {
   if (old) { cases = old; drawList(); } else app.innerHTML = '<p class="sub">読み込み中…</p>';
   const d = await post3({ a: 'tkList' });
   if (my !== nav) return;   // 待っている間に案件を開いた
+  if (d && d.relogin) return;   // v13：招待コードの画面を出した
   if (!d || !d.ok) { if (!old) app.innerHTML = '<p class="err">' + esc(d && d.error || 'つながりません') + '</p><button onclick="loadList()">やり直す</button>'; return; }
   cases = d.cases; LS.set('list', cases.map(c => Object.assign({}, c))); drawList();
   if (cases.some(c => c.rec === 'reading' && !c.done)) pollT = setTimeout(() => { if (my === nav && !cur) loadList(); }, 20000);   // v11：読みとり中があれば20秒ごとに見直す
@@ -243,7 +253,7 @@ function pendAdd(n) {
 window.addEventListener('beforeunload', e => { if (pend) { e.preventDefault(); e.returnValue = ''; } });
 function goKakunin(f) {
   if (pend) { msg('まだ送っています（' + pend + '件）。下の表示が消えてから押してください。'); return; }
-  location.href = 'https://liff.line.me/' + LIFF_ID + '?f=' + encodeURIComponent(f);
+  location.href = ZAPP.url('index.html', f);   // アプリのときは LINE を通さない
 }
 const busy = () => pend > 0 || jobs.rec || jobs.ph || jobs.au || (rec && rec.state === 'recording');
 function drawCase() {
@@ -464,15 +474,16 @@ document.addEventListener('drop', e => {
 });
 
 // v9：この画面の版。置き場の方が新しければ読み直す（LINEが古い画面を覚えていることがあるため）
-const TK_VER = 12;
+const TK_VER = 13;
 fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/const TK_VER = (\d+)/), n = m ? Number(m[1]) : 0, q = new URLSearchParams(location.search);
   if (n > TK_VER && Number(q.get('v') || 0) < n) location.replace(location.pathname + '?v=' + n + '&t=' + Date.now());
 }).catch(() => {});
-liff.init({ liffId: LIFF_ID }).then(async () => {
+// v13：ホーム画面のアプリ（LINEなし）でも開ける。LINEの中では今までどおり
+ZAPP.start(() => {
   if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
   loadList();
-}).catch(e => { app.innerHTML = '<p class="err">開けませんでした：' + esc(e && e.message) + '</p>'; });
+}, () => loadList());
 </script>
 </body>
 </html>

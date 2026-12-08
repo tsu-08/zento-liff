@@ -3,11 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="全棟品質">
+<meta name="theme-color" content="#1f7a6d">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>記録書の確認</title>
 <meta name="description" content="全棟品質評価の確認画面">
 <meta property="og:title" content="記録書の確認">
 <meta property="og:description" content="全棟品質評価の確認画面">
-<!-- 全棟品質評価 確認画面（LIFF）v46 2026-12-09（12/9 鶴岡 A：記録書を読み終えた案件は取り込みの画面から直接ここを開く。上に「← 一覧」と「入れる」（写真・録音・音声ファイル・貼り付け）を出す）v45 2026-12-09（12/9 鶴岡「送信待ちが長い。さも登録されたように見せて裏で送って」：写真は選んだらすぐ普通の写真として並べ、指摘へ動かす・削除・拡大もすぐできる。送るのは裏で2枚ずつ。送り終わる前に閉じようとしたときだけ知らせる）v44 2026-12-08（v43 から：12/8 鶴岡。①文字・ボタンを大きく ②「物件はこれでよいですか？」「検査員はあなたでいいですか？」をやめ、記録書から読めなかったときだけ確定を押したときにポップアップで聞く ③文字起こしの欄・「外した文字起こし」をなくす（新しい文字起こしがあるときの「読み直す」だけ「やること」に出す）。選ぶ画面のカードから写真・文字起こしの頭をなくす ④ゴミ箱は「🗑 削除」。入れたら削除（確かめない） ⑤写真は開いたあと裏で大きい写真を先に読んでおき、押したらすぐ大きく出す（「読み込んでいます」は出さない） ⑥「＋ 全景（表紙）」はANDPAD検査を使わない会社の案件だけ（取り込み側が andpad:false を返す）。v43 2026-12-04：指摘を追加するときに写真を付けられる）
+<!-- 全棟品質評価 確認画面（LIFF）v47 2026-12-09（12/9 鶴岡「段階1」「ログインはアプリで1回、LINEは不要」：ホーム画面のアイコンから開くアプリでも開ける。招待コード→端末の合言葉（app-auth.js）。「← 一覧」もLINEを通さない）
+     全棟品質評価 確認画面（LIFF）v46 2026-12-09（12/9 鶴岡 A：記録書を読み終えた案件は取り込みの画面から直接ここを開く。上に「← 一覧」と「入れる」（写真・録音・音声ファイル・貼り付け）を出す）v45 2026-12-09（12/9 鶴岡「送信待ちが長い。さも登録されたように見せて裏で送って」：写真は選んだらすぐ普通の写真として並べ、指摘へ動かす・削除・拡大もすぐできる。送るのは裏で2枚ずつ。送り終わる前に閉じようとしたときだけ知らせる）v44 2026-12-08（v43 から：12/8 鶴岡。①文字・ボタンを大きく ②「物件はこれでよいですか？」「検査員はあなたでいいですか？」をやめ、記録書から読めなかったときだけ確定を押したときにポップアップで聞く ③文字起こしの欄・「外した文字起こし」をなくす（新しい文字起こしがあるときの「読み直す」だけ「やること」に出す）。選ぶ画面のカードから写真・文字起こしの頭をなくす ④ゴミ箱は「🗑 削除」。入れたら削除（確かめない） ⑤写真は開いたあと裏で大きい写真を先に読んでおき、押したらすぐ大きく出す（「読み込んでいます」は出さない） ⑥「＋ 全景（表紙）」はANDPAD検査を使わない会社の案件だけ（取り込み側が andpad:false を返す）。v43 2026-12-04：指摘を追加するときに写真を付けられる）
      v40 2026-12-02（v39 から：12/2 鶴岡。本人確認の札（IDトークン）の期限が切れたら、画面が自動で取り直して開き直す（PCのブラウザで開いたままにすると「本人の確認ができませんでした」から抜けられなかった）。LINEの中ならそのまま開き直し、ブラウザならログインし直す。続けて失敗したら止めて案内）
      v39 2026-11-27（v38 から：11/27 鶴岡 ToDo 3・4。①上に「B検査／C検査」（M_会社の会社区分から自動。管理画面で変えられる）②物件名が分からないときの「案件一覧を待つ」と、案件一覧の候補（まだつないでいない案件、新しい順）から押すだけでつなぐ。案件一覧待ちの物件は確定のあとでも候補から選べる）
      v38 2026-11-25（v37 から：11/25 鶴岡 A＋B。押さえて大きくなるまでを0.6秒に延ばす（考えている間に出にくく）。2回続けて押すと大きくしたままにし、どこを押しても戻る（1回押しの「選ぶ」は2回目を待つため0.3秒後））
@@ -244,6 +251,7 @@ button.small{padding:8px 14px;min-height:44px;font-size:16px}
 <div class="trash" id="trash" data-drop="__trash">🗑 削除</div>
 <div class="bar" id="bar"><div class="in"><span id="barText"></span><span><button class="sec small" id="retryBtn" onclick="retryAll()" style="display:none">もう一度送る</button></span></div></div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="app-auth.js?v=1"></script>
 <script>
 // ===== 設定（鍵ではない。公開されても困らない値だけ） =====
 const LIFF_ID = '2012275755-X1vUnCK8';
@@ -253,7 +261,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 46;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 47;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -282,17 +290,18 @@ function reauth() {
   else { try { liff.logout(); } catch (e) { } liff.login({ redirectUri: location.href }); }
   return true;
 }
+function cred() { return ZAPP.app ? ZAPP.cred() : { t: idTok() }; }   // v47：アプリ（LINEなし）は端末の合言葉
 function idTok() { if (!tokenOk()) { reauth(); throw new Error('ログインし直しています…'); } return liff.getIDToken(); }
-function authFail(d) { const f = d && !d.ok && /本人の確認/.test(String(d.error || '')); if (d && !f) { try { sessionStorage.removeItem('reauth'); } catch (e) { } } return f; }   // 返事が届いたら回数を戻す
+function authFail(d) { if (ZAPP.check(d)) throw new Error('招待コードを入れてください'); const f = d && !d.ok && /本人の確認/.test(String(d.error || '')); if (d && !f) { try { sessionStorage.removeItem('reauth'); } catch (e) { } } return f; }   // 返事が届いたら回数を戻す
 async function getData(extra) {
-  const q = new URLSearchParams(Object.assign({ t: idTok(), f: fileId, s: sessionStart, act: actMs }, extra || {}));
+  const q = new URLSearchParams(Object.assign(cred(), { f: fileId, s: sessionStart, act: actMs }, extra || {}));
   const d = await (await fetch(API_URL + '?' + q.toString())).json();
   if (authFail(d)) { reauth(); throw new Error('ログインし直しています…'); }
   return d;
 }
 async function postData(body) {
   const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(Object.assign({ liff: true, t: idTok(), f: fileId, s: sessionStart, act: actMs }, body)) });
+    body: JSON.stringify(Object.assign({ liff: true }, cred(), { f: fileId, s: sessionStart, act: actMs }, body)) });
   const d = await res.json();
   if (authFail(d)) { reauth(); throw new Error('ログインし直しています…'); }
   return d;
@@ -345,7 +354,7 @@ function render(d) {
   const o = d.others || [];
   let h = (o.length || d.waiting > 0) ? '<button class="sec back" onclick="goHome()">≡ 検査の一覧へ（ほかの確定前 ' + o.length + '件' + (d.waiting > 0 ? '・行き先待ち ' + d.waiting + '件' : '') + '）</button>' : '';
   h += d.answer ? '<p class="ok">' + esc(d.answer) + '</p>' : '';
-  h = '<button class="sec back" onclick="location.href=\'https://liff.line.me/\' + LIFF_ID + \'/torikomi.html\'">← 一覧</button>' + h;   // 46：取り込みの画面の一覧へ
+  h = '<button class="sec back" onclick="location.href=ZAPP.url(\'torikomi.html\')">← 一覧</button>' + h;   // 46：取り込みの画面の一覧へ
   h += headHtml(d) + (d.editable ? inHtml() : '') + topHtml(d);   // 44：文字起こしの欄はなくす
   const isMemo = s => ((pend[s.id] || {}).kind ?? s.kind) === '申し送り';
   const main = d.shiteki.filter(s => !isMemo(s)), memo = d.shiteki.filter(isMemo);
@@ -565,7 +574,7 @@ function flushOnClose() {
   const snap = snapshot();
   try {
     fetch(API_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ liff: true, t: liff.getIDToken(), f: fileId, s: sessionStart, act: actMs, a: 'save', edits: snap.edits, adds: snap.adds }) });
+      body: JSON.stringify({ liff: true, ...(ZAPP.app ? ZAPP.cred() : { t: liff.getIDToken() }), f: fileId, s: sessionStart, act: actMs, a: 'save', edits: snap.edits, adds: snap.adds }) });
     pend = {}; adds = [];
   } catch (e) { }
 }
@@ -1279,7 +1288,7 @@ async function load() {
       if (hd.ok && hd.home && ((hd.cards || []).length >= 2 || (hd.waiting || []).length)) { renderHome(hd); return; }
     }
     const d = await getData(); if (needReload(d)) return; render(d); autoAssign();
-  } catch (e) { app.innerHTML = '<p class="err">通信できませんでした。もう一度開いてください。</p>'; }
+  } catch (e) { if (/招待コード/.test(e && e.message)) return; app.innerHTML = '<p class="err">通信できませんでした。もう一度開いてください。</p>'; }
 }
 // ===== 選ぶ画面（v32） =====
 const skipHome = qs.get('h') === '0';
@@ -1343,12 +1352,16 @@ async function answerName() {
   app.textContent = '送信中…'; try { render(await getData({ a: 'fullname', name: v.trim() })); } catch (e) { load(); }
 }
 
-liff.init({ liffId: LIFF_ID }).then(() => {
+// v47：ホーム画面のアプリ（LINEなし）でも開ける。LINEの中では今までどおり
+ZAPP.start(() => {
   if (!liff.isLoggedIn()) { liff.login(); return; }
   if (!fileId) { app.innerHTML = '<p class="err">開き方が違います。LINEのボタンから開いてください。</p>'; return; }
   if (!tokenOk()) { if (reauth()) return; }
   load();
-}).catch(() => { app.innerHTML = '<p class="err">LINEの中で開いてください。</p>'; });
+}, () => {
+  if (!fileId) { location.replace('torikomi.html'); return; }   // アプリで記録書の指定がなければ一覧へ
+  load();
+});
 </script>
 </body>
 </html>
