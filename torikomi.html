@@ -148,6 +148,16 @@ async function loadList() {
   if (!d || !d.ok) { if (!old) app.innerHTML = '<p class="err">' + esc(d && d.error || 'つながりません') + '</p><button onclick="loadList()">やり直す</button>'; return; }
   cases = d.cases; LS.set('list', cases.map(c => Object.assign({}, c))); drawList();
   if (cases.some(c => c.rec === 'reading' && !c.done)) pollT = setTimeout(() => { if (my === nav && !cur) loadList(); }, 20000);   // v11：読みとり中があれば20秒ごとに見直す
+  scanDrive(my);
+}
+// v12（12/9 鶴岡「見回りをなくし、開いたら読む」）：一覧を開いたら、ドライブの「01_納品」に入った記録書を受け付けて、その場で読む
+let readFired = 0, scanReload = 0;
+async function scanDrive(my) {
+  const d = await post({ a: 'tkScan' }, true).catch(() => null);
+  if (!d || !d.ok || my !== nav || cur) return;
+  const shown = cases.filter(c => c.rec === 'reading' && !c.done).length;
+  if (d.wait > 0 && Date.now() - readFired > 90000) { readFired = Date.now(); post({ a: 'tkReadNow' }, true).catch(() => {}); }
+  if (d.wait > shown && Date.now() - scanReload > 60000) { scanReload = Date.now(); loadList(); }
 }
 function caseBtn(c) {
   const go = c.wait ? 'toast(\'記録書を読んでいます。1〜2分で開けます\')' : c.f && !c.done ? 'goKakunin(\'' + esc(c.f) + '\')' : 'openCase(\'' + esc(c.id) + '\')';   // v10：読みとり済みは報告書作成の画面へ直接
@@ -454,7 +464,7 @@ document.addEventListener('drop', e => {
 });
 
 // v9：この画面の版。置き場の方が新しければ読み直す（LINEが古い画面を覚えていることがあるため）
-const TK_VER = 11;
+const TK_VER = 12;
 fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/const TK_VER = (\d+)/), n = m ? Number(m[1]) : 0, q = new URLSearchParams(location.search);
   if (n > TK_VER && Number(q.get('v') || 0) < n) location.replace(location.pathname + '?v=' + n + '&t=' + Date.now());
