@@ -7,7 +7,7 @@
 <meta name="description" content="全棟品質評価の確認画面">
 <meta property="og:title" content="記録書の確認">
 <meta property="og:description" content="全棟品質評価の確認画面">
-<!-- 全棟品質評価 確認画面（LIFF）v44 2026-12-08（v43 から：12/8 鶴岡。①文字・ボタンを大きく ②「物件はこれでよいですか？」「検査員はあなたでいいですか？」をやめ、記録書から読めなかったときだけ確定を押したときにポップアップで聞く ③文字起こしの欄・「外した文字起こし」をなくす（新しい文字起こしがあるときの「読み直す」だけ「やること」に出す）。選ぶ画面のカードから写真・文字起こしの頭をなくす ④ゴミ箱は「🗑 削除」。入れたら削除（確かめない） ⑤写真は開いたあと裏で大きい写真を先に読んでおき、押したらすぐ大きく出す（「読み込んでいます」は出さない） ⑥「＋ 全景（表紙）」はANDPAD検査を使わない会社の案件だけ（取り込み側が andpad:false を返す）。v43 2026-12-04：指摘を追加するときに写真を付けられる）
+<!-- 全棟品質評価 確認画面（LIFF）v45 2026-12-09（12/9 鶴岡「送信待ちが長い。さも登録されたように見せて裏で送って」：写真は選んだらすぐ普通の写真として並べ、指摘へ動かす・削除・拡大もすぐできる。送るのは裏で2枚ずつ。送り終わる前に閉じようとしたときだけ知らせる）v44 2026-12-08（v43 から：12/8 鶴岡。①文字・ボタンを大きく ②「物件はこれでよいですか？」「検査員はあなたでいいですか？」をやめ、記録書から読めなかったときだけ確定を押したときにポップアップで聞く ③文字起こしの欄・「外した文字起こし」をなくす（新しい文字起こしがあるときの「読み直す」だけ「やること」に出す）。選ぶ画面のカードから写真・文字起こしの頭をなくす ④ゴミ箱は「🗑 削除」。入れたら削除（確かめない） ⑤写真は開いたあと裏で大きい写真を先に読んでおき、押したらすぐ大きく出す（「読み込んでいます」は出さない） ⑥「＋ 全景（表紙）」はANDPAD検査を使わない会社の案件だけ（取り込み側が andpad:false を返す）。v43 2026-12-04：指摘を追加するときに写真を付けられる）
      v40 2026-12-02（v39 から：12/2 鶴岡。本人確認の札（IDトークン）の期限が切れたら、画面が自動で取り直して開き直す（PCのブラウザで開いたままにすると「本人の確認ができませんでした」から抜けられなかった）。LINEの中ならそのまま開き直し、ブラウザならログインし直す。続けて失敗したら止めて案内）
      v39 2026-11-27（v38 から：11/27 鶴岡 ToDo 3・4。①上に「B検査／C検査」（M_会社の会社区分から自動。管理画面で変えられる）②物件名が分からないときの「案件一覧を待つ」と、案件一覧の候補（まだつないでいない案件、新しい順）から押すだけでつなぐ。案件一覧待ちの物件は確定のあとでも候補から選べる）
      v38 2026-11-25（v37 から：11/25 鶴岡 A＋B。押さえて大きくなるまでを0.6秒に延ばす（考えている間に出にくく）。2回続けて押すと大きくしたままにし、どこを押しても戻る（1回押しの「選ぶ」は2回目を待つため0.3秒後））
@@ -249,7 +249,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 44;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 45;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -500,7 +500,7 @@ function updateBar(msg) {
   const text = msg ? msg : upFailed ? (upErr ? '写真を送れませんでした（残り' + upq.length + '枚）：' + upErr + '　「もう一度送る」を押してください。' : '写真を送れませんでした（残り' + upq.length + '枚）。電波のよい所で「もう一度送る」を押してください。')
     : failed ? '保存できませんでした（' + n + '件）。電波のよい所で「もう一度送る」を押してください。'
     : assigning ? 'AIが写真を指摘に振り分け中…（作業は続けられます）'
-    : upq.length ? '写真を送信中 残り' + upq.length + '枚…（作業は続けられます。送り終わるまで閉じないでください）'
+    : upq.length ? '⏳ 写真を送っています 残り' + upq.length + '枚（作業は続けられます。終わるまで閉じないでください）'
     : sending ? '保存中…（このまま作業を続けられます）'
     : n ? '保存待ち ' + n + '件（数秒後に自動で保存）'
     : photoMsg ? photoMsg
@@ -533,7 +533,7 @@ async function flush() {
     snap.adds.forEach(a => {   // 43：追加した指摘の写真を、決まった指摘IDへ送る
       const ph = addPh.get(a); if (!ph) return;
       const hit = (d.shiteki || []).find(x => !known.has(x.id) && x.text === a.text);
-      if (hit) { ph.forEach(x => upq.push(Object.assign({}, x, { sid: hit.id }))); known.add(hit.id); addPh.delete(a); }
+      if (hit) { ph.forEach(x => mkPending(Object.assign({}, x, { sid: hit.id }), hit.id)); known.add(hit.id); addPh.delete(a); }
     });
     if (upq.length) setTimeout(pumpUploads, 0);
     (d.shiteki || []).filter(x => x.method === '追記').forEach(x => savedIds.add(x.id));
@@ -574,7 +574,7 @@ function img64(b) { return b ? '<img alt="" draggable="false" src="data:image/jp
 function tile(x) {
   const i = esc(x.id);
   return '<span class="ph' + (selPh.has(x.id) ? ' sel' : '') + '" onpointerdown="phDown(event,\'' + i + '\')" onpointermove="phMove(event)" onpointerup="phUp(event)" onpointercancel="phCancel()" ondragstart="return false" oncontextmenu="return false">' + img64(x.thumb)
-    + (x.how === 'AI仮振り分け' ? '<span class="phai">AI</span>' : '')
+    + (x.how === 'AI仮振り分け' ? '<span class="phai">AI</span>' : '') + (x.pending ? '<span class="phai">⏳</span>' : '')
     + '</span>';
 }
 function upTile(x) { return '<span class="ph up">' + img64(x.thumb) + '<span class="phs">送信待ち</span></span>'; }
@@ -583,12 +583,12 @@ function addBtn(to, label) { return last.editable ? '<label class="phadd">' + la
 function moveBtn(to, label) { return (last.editable && selPh.size) ? '<button class="small" onclick="movePhotos(\'' + to + '\')">' + label + '（' + selPh.size + '枚）</button>' : ''; }
 function photosWhere(f) { return (last.photos || []).filter(f); }
 function photoHtml(sid, extra) {   // 指摘の下（extra：右端に置くボタン）
-  const list = photosWhere(x => !x.good && !x.zen && x.sid === sid), up = upq.filter(x => x.sid === sid);
+  const list = photosWhere(x => !x.good && !x.zen && x.sid === sid), up = [];
   if (!list.length && !up.length && !last.editable) return extra ? '<div class="photos">' + extra + '</div>' : '';
   return '<div class="photos">' + '<span class="phcount">写真 ' + (list.length + up.length) + '枚</span>' + list.map(tile).join('') + up.map(upTile).join('') + (selPh.size ? '' : addTile(esc(sid))) + moveBtn(esc(sid), 'ここへ') + (extra || '') + '</div>';
 }
 function trayHtml() {       // まとめて追加・未割当
-  const list = photosWhere(x => !x.good && !x.zen && !x.sid), up = upq.filter(x => x.sid === '');
+  const list = photosWhere(x => !x.good && !x.zen && !x.sid), up = [];
   if (!list.length && !up.length && !last.editable) return '';
   return '<div class="tray" data-drop=""><div class="muted">未割当の写真' + (list.length ? '（' + list.length + '枚）' + (last.editable ? '：押さえて指摘へ動かす' : '：確定済みのため動かせません') : '') + '</div><div class="photos">' + list.map(tile).join('') + up.map(upTile).join('')
     + addBtn('', '📷 写真をまとめて追加') + moveBtn('', '未割当に戻す') + '</div>'
@@ -597,14 +597,14 @@ function trayHtml() {       // まとめて追加・未割当
       + '</div>' : '') + '</div>';
 }
 function zenHtml() {        // 全景（表紙。1枚・任意）：押すと写真を選ぶ。未割当の写真をここへ動かしても入る（89）
-  const list = photosWhere(x => x.zen), up = upq.filter(x => x.sid === '__zen');
+  const list = photosWhere(x => x.zen), up = [];
   if (!list.length && !up.length && last.andpad !== false) return '';   // 44（12/8 鶴岡）：全景を足す案内は、ANDPAD検査を使わない会社の案件だけ
   if (!list.length && !up.length) return last.editable ? '<div data-drop="__zen"><label class="phadd">＋ 全景（表紙）<input type="file" accept="image/*" style="display:none" onchange="addPhotos(\'__zen\', this)"></label>' + moveBtn('__zen', '選んだ写真を全景へ') + '</div>' : '';
   return '<div data-drop="__zen"><div class="k">全景（表紙）</div><div class="photos">' + list.map(tile).join('') + up.map(upTile).join('')
     + addBtn('__zen', '📷 選び直す') + moveBtn('__zen', '選んだ写真を全景へ') + '</div></div>';
 }
 function goodHtml() {       // 好例（任意）。42（12/4 鶴岡）：チェックしたもの（初期はすべて）を報告書の「よかった点」にコメント付きで載せる。点数には関係しない
-  const list = photosWhere(x => x.good), up = upq.filter(x => x.sid === '__good');
+  const list = photosWhere(x => x.good), up = [];
   if (!list.length && !up.length && !last.editable) return '';
   if (!list.length && !up.length && !helpOpen.has('good')) return last.editable ? '<div><button class="sec small" onclick="helpOpen.add(\'good\');rerender()">＋ 好例（その他）を追加</button></div>' : '';
   let h = '<div data-drop="__good"><div class="k">好例（その他）・✓を付けたものは報告書の「よかった点」に載ります（点数には関係しません）</div><div class="photos">' + list.map(tile).join('') + up.map(upTile).join('')
@@ -659,40 +659,67 @@ async function addPhotos(to, input) {
       const data = await shrink(r.blob, 1600, 0.8);
       const ai = to === '' ? await shrink(r.blob, 640, 0.6).catch(() => '') : '';
       const thumb = await shrink(r.blob, 200, 0.6).catch(() => '');
-      ready.push({ sid: to, data: data, ai: ai, thumb: thumb, taken: r.taken });
+      ready.push({ sid: to, data: data, ai: ai, thumb: thumb, taken: r.taken, blob: r.blob });
     } catch (e) { bad++; }
   }
   reading = false;
-  ready.forEach(x => upq.push(x));
+  ready.forEach(x => mkPending(x, to));
   if (bad) flashPhoto(bad + '枚は読み込めませんでした。その写真だけ、もう一度選んでください');
   if (renderLater) { renderLater = false; rerender(); } else refreshSoon();
   pumpUploads();
 }
+// 45（12/9 鶴岡）：選んだ写真は、送る前から普通の写真として並べる（仮のID up…）。動かす・削除・拡大はその場で。送るのは裏で2枚ずつ
+let upK = 0;
+function mkPending(x, to) {
+  x.pid = 'up' + (++upK);
+  const ph = { id: x.pid, sid: (to === '__good' || to === '__zen') ? '' : to, good: to === '__good', zen: to === '__zen', title: '', item: '', how: '', thumb: x.thumb, pending: true };
+  if (ph.zen) { photosWhere(p => p.zen).forEach(p => { if (!p.pending) removedPhotos.push(p.id); }); last.photos = (last.photos || []).filter(p => !p.zen); }
+  (last.photos = last.photos || []).push(ph);
+  try { if (x.blob) { pvCache[x.pid] = URL.createObjectURL(x.blob); delete x.blob; } } catch (e) { }
+  upq.push(x);
+}
+const pendOf = x => (last.photos || []).find(p => p.id === x.pid);
+const sidOf = p => p.zen ? '__zen' : p.good ? '__good' : (p.sid || '');
+async function upOne(x) {
+  const p0 = pendOf(x);
+  if (!p0 || removedPhotos.includes(x.pid)) return 'gone';   // 送る前に削除した写真は送らない
+  const sent = sidOf(p0);
+  let d = null, lastErr = '';
+  for (let k = 0; k < 3 && !d; k++) {   // 41：通信の失敗は2回まで自動でやり直す（2秒・5秒あけて）
+    if (k) await new Promise(r => setTimeout(r, k === 1 ? 2000 : 5000));
+    try { d = await postData({ a: 'photo', sid: sent, data: x.data, ai: sent === '' ? x.ai : '', thumb: x.thumb, taken: x.taken }); }
+    catch (e) { lastErr = (e && e.message) || ''; if (/ログインし直し/.test(lastErr)) throw e; }
+  }
+  if (!d) throw new Error('');
+  if (!d.ok) { upErr = d.error || ''; throw new Error(upErr); }
+  const real = d.photo, p = pendOf(x);
+  if (pvCache[x.pid]) pvCache[real.id] = pvCache[x.pid];
+  if (!p || removedPhotos.includes(x.pid)) { delPhotos([real.id]); return 'gone'; }   // 送っている間に削除した
+  const now = sidOf(p);
+  Object.assign(p, real, { sid: p.sid, good: p.good, zen: p.zen, title: p.title, item: p.item, pending: false, id: real.id });
+  if (selPh.has(x.pid)) { selPh.delete(x.pid); selPh.add(real.id); }
+  if (now !== sent) { postData({ a: 'photoMove', pids: [real.id], to: now }).catch(() => flashPhoto('写真を移せませんでした。開き直してもう一度お試しください')); }   // 送っている間に動かした
+  else if (sent === '') newUnassigned++;
+  return 'ok';
+}
 async function pumpUploads() {
   if (upBusy) return;
   upBusy = true; upFailed = false; updateBar();
-  while (upq.length) {
-    const x = upq[0];
-    try {
-      let d = null, lastErr = '';
-      for (let k = 0; k < 3 && !d; k++) {   // 41：通信の失敗は2回まで自動でやり直す（2秒・5秒あけて）
-        if (k) await new Promise(r => setTimeout(r, k === 1 ? 2000 : 5000));
-        try { d = await postData({ a: 'photo', sid: x.sid, data: x.data, ai: x.ai, thumb: x.thumb, taken: x.taken }); }
-        catch (e) { lastErr = (e && e.message) || ''; if (/ログインし直し/.test(lastErr)) throw e; }
-      }
-      if (!d) throw new Error('');
-      if (!d.ok) { upErr = d.error || ''; throw new Error(upErr); }
-      if (d.photo.zen) { photosWhere(p => p.zen).forEach(p => removedPhotos.push(p.id)); last.photos = (last.photos || []).filter(p => !p.zen); }
-      (last.photos = last.photos || []).push(d.photo);
-      if (x.sid === '') newUnassigned++;
-      upq.shift();
-    } catch (e) { upFailed = true; break; }
-    upErr = '';
-    updateBar(); refreshSoon();
-  }
+  const worker = async () => {
+    while (!upFailed) {
+      const x = upq.find(y => !y.busy);
+      if (!x) break;
+      x.busy = true;
+      try { await upOne(x); upq = upq.filter(y => y !== x); upErr = ''; }
+      catch (e) { x.busy = false; upFailed = true; }
+      updateBar(); refreshSoon();
+    }
+  };
+  await Promise.all([worker(), worker()]);
   upBusy = false; updateBar(); refreshSoon();
   if (!upFailed && !upq.length && newUnassigned) runAssign();
 }
+window.addEventListener('beforeunload', e => { if (upq.length) { e.preventDefault(); e.returnValue = ''; } });
 function mergePhotos(list) {
   const ids = new Set((list || []).map(x => x.id)), gone = new Set(removedPhotos);
   return (list || []).filter(x => !gone.has(x.id)).concat(((last && last.photos) || []).filter(x => !ids.has(x.id) && !gone.has(x.id)));
@@ -717,7 +744,9 @@ async function movePhotos(to) {
   if (zen) { pids.splice(1); photosWhere(x => x.zen && x.id !== pids[0]).forEach(x => removedPhotos.push(x.id)); last.photos = (last.photos || []).filter(x => !x.zen || x.id === pids[0]); }
   photosWhere(x => pids.includes(x.id)).forEach(x => { x.good = good; x.zen = zen; x.sid = (good || zen) ? '' : to; x.how = zen ? '全景に指定' : good ? '未割当から好例へ' : (to ? '確認画面で振り分け' : '未割当'); });
   selPh.clear(); refreshSoon();
-  try { const d = await postData({ a: 'photoMove', pids: pids, to: to }); if (!d.ok) throw new Error(d.error || ''); last.photos = mergePhotos(d.photos); refreshSoon(); }
+  const realIds = pids.filter(id => !String(id).startsWith('up'));   // 45：送っている途中の写真は、届いたときにこの行き先へ送る
+  if (!realIds.length) return;
+  try { const d = await postData({ a: 'photoMove', pids: realIds, to: to }); if (!d.ok) throw new Error(d.error || ''); last.photos = mergePhotos(d.photos); refreshSoon(); }
   catch (e) { flashPhoto('写真を移せませんでした。開き直してもう一度お試しください'); }
 }
 async function setGood(pid, title, item, hide) {
@@ -751,6 +780,7 @@ function b64url(b64, type) {   // 大きい写真は画面の記憶を食わな�
 function fetchBig(id) {
   if (pvCache[id]) return Promise.resolve(pvCache[id]);
   if (pvWait[id]) return pvWait[id];
+  if (String(id).startsWith('up')) return Promise.resolve('');   // 45：まだ送っていない写真（届いたら本当のIDで読む）
   pvWait[id] = postData({ a: 'photoBig', pid: id }).then(d => {
     delete pvWait[id];
     if (d && d.ok) { pvCache[id] = b64url(d.data, d.type); return pvCache[id]; }
@@ -852,7 +882,8 @@ async function delPhotos(pids) {
   last.photos = (last.photos || []).filter(x => !pids.includes(x.id));
   refreshSoon();
   let ng = 0;
-  for (const pid of pids) { try { const d = await postData({ a: 'photoDel', pid: pid }); if (!d.ok) throw new Error(''); } catch (e) { ng++; } }
+  upq = upq.filter(x => x.busy || !pids.includes(x.pid));   // 45：まだ送っていない写真は送らない（送っている途中のものは届いたあとで削除）
+  for (const pid of pids.filter(id => !String(id).startsWith('up'))) { try { const d = await postData({ a: 'photoDel', pid: pid }); if (!d.ok) throw new Error(''); } catch (e) { ng++; } }
   if (ng) flashPhoto('削除できなかった写真があります（' + ng + '枚）。開き直してください');
 }
 function delSelected() { delPhotos([...selPh]); }
