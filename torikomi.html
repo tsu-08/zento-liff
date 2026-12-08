@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>取り込み</title>
-<!-- 取り込みの画面 v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
+<!-- 取り込みの画面 v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --new:#e8f4f1; --last:#fff7d6; }
@@ -65,6 +65,11 @@
   .here { margin-top:8px; font-size:18px; font-weight:700; color:var(--acc); }
   .th { padding:0; margin:0; border:none; background:none; min-height:0; width:64px; height:64px; }
   .th img, .thumbs > img { width:64px; height:64px; object-fit:cover; border-radius:6px; display:block; }
+  .ph { position:relative; width:64px; height:64px; }
+  .xb { position:absolute; top:-8px; right:-8px; width:34px; height:34px; min-height:0; padding:0; margin:0; border-radius:50%; background:#b4271a; border:2px solid #fff; color:#fff; font-size:18px; font-weight:700; line-height:1; }
+  .arow { display:flex; align-items:center; gap:8px; margin:8px 0 0; }
+  .arow .item { margin:0; flex:1; }
+  .arow .xb { position:static; width:44px; height:44px; flex:none; }
   .item { display:block; width:100%; text-align:left; margin:8px 0 0; background:var(--card); color:var(--ink); border:1px solid var(--line); font-size:16px; min-height:52px; }
   .toast { position:fixed; left:12px; right:12px; top:12px; z-index:40; background:#1f7a6d; color:#fff; font-size:20px; font-weight:700; padding:16px; border-radius:12px; text-align:center; display:none; }
   .toast.on { display:block; }
@@ -238,7 +243,8 @@ function drawCase() {
   if (now === 4 || (now === 3 && c.f)) nextLine = c.f ? '入れ終わったら：いちばん下の「確認画面へ」で確定' : nextLine;
   if (nextLine) notes = '<div class="next">' + esc(nextLine) + '</div>' + notes;
   const local = (c.localThumbs || []).map(u => '<img alt="" src="' + u + '" style="opacity:.6">');
-  const shown = (c.photos || []).slice(0, 24).map(p => p.thumb ? '<button class="th" aria-label="この写真" onclick="itemSheet(\'' + esc(p.id) + '\',\'写真\')"><img alt="" src="data:image/jpeg;base64,' + p.thumb + '"></button>' : '');
+  const shown = (c.photos || []).slice(0, 24).map(p => p.thumb ? '<div class="ph"><img alt="" src="data:image/jpeg;base64,' + p.thumb + '" style="width:64px;height:64px;object-fit:cover;border-radius:6px;display:block">'
+    + (c.locked ? '' : '<button class="xb" aria-label="この写真を消す" onclick="delItem(\'' + esc(p.id) + '\',\'写真\')">✕</button>') + '</div>' : '');
   const thumbs = local.concat(shown);
   app.innerHTML = '<button class="back" onclick="loadList()">← 一覧</button>'
     + '<h2>' + esc(c.name) + '</h2><div class="sub">' + esc(c.date) + (c.process ? '　' + esc(c.process) : '') + '</div><div style="margin:4px 0 12px">' + tagsHtml(c.tags) + '</div>'
@@ -249,14 +255,15 @@ function drawCase() {
     + step(2) + head(2, '📷', '写真', c.nPh > 0, '<span class="n" id="n-ph">' + c.nPh + '枚</span>'
       + '<button class="big" aria-label="写真を入れる" onclick="document.getElementById(\'fph\').click()"' + dis + '>＋</button><input id="fph" type="file" accept="image/*" multiple style="display:none" onchange="pickPhotos(this)">')
     + '<div class="st" id="st-ph">' + jobs.ph + '</div>'
-    + (thumbs.length ? '<div class="thumbs">' + thumbs.join('') + '</div>' + (shown.length && !c.locked ? '<div class="sub">写真を押すと、外す・移すができます</div>' : '') : '') + '</div>'
+    + (thumbs.length ? '<div class="thumbs" style="gap:10px;padding-top:8px">' + thumbs.join('') + '</div>' : '') + '</div>'
     + step(3) + head(3, '🎤', '音声・メモ', c.nAu > 0, '<span class="n" id="n-au">' + c.nAu + '件</span>')
     + '<div class="btns"><button id="recBtn" onclick="toggleRec()"' + dis + '>● 録音</button>'
     + '<button class="sec" onclick="document.getElementById(\'fau\').click()"' + dis + '>ファイル</button><input id="fau" type="file" accept="audio/*,.m4a,.mp3,.wav,.txt,text/plain" multiple style="display:none" onchange="pickAudio(this)">'
     + '<button class="sec" onclick="pasteSheet()"' + dis + '>貼り付け</button></div>'
     + '<div class="st" id="st-au">' + jobs.au + '</div>'
     + (c.localAu || []).map(t => '<div class="item wait">⏳ ' + esc(t) + '</div>').join('')
-    + (c.audio || []).map(a => '<button class="item" onclick="itemSheet(\'' + esc(a.id) + '\',\'' + esc(a.kind) + '\')"' + dis + '>' + (a.kind === '音声' ? '🎤 ' : '📝 ') + esc(a.at) + '　' + esc(a.text) + '</button>').join('')
+    + (c.audio || []).map(a => '<div class="arow"><div class="item" style="padding:12px">' + (a.kind === '音声' ? '🎤 ' : '📝 ') + esc(a.at) + '　' + esc(a.text) + '</div>'
+      + (c.locked ? '' : '<button class="xb" aria-label="これを消す" onclick="delItem(\'' + esc(a.id) + '\',\'' + esc(a.kind) + '\')">✕</button>') + '</div>').join('')
     + '</div>'
     + (c.f && !c.locked ? '<button class="wide" onclick="goKakunin(\'' + esc(c.f) + '\')">確認画面へ →</button>' : '');
 }
@@ -272,6 +279,19 @@ function itemSheet(item, kind) {
   if (!cur || cur.locked) return;
   openSheet('<h3>この' + esc(kind) + 'を</h3><button class="wide" style="background:#b4271a;border-color:#b4271a" onclick="fixItem(\'' + esc(item) + '\',\'\',\'' + esc(kind) + '\')">外す</button>'
     + '<button class="wide sec" onclick="moveSheet(\'' + esc(item) + '\',\'' + esc(kind) + '\')">別の案件へ移す</button>');
+}
+// v6（12/9 鶴岡）：✕ を押したらすぐ消す（確かめない・移す選択なし）。消すのは裏で送る
+async function delItem(item, kind) {
+  if (!cur || cur.locked) return;
+  const id = cur.id, c0 = cur, isPh = kind === '写真';
+  if (isPh) { c0.photos = (c0.photos || []).filter(p => p.id !== item); c0.nPh = Math.max(0, c0.nPh - 1); }
+  else { c0.audio = (c0.audio || []).filter(a => a.id !== item); c0.nAu = Math.max(0, c0.nAu - 1); }
+  LS.set('c_' + id, Object.assign({}, c0, { localThumbs: [], localAu: [] }));
+  if (cur === c0) drawCase();
+  pendAdd(1);
+  const d = await post3({ a: 'tkRemove', id: id, item: item });
+  if (!d || !d.ok) msg((d && d.error) || '消せませんでした。もう一度押してください。');
+  pendAdd(-1);
 }
 async function moveSheet(item, kind) {
   openSheet('<p class="sub">読み込み中…</p>');
@@ -310,17 +330,18 @@ async function pickPhotos(input) {
 async function sendPhotos(list, id) {
   let i = 0, done = 0, failed = [];
   pendAdd(list.length);
+  // v7：4枚ずつ1回で送る（1回ごとの待ちが大きいので、回数を減らす）。2つ並べて送る
   const worker = async () => {
     while (i < list.length) {
-      const x = list[i++];
+      const part = list.slice(i, i + 4); i += part.length;
       let d = null;
-      try { d = await post3({ a: 'tkPhoto', id: id, data: await shrink(x.blob, 1600, 0.8), thumb: await shrink(x.blob, 160, 0.6), taken: x.taken }); } catch (e) { d = null; }
-      if (d && d.ok) done++; else { failed.push(x); if (cur && cur.id === id) { cur.nPh--; setN('ph', cur.nPh + '枚'); } }
-      pendAdd(-1);
+      try { d = await post3({ a: 'tkPhoto', id: id, list: await Promise.all(part.map(async x => ({ data: await shrink(x.blob, 1600, 0.75), thumb: await shrink(x.blob, 160, 0.6), taken: x.taken }))) }); } catch (e) { d = null; }
+      if (d && d.ok) done += part.length; else { failed = failed.concat(part); if (cur && cur.id === id) { cur.nPh -= part.length; setN('ph', cur.nPh + '枚'); } }
+      pendAdd(-part.length);
       if (d && !d.ok && !d.net) { const rest = list.slice(i); failed = failed.concat(rest); pendAdd(-rest.length); i = list.length; msg(d.error); }
     }
   };
-  await Promise.all([worker(), worker(), worker()]);
+  await Promise.all([worker(), worker()]);
   if (done) toast('✓ 写真' + done + '枚が入りました');
   window._phRetry = () => { setSt('ph', ''); if (cur && cur.id === id) { cur.nPh += failed.length; setN('ph', cur.nPh + '枚'); } sendPhotos(failed, id); };
   setSt('ph', failed.length ? '<span class="err">⚠ ' + failed.length + '枚 送れませんでした</span> <button class="sec" onclick="_phRetry()">もう一度</button>' : '');
