@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>取り込み</title>
-<!-- 取り込みの画面 v2 2026-12-08（12/8 鶴岡：ボタンは全部大きく・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
+<!-- 取り込みの画面 v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --new:#e8f4f1; --last:#fff7d6; }
@@ -57,12 +57,28 @@
   .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin:4px 0; }
   .bar i { display:block; height:100%; background:var(--acc); }
   .fold { width:100%; text-align:left; background:none; color:var(--sub); border:1px dashed var(--line); min-height:56px; font-size:18px; }
+  .drop { position:fixed; inset:0; z-index:30; display:none; align-items:center; justify-content:center; background:rgba(31,122,109,.85); color:#fff; font-size:28px; font-weight:700; text-align:center; padding:20px; }
+  .drop.on { display:flex; }
+  .box.now { border:3px solid var(--acc); }
+  .num { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:18px; background:var(--line); color:var(--ink); font-weight:700; font-size:20px; flex:none; }
+  .num.done { background:var(--acc); color:#fff; }
+  .here { margin-top:8px; font-size:18px; font-weight:700; color:var(--acc); }
+  .th { padding:0; margin:0; border:none; background:none; min-height:0; width:64px; height:64px; }
+  .th img, .thumbs > img { width:64px; height:64px; object-fit:cover; border-radius:6px; display:block; }
+  .item { display:block; width:100%; text-align:left; margin:8px 0 0; background:var(--card); color:var(--ink); border:1px solid var(--line); font-size:16px; min-height:52px; }
+  .toast { position:fixed; left:12px; right:12px; top:12px; z-index:40; background:#1f7a6d; color:#fff; font-size:20px; font-weight:700; padding:16px; border-radius:12px; text-align:center; display:none; }
+  .toast.on { display:block; }
+  .pend { position:fixed; left:0; right:0; bottom:0; z-index:35; background:#fff3c4; color:#5a4300; border-top:2px solid #e0b400; font-size:18px; font-weight:700; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); text-align:center; display:none; }
+  .pend.on { display:block; }
+  body.pending { padding-bottom:70px; }
+  .item.wait { opacity:.65; }
   dl { margin:0; } dt { margin-top:10px; } dd { margin:0 0 0 4px; color:var(--sub); font-size:16px; }
 </style>
 </head>
 <body>
 <main id="app"><p class="sub">読み込み中…</p></main>
 <div id="sheet"></div>
+<div id="drop" class="drop"></div>
 <script>
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
@@ -107,12 +123,17 @@ function openSheet(html) { sheetEl.innerHTML = '<div class="sheet" onclick="if(e
 function msg(t) { openSheet('<p class="err" style="font-size:18px">⚠ ' + esc(t) + '</p>'); }
 
 // ===== 一覧 =====
+// 速さ（12/8 鶴岡「さくさく」）：前回の一覧・案件の画面をこの端末に覚えておき、すぐ出す。新しい中身は裏で取って差し替える
+const LS = { get: k => { try { return JSON.parse(localStorage.getItem('tk_' + k) || 'null'); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('tk_' + k, JSON.stringify(v)); } catch (e) { } } };
+let nav = 0;   // 画面を移ったら、古い返事で描き直さない
 async function loadList() {
-  clearTimeout(pollT); cur = null;
-  app.innerHTML = '<p class="sub">読み込み中…</p>';
+  clearTimeout(pollT); cur = null; const my = ++nav;
+  const old = LS.get('list');
+  if (old) { cases = old; drawList(); } else app.innerHTML = '<p class="sub">読み込み中…</p>';
   const d = await post3({ a: 'tkList' });
-  if (!d || !d.ok) { app.innerHTML = '<p class="err">' + esc(d && d.error || 'つながりません') + '</p><button onclick="loadList()">やり直す</button>'; return; }
-  cases = d.cases; drawList();
+  if (my !== nav) return;   // 待っている間に案件を開いた
+  if (!d || !d.ok) { if (!old) app.innerHTML = '<p class="err">' + esc(d && d.error || 'つながりません') + '</p><button onclick="loadList()">やり直す</button>'; return; }
+  cases = d.cases; LS.set('list', cases.map(c => Object.assign({}, c))); drawList();
 }
 function caseBtn(c) {
   return '<button class="case' + (c.last ? ' last' : '') + '" onclick="openCase(\'' + esc(c.id) + '\')">'
@@ -162,53 +183,109 @@ async function newFromRec(input) {
   const r = await post3({ a: 'tkRecord', id: d.id, data: data });
   closeSheet();
   if (!r || !r.ok) msg(r && r.error || '送れませんでした');
-  else post({ a: 'tkReadNow' }, true).catch(() => {});
+  else { post({ a: 'tkReadNow' }, true).catch(() => {}); toast('✓ 記録書が入りました（読みとり1〜2分）'); }
   openCase(d.id);
 }
 
 // ===== 案件の画面 =====
 async function openCase(id) {
-  clearTimeout(pollT);
-  if (!cur || cur.id !== id) app.innerHTML = '<p class="sub">読み込み中…</p>';
+  clearTimeout(pollT); const my = ++nav;
+  if (!cur || cur.id !== id) {
+    const old = LS.get('c_' + id) || (cases.find(c => c.id === id) ? Object.assign({ photos: [], audio: [] }, cases.find(c => c.id === id)) : null);
+    if (old) { cur = old; cur.localThumbs = []; drawCase(); } else { cur = null; app.innerHTML = '<p class="sub">読み込み中…</p>'; }
+  }
   const d = await post3({ a: 'tkOpen', id: id });
+  if (my !== nav) return;
   if (!d || !d.ok) { app.innerHTML = '<button class="back" onclick="loadList()">← 一覧</button><p class="err">' + esc(d && d.error || 'つながりません') + '</p>'; return; }
-  cur = d.c; cur.localThumbs = []; drawCase();
+  const keep = cur && cur.id === id ? cur.localThumbs || [] : [];
+  const keepAu = cur && cur.id === id ? cur.localAu || [] : [];
+  cur = d.c; cur.localThumbs = busy() ? keep : []; cur.localAu = pend ? keepAu : []; LS.set('c_' + id, Object.assign({}, d.c, { localThumbs: [] })); drawCase();
   if (cur.rec === 'reading') pollT = setTimeout(() => { if (cur && cur.id === id && !busy()) openCase(id); }, 15000);
 }
 let jobs = { rec: '', ph: '', au: '' };
-const busy = () => jobs.rec || jobs.ph || jobs.au || (rec && rec.state === 'recording');
+// v5 待たせない作り：送っている数を下に出す（どの画面でも）。送り終わったら1回だけ案件を読み直す
+let pend = 0;
+function pendAdd(n) {
+  pend = Math.max(0, pend + n);
+  let el = document.getElementById('pend');
+  if (!el) { el = document.createElement('div'); el.id = 'pend'; el.className = 'pend'; document.body.appendChild(el); }
+  el.textContent = '⏳ 送っています ' + pend + '件　終わるまで画面を閉じないでください';
+  el.classList.toggle('on', pend > 0); document.body.classList.toggle('pending', pend > 0);
+  if (!pend && cur && !(rec && rec.state === 'recording')) setTimeout(() => { if (!pend && cur) openCase(cur.id); }, 300);
+}
+window.addEventListener('beforeunload', e => { if (pend) { e.preventDefault(); e.returnValue = ''; } });
+function goKakunin(f) {
+  if (pend) { msg('まだ送っています（' + pend + '件）。下の表示が消えてから「確認画面へ」を押してください。'); return; }
+  location.href = 'https://liff.line.me/' + LIFF_ID + '?f=' + encodeURIComponent(f);
+}
+const busy = () => pend > 0 || jobs.rec || jobs.ph || jobs.au || (rec && rec.state === 'recording');
 function drawCase() {
   const c = cur, dis = c.locked ? ' disabled' : '';
   let notes = '';
   if (c.locked) notes += '<div class="note">確定済み（入れられません）</div>';
-  if (c.rec === 'error') notes += '<div class="note">記録書が読めませんでした。もう一度入れてください。</div>';
+  if (c.rec === 'error') notes += '<div class="note">⚠ 記録書が読めませんでした。もう一度入れてください。</div>';
   if (c.link && c.link.st === '一覧にない') notes += '<div class="note">データベースの案件一覧にないので、報告書はまだ作れません。作業はそのまま続けられます。</div>';
   if (c.link && c.link.st === '候補あり') notes += '<div class="note info">この案件ですか？<br><b>' + esc(c.link.cand) + '</b><br><button onclick="linkAns(1)">はい</button><button class="sec" onclick="linkAns(0)">ちがう</button></div>';
-  const canRec = !c.nRec && String(c.id).indexOf('K:') !== 0;
-  let next = '';
-  if (!c.locked) {
-    if (!c.nRec) next = '次：記録書を入れてください（＋）';
-    else if (c.rec === 'reading') next = '記録書を読みとり中（1〜2分）。写真や音声はそのまま入れられます';
-    else if (c.f) next = '入れ終わったら：下の「確認画面へ」で確定';
-  }
-  if (next) notes = '<div class="next">' + esc(next) + '</div>' + notes;
-  const thumbs = (c.localThumbs || []).concat(c.thumbs || []).slice(0, 18);
+  const isK = String(c.id).indexOf('K:') === 0;
+  const canRec = !c.nRec && !isK;
+  // いまの段（12/8 鶴岡 A：①記録書→②写真→③音声の順に案内。ほかの段にも入れられる）
+  const now = c.locked ? 0 : !c.nRec ? 1 : !c.nPh ? 2 : !c.nAu ? 3 : 4;
+  const head = (n, icon, title, done, extra) => '<div class="hd"><span class="num' + (done ? ' done' : '') + '">' + (done ? '✓' : n) + '</span><b>' + icon + ' ' + title + '</b>' + extra + '</div>'
+    + (now === n ? '<div class="here">▲ いまここ：' + ({ 1: '記録書を入れてください', 2: '写真を入れてください', 3: '音声・メモがあれば入れてください（なくてもよい）' })[n] + '</div>' : '');
+  const step = n => '<div class="box' + (now === n ? ' now' : '') + '">';
+  let nextLine = '';
+  if (c.rec === 'reading') nextLine = '記録書を読みとり中（1〜2分）。写真や音声はそのまま入れられます';
+  if (now === 4 || (now === 3 && c.f)) nextLine = c.f ? '入れ終わったら：いちばん下の「確認画面へ」で確定' : nextLine;
+  if (nextLine) notes = '<div class="next">' + esc(nextLine) + '</div>' + notes;
+  const local = (c.localThumbs || []).map(u => '<img alt="" src="' + u + '" style="opacity:.6">');
+  const shown = (c.photos || []).slice(0, 24).map(p => p.thumb ? '<button class="th" aria-label="この写真" onclick="itemSheet(\'' + esc(p.id) + '\',\'写真\')"><img alt="" src="data:image/jpeg;base64,' + p.thumb + '"></button>' : '');
+  const thumbs = local.concat(shown);
   app.innerHTML = '<button class="back" onclick="loadList()">← 一覧</button>'
     + '<h2>' + esc(c.name) + '</h2><div class="sub">' + esc(c.date) + (c.process ? '　' + esc(c.process) : '') + '</div><div style="margin:4px 0 12px">' + tagsHtml(c.tags) + '</div>'
     + notes
-    + '<div class="box"><div class="hd"><b>📄 記録書</b><span class="n">' + (c.rec === 'reading' ? '読みとり中' : c.nRec) + '</span>'
-    + (canRec ? '<button class="big" aria-label="記録書を入れる" onclick="document.getElementById(\'frec\').click()"' + dis + '>＋</button><input id="frec" type="file" accept="application/pdf,.pdf" style="display:none" onchange="pickRec(this)">' : '')
-    + '</div><div class="st" id="st-rec">' + jobs.rec + '</div></div>'
-    + '<div class="box"><div class="hd"><b>📷 写真</b><span class="n" id="n-ph">' + c.nPh + '</span>'
-    + '<button class="big" aria-label="写真を入れる" onclick="document.getElementById(\'fph\').click()"' + dis + '>＋</button><input id="fph" type="file" accept="image/*" multiple style="display:none" onchange="pickPhotos(this)"></div>'
+    + step(1) + head(1, '📄', '記録書', c.nRec > 0, '<span class="n">' + (c.rec === 'reading' ? '読みとり中' : c.nRec ? '' : '') + '</span>'
+      + (canRec ? '<button class="big" aria-label="記録書を入れる" onclick="document.getElementById(\'frec\').click()"' + dis + '>＋</button><input id="frec" type="file" accept="application/pdf,.pdf" style="display:none" onchange="pickRec(this)">' : ''))
+    + '<div class="st" id="st-rec">' + jobs.rec + '</div></div>'
+    + step(2) + head(2, '📷', '写真', c.nPh > 0, '<span class="n" id="n-ph">' + c.nPh + '枚</span>'
+      + '<button class="big" aria-label="写真を入れる" onclick="document.getElementById(\'fph\').click()"' + dis + '>＋</button><input id="fph" type="file" accept="image/*" multiple style="display:none" onchange="pickPhotos(this)">')
     + '<div class="st" id="st-ph">' + jobs.ph + '</div>'
-    + (thumbs.length ? '<div class="thumbs">' + thumbs.map(t => '<img alt="" src="' + (t.indexOf('blob:') === 0 ? t : 'data:image/jpeg;base64,' + t) + '">').join('') + '</div>' : '') + '</div>'
-    + '<div class="box"><div class="hd"><b>🎤 音声・メモ</b><span class="n" id="n-au">' + c.nAu + '</span></div>'
+    + (thumbs.length ? '<div class="thumbs">' + thumbs.join('') + '</div>' + (shown.length && !c.locked ? '<div class="sub">写真を押すと、外す・移すができます</div>' : '') : '') + '</div>'
+    + step(3) + head(3, '🎤', '音声・メモ', c.nAu > 0, '<span class="n" id="n-au">' + c.nAu + '件</span>')
     + '<div class="btns"><button id="recBtn" onclick="toggleRec()"' + dis + '>● 録音</button>'
     + '<button class="sec" onclick="document.getElementById(\'fau\').click()"' + dis + '>ファイル</button><input id="fau" type="file" accept="audio/*,.m4a,.mp3,.wav,.txt,text/plain" multiple style="display:none" onchange="pickAudio(this)">'
     + '<button class="sec" onclick="pasteSheet()"' + dis + '>貼り付け</button></div>'
-    + '<div class="st" id="st-au">' + jobs.au + '</div></div>'
-    + (c.f && !c.locked ? '<button class="wide" onclick="location.href=\'https://liff.line.me/' + LIFF_ID + '?f=' + encodeURIComponent(c.f) + '\'">確認画面へ →</button>' : '');
+    + '<div class="st" id="st-au">' + jobs.au + '</div>'
+    + (c.localAu || []).map(t => '<div class="item wait">⏳ ' + esc(t) + '</div>').join('')
+    + (c.audio || []).map(a => '<button class="item" onclick="itemSheet(\'' + esc(a.id) + '\',\'' + esc(a.kind) + '\')"' + dis + '>' + (a.kind === '音声' ? '🎤 ' : '📝 ') + esc(a.at) + '　' + esc(a.text) + '</button>').join('')
+    + '</div>'
+    + (c.f && !c.locked ? '<button class="wide" onclick="goKakunin(\'' + esc(c.f) + '\')">確認画面へ →</button>' : '');
+}
+// 入ったものをその場で知らせる（4秒で消える。確認は出さない）
+function toast(t) {
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = t; el.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), 4000);
+}
+// 写真・音声・メモを押したとき：外す／別の案件へ移す
+function itemSheet(item, kind) {
+  if (!cur || cur.locked) return;
+  openSheet('<h3>この' + esc(kind) + 'を</h3><button class="wide" style="background:#b4271a;border-color:#b4271a" onclick="fixItem(\'' + esc(item) + '\',\'\',\'' + esc(kind) + '\')">外す</button>'
+    + '<button class="wide sec" onclick="moveSheet(\'' + esc(item) + '\',\'' + esc(kind) + '\')">別の案件へ移す</button>');
+}
+async function moveSheet(item, kind) {
+  openSheet('<p class="sub">読み込み中…</p>');
+  if (!cases.length) { const d = await post3({ a: 'tkList' }); if (d && d.ok) cases = d.cases; }
+  const list = cases.filter(c => !c.done && c.id !== cur.id);
+  openSheet('<h3>どの案件へ移しますか</h3>' + (list.length ? list.map(c => '<button class="wide sec" onclick="fixItem(\'' + esc(item) + '\',\'' + esc(c.id) + '\',\'' + esc(kind) + '\')">' + esc(c.name) + (c.process ? '　' + esc(c.process) : '') + '　' + esc(c.date) + '</button>').join('') : '<p>移せる案件がありません</p>'));
+}
+async function fixItem(item, to, kind) {
+  closeSheet();
+  const d = await post3(to ? { a: 'tkMove', id: cur.id, item: item, to: to } : { a: 'tkRemove', id: cur.id, item: item });
+  if (!d || !d.ok) { msg(d && d.error || 'できませんでした'); return; }
+  const name = to ? (cases.find(c => c.id === to) || {}).name || '' : '';
+  toast(to ? '✓ ' + kind + 'を「' + name + '」へ移しました' : '✓ ' + kind + 'を外しました');
+  openCase(cur.id);
 }
 function setSt(k, html) { jobs[k] = html; const el = document.getElementById('st-' + k); if (el) el.innerHTML = html; }
 function setN(k, n) { const el = document.getElementById('n-' + k); if (el) el.textContent = n; }
@@ -226,25 +303,27 @@ async function pickPhotos(input) {
   const id = cur.id;
   const list = (await Promise.all(files.map(f => f.arrayBuffer().then(b => ({ blob: new Blob([b], { type: f.type || 'image/jpeg' }), taken: f.lastModified })).catch(() => null)))).filter(Boolean);
   list.forEach(x => cur.localThumbs.unshift(URL.createObjectURL(x.blob)));
+  cur.nPh += list.length;   // v5：数はすぐ増やす（送れなかった分はあとで戻す）
   if (cur.id === id) drawCase();
   sendPhotos(list, id);
 }
 async function sendPhotos(list, id) {
   let i = 0, done = 0, failed = [];
-  setSt('ph', barHtml(0, list.length, 0));
+  pendAdd(list.length);
   const worker = async () => {
     while (i < list.length) {
       const x = list[i++];
       let d = null;
       try { d = await post3({ a: 'tkPhoto', id: id, data: await shrink(x.blob, 1600, 0.8), thumb: await shrink(x.blob, 160, 0.6), taken: x.taken }); } catch (e) { d = null; }
-      if (d && d.ok) { done++; if (cur && cur.id === id) { cur.nPh++; setN('ph', cur.nPh); } } else failed.push(x);
-      setSt('ph', barHtml(done, list.length, failed.length));
-      if (d && !d.ok && !d.net) { failed = failed.concat(list.slice(i)); i = list.length; msg(d.error); }
+      if (d && d.ok) done++; else { failed.push(x); if (cur && cur.id === id) { cur.nPh--; setN('ph', cur.nPh + '枚'); } }
+      pendAdd(-1);
+      if (d && !d.ok && !d.net) { const rest = list.slice(i); failed = failed.concat(rest); pendAdd(-rest.length); i = list.length; msg(d.error); }
     }
   };
   await Promise.all([worker(), worker(), worker()]);
-  window._phRetry = () => sendPhotos(failed, id);
-  setSt('ph', failed.length ? '<span class="err">' + failed.length + '枚 送れませんでした</span> <button class="sec" onclick="_phRetry()">もう一度</button>' : '');
+  if (done) toast('✓ 写真' + done + '枚が入りました');
+  window._phRetry = () => { setSt('ph', ''); if (cur && cur.id === id) { cur.nPh += failed.length; setN('ph', cur.nPh + '枚'); } sendPhotos(failed, id); };
+  setSt('ph', failed.length ? '<span class="err">⚠ ' + failed.length + '枚 送れませんでした</span> <button class="sec" onclick="_phRetry()">もう一度</button>' : '');
 }
 
 // 記録書（案件の画面から）
@@ -252,20 +331,28 @@ async function pickRec(input) {
   const f = input.files[0]; input.value = '';
   if (!f) return;
   const id = cur.id;
-  setSt('rec', '送信中…');
+  setSt('rec', '⏳ 送っています。写真や音声はそのまま入れられます');
+  pendAdd(1);
   const d = await post3({ a: 'tkRecord', id: id, data: await b64(new Blob([await f.arrayBuffer()], { type: 'application/pdf' })) });
   setSt('rec', '');
-  if (!d || !d.ok) { msg(d && d.error || '送れませんでした'); return; }
+  if (!d || !d.ok) { pendAdd(-1); msg(d && d.error || '送れませんでした'); return; }
   post({ a: 'tkReadNow' }, true).catch(() => {});
-  if (cur && cur.id === id) openCase(id);
+  toast('✓ 記録書が入りました（読みとり1〜2分）');
+  pendAdd(-1);
 }
 
 // 音声・メモ
-async function sendAu(body) {
-  const d = await post3(Object.assign({ id: cur.id }, body));
-  if (d && d.ok) { cur.nAu++; setN('au', cur.nAu); return true; }
-  if (d && !d.net) msg(d.error);
-  return false;
+async function sendAu(body, label) {
+  const id = cur.id, c0 = cur;
+  c0.localAu = c0.localAu || []; c0.localAu.unshift(label || '送っています'); pendAdd(1);
+  if (cur === c0) drawCase();
+  const d = await post3(Object.assign({ id: id }, body));
+  const k = c0.localAu.indexOf(label || '送っています'); if (k >= 0) c0.localAu.splice(k, 1);
+  if (d && d.ok) { if (cur && cur.id === id) { cur.nAu++; setN('au', cur.nAu + '件'); } }
+  else msg(d && !d.net ? d.error : '送れませんでした。もう一度入れてください。');
+  if (cur === c0) drawCase();
+  pendAdd(-1);
+  return !!(d && d.ok);
 }
 function pasteSheet() {
   openSheet('<h3>文字起こしを貼り付け</h3><textarea id="tx" placeholder="ここを長押しして貼り付け"></textarea><button class="wide" onclick="sendPaste()">入れる</button>');
@@ -275,23 +362,17 @@ async function sendPaste() {
   const v = document.getElementById('tx').value.trim();
   closeSheet();
   if (!v) return;
-  setSt('au', '送信中…');
-  const ok = await sendAu({ a: 'tkMemo', text: v });
-  setSt('au', ok ? '' : '<span class="err">送れませんでした</span>');
+  const ok = await sendAu({ a: 'tkMemo', text: v }, '📝 ' + v.slice(0, 20));
+  if (ok) toast('✓ メモが入りました');
 }
 async function pickAudio(input) {
   const files = [...input.files]; input.value = '';
   if (!files.length) return;
   const items = await Promise.all(files.map(async f => /\.txt$/i.test(f.name) || f.type === 'text/plain'
     ? { memo: true, text: await f.text() } : { memo: false, name: f.name, mime: f.type || 'audio/mp4', blob: new Blob([await f.arrayBuffer()], { type: f.type || 'audio/mp4' }) }));
-  let done = 0, ng = 0;
-  setSt('au', barHtml(0, items.length, 0));
-  for (const x of items) {
-    const ok = x.memo ? await sendAu({ a: 'tkMemo', text: x.text }) : await sendAu({ a: 'tkAudio', mime: x.mime, label: x.name, data: await b64(x.blob) });
-    ok ? done++ : ng++;
-    setSt('au', barHtml(done, items.length, ng));
-  }
-  setSt('au', ng ? '<span class="err">' + ng + '件 送れませんでした</span>' : '');
+  const rs = await Promise.all(items.map(async x => x.memo ? sendAu({ a: 'tkMemo', text: x.text }, '📝 ' + x.text.trim().slice(0, 20)) : sendAu({ a: 'tkAudio', mime: x.mime, label: x.name, data: await b64(x.blob) }, '🎤 ' + x.name)));
+  const done = rs.filter(Boolean).length;
+  if (done) toast('✓ 音声・メモ' + done + '件が入りました');
 }
 let rec = null, chunks = [], recStart = 0, recTimer = null;
 async function toggleRec() {
@@ -308,9 +389,8 @@ async function toggleRec() {
       const sec = Math.round((Date.now() - recStart) / 1000);
       rec = null;
       const bb = document.getElementById('recBtn'); if (bb) { bb.textContent = '● 録音'; bb.classList.remove('rec'); }
-      setSt('au', '送信中…（' + sec + '秒）');
-      const ok = await sendAu({ a: 'tkAudio', mime: type, label: '録音 ' + sec + '秒', data: await b64(blob) });
-      setSt('au', ok ? '' : '<span class="err">送れませんでした</span>');
+      const ok = await sendAu({ a: 'tkAudio', mime: type, label: '録音 ' + sec + '秒', data: await b64(blob) }, '🎤 録音 ' + sec + '秒');
+      if (ok) toast('✓ 録音（' + sec + '秒）が入りました');
     };
     rec.start(1000); recStart = Date.now();
     b.classList.add('rec');
@@ -318,6 +398,31 @@ async function toggleRec() {
     tick(); recTimer = setInterval(tick, 500);
   } catch (e) { msg('録音を始められませんでした：' + (e && (e.name || e.message))); }
 }
+
+// ===== PCのドラッグ＆ドロップ（12/8 鶴岡）：案件の画面に落とすと、種類ごとに入れる（PDF＝記録書・画像＝写真・音声・txt＝音声・メモ）
+const dropEl = document.getElementById('drop');
+let dragN = 0;
+document.addEventListener('dragenter', e => { if (!e.dataTransfer || [...e.dataTransfer.types].indexOf('Files') < 0) return; e.preventDefault(); dragN++;
+  dropEl.textContent = cur && !cur.locked ? 'ここに落とすと「' + cur.name + '」に入れます' : (cur ? '確定済みのため入れられません' : '先に案件を開いてください');
+  dropEl.classList.add('on'); });
+document.addEventListener('dragleave', e => { dragN = Math.max(0, dragN - 1); if (!dragN) dropEl.classList.remove('on'); });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => {
+  e.preventDefault(); dragN = 0; dropEl.classList.remove('on');
+  const files = [...(e.dataTransfer && e.dataTransfer.files || [])];
+  if (!files.length || !cur || cur.locked) return;
+  const pdf = files.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+  const img = files.filter(f => /^image\//.test(f.type));
+  const au = files.filter(f => /^audio\//.test(f.type) || /\.(m4a|mp3|wav|txt)$/i.test(f.name) || f.type === 'text/plain');
+  const other = files.length - pdf.length - img.length - au.length;
+  if (img.length) pickPhotos({ files: img, value: '' });
+  if (au.length) pickAudio({ files: au, value: '' });
+  if (pdf.length) {
+    if (cur.nRec || String(cur.id).indexOf('K:') === 0) msg('この案件にはもう記録書があります。別の記録書は「＋ 新しい案件」から入れてください。');
+    else pickRec({ files: [pdf[0]], value: '' });
+  }
+  if (other) msg(other + '件は入れられない種類のファイルでした（入れられるのは PDF・写真・音声・txt）。');
+});
 
 liff.init({ liffId: LIFF_ID }).then(async () => {
   if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
