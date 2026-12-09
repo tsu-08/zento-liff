@@ -13,6 +13,7 @@
 <meta name="theme-color" content="#1f7a6d">
 <link rel="apple-touch-icon" href="icon-180.png">
 <script src="app-auth.js?v=3"></script>
+<script src="app-nav.js?v=1"></script>
 <style>
   :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --new:#e8f4f1; --last:#fff7d6; }
   @media (prefers-color-scheme: dark) { :root { --bg:#111614; --card:#1a201d; --ink:#e8eeeb; --sub:#9aa8a1; --line:#2c3531; --acc:#4fb8a6; --warn:#f0a36b; --warnbg:#2b2018; --new:#17302b; --last:#2e2a14; } }
@@ -176,7 +177,16 @@ function caseBtn(c) {
     + '<div class="t">' + esc(c.name) + '</div>'
     + '<div class="m">' + esc(c.date) + (c.process ? '　' + esc(c.process) : '') + '　📄' + c.nRec + '　📷' + c.nPh + '　🎤' + c.nAu + '</div>' + tagsHtml(tags) + '</button>';
 }
+const isWork = () => location.hash === '#work';
+window.addEventListener('hashchange', () => { if (cur) { cur = null; nav++; } drawList(); });
 function drawList() {
+  ZNAV.render(); ZNAV.badge('work', cases.filter(c => c.work && !c.done).length);
+  if (isWork()) {   // 報告書作成：記録書を読み終えた案件だけ。押すとそのまま報告書作成の画面へ
+    const W = cases.filter(c => c.work && !c.done);
+    app.innerHTML = '<header><h1>報告書作成</h1>' + (ZAPP.app ? '<button class="ib" aria-label="設定" onclick="settings()">⚙</button>' : '') + '</header>'
+      + (W.length ? W.map(caseBtn).join('') : '<p class="sub">いま報告書を作れる案件はありません。記録書を入れると、読み終えたものがここに出ます。</p><button class="wide" onclick="location.hash=\'\'">取り込みへ</button>');
+    return;
+  }
   app.innerHTML = '<header><h1>取り込み</h1><button class="ib" aria-label="さがす" onclick="toggleSearch()">🔍</button><button class="ib" aria-label="タグの説明" onclick="tagHelp()">？</button>' + (ZAPP.app ? '<button class="ib" aria-label="設定" onclick="settings()">⚙</button>' : '') + '</header>'
     + (searching ? '<input type="text" id="q" placeholder="さがす" value="' + esc(q) + '" oninput="q=this.value.trim();drawListBody()">' : '')
     + '<button class="wide" onclick="newCase()">＋ 新しい案件</button><div id="lb"></div>';
@@ -478,10 +488,10 @@ document.addEventListener('drop', e => {
 });
 
 // v9：この画面の版。置き場の方が新しければ読み直す（LINEが古い画面を覚えていることがあるため）
-const TK_VER = 14;
+const TK_VER = 15;   // v15（12/9）：共通メニュー（下のタブ／PCは左）。#work は「報告書作成」＝作業できる案件だけ
 fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/const TK_VER = (\d+)/), n = m ? Number(m[1]) : 0, q = new URLSearchParams(location.search);
-  if (n > TK_VER && Number(q.get('v') || 0) < n) location.replace(location.pathname + '?v=' + n + '&t=' + Date.now());
+  if (n > TK_VER && Number(q.get('v') || 0) < n) location.replace(location.pathname + '?v=' + n + '&t=' + Date.now() + location.hash);
 }).catch(() => {});
 // v13：ホーム画面のアプリ（LINEなし）でも開ける。LINEの中では今までどおり
 ZAPP.start(() => {

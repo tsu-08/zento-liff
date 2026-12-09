@@ -61,6 +61,7 @@ dialog{max-height:88vh;overflow:auto}
 .vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;background:var(--accent-soft)}
 .fl{display:grid;grid-template-columns:130px 1fr;gap:4px 8px;align-items:center}.fl label{font-size:12px;color:var(--muted)}.fl input{width:100%}
 .busy{opacity:.5;pointer-events:none}
+body.has-znav nav.side{display:none} body.has-znav .layout{grid-template-columns:1fr}
 .gear{all:unset;cursor:pointer;color:var(--muted);font-size:18px;padding:4px 8px}
 nav.side .sub{padding-left:26px;font-size:13px;color:var(--muted)}
 nav.side a{color:var(--muted);text-decoration:none;padding:8px 12px;font-size:13px}
@@ -77,7 +78,7 @@ body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr
 </head>
 <body>
 <div id="app"><div class="wrap">
-<header class="top"><h1>全棟品質</h1><div><span class="who" id="who"></span><button class="gear" id="gear" title="設定">⚙</button></div></header>
+<header class="top"><h1 id="ttl">全棟品質</h1><div><span class="who" id="who"></span><button class="gear" id="gear" title="設定">⚙</button></div></header>
 <div class="layout">
 <nav class="side" id="nav">
 <a href="torikomi.html">取り込み・報告書作成 ↗</a>
@@ -96,12 +97,14 @@ body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr
 <div class="msg" id="msg"></div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="app-auth.js?v=3"></script>
+<script src="app-nav.js?v=1"></script>
 <script>
 // 管理（アプリ化 段階2） v1 2026-12-09
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
 // スマホ・iPad：承認する人は「承認」だけ（大きい文字・ボタン）。PC：報告書・集計・マスタ（修正履歴）・人。
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
-const ADM_VER = 3;   // v3：修正履歴・ANDPADの候補は後から読む（受付係 v52.16）。v2：前回の中身をすぐ出し、裏で新しくする（12/9 鶴岡「6〜7秒は遅い」）
+const ADM_VER = 4;   // v4：共通メニュー（app-nav.js）。画面は #appr #list #week #master #log #people で開く
+const ADM_VER_OLD = 3;   // v3：修正履歴・ANDPADの候補は後から読む（受付係 v52.16）。v2：前回の中身をすぐ出し、裏で新しくする（12/9 鶴岡「6〜7秒は遅い」）
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 let ME = { pid: '', name: '', adm: false, appr: false };
@@ -144,7 +147,7 @@ const DRAW = {
 };
 let GOSEQ = 0;
 async function go(v, kid){
-  view = v; const seq = ++GOSEQ;
+  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? (ME.adm ? 'list' : 'appr') : v === 'log' ? 'master' : v); $('#ttl').textContent = { appr: '承認', list: '報告書', detail: ME.adm ? '報告書' : '承認', week: '集計', master: 'マスタ', log: '修正履歴', people: '人' }[v] || '全棟品質';
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v) ? 'page' : 'false'));
   const k = CK(v, kid), old = cget(k);
   let shown = '';
@@ -154,6 +157,7 @@ async function go(v, kid){
   try {
     const d = await LOAD[v](kid);
     cput(k, d);
+    if (v === 'list' || v === 'appr') ZNAV.badge('appr', d.rows.filter(r => r.sk === 'appr').length);
     if (seq !== GOSEQ) return;   // ほかの画面へ移った
     const busyNow = $('#dlg').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
     if (JSON.stringify(d) !== shown && !(shown && busyNow)) DRAW[v](d);
@@ -195,7 +199,7 @@ function drawAppr(){
   const R = LIST.rows.filter(r => r.sk === 'appr');
   $('#main').innerHTML = '<div class="ap"><h2>承認待ち（' + R.length + '件）</h2>'
   + (R.length ? R.map(r => '<button class="ap-card" data-kid="' + esc(r.kid) + '"><b>' + esc(r.name) + '　' + esc(r.proc) + '</b><span>' + esc(r.date) + '　' + esc(r.insp) + '</span></button>').join('') : '<p>承認待ちはありません。</p>')
-  + '<div class="ap-btns"><button class="btn" id="rel">最新にする</button></div><p style="margin-top:20px"><a href="torikomi.html">取り込み・報告書作成へ</a></p></div>';
+  + '<div class="ap-btns"><button class="btn" id="rel">最新にする</button></div></div>';
   document.querySelectorAll('.ap-card').forEach(b => b.onclick = () => go('detail', b.dataset.kid));
   $('#rel').onclick = () => go('appr');
 }
@@ -363,7 +367,10 @@ async function boot(){
   document.querySelectorAll('#nav [data-r]').forEach(b => { if (b.dataset.r === 'adm' && !ME.adm) b.remove(); if (b.dataset.r === 'appr' && !ME.appr) b.remove(); });
   if (!ME.adm) document.body.classList.add('apOnly');
   document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.v));
-  if (KID0) go('detail', KID0); else go(ME.adm && !matchMedia('(max-width:760px)').matches ? 'list' : (ME.appr ? 'appr' : 'list'));
+  const H = ['appr', 'list', 'week', 'master', 'log', 'people'];
+  const byHash = () => { const h = location.hash.slice(1); return H.includes(h) && (h === 'appr' ? ME.appr : ME.adm) ? h : ''; };
+  window.addEventListener('hashchange', () => { const h = byHash(); if (h) go(h); });
+  if (KID0) go('detail', KID0); else go(byHash() || (ME.adm && !matchMedia('(max-width:760px)').matches ? 'list' : (ME.appr ? 'appr' : 'list')));
 }
 ZAPP.start(() => { if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; } boot(); }, () => boot());
 </script>
