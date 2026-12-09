@@ -13,6 +13,7 @@
 <meta name="theme-color" content="#1f7a6d">
 <link rel="apple-touch-icon" href="icon-180.png">
 <script src="app-auth.js?v=3"></script>
+<script src="app-nav.js?v=1"></script>
 <style>
   :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --new:#e8f4f1; --last:#fff7d6; }
   @media (prefers-color-scheme: dark) { :root { --bg:#111614; --card:#1a201d; --ink:#e8eeeb; --sub:#9aa8a1; --line:#2c3531; --acc:#4fb8a6; --warn:#f0a36b; --warnbg:#2b2018; --new:#17302b; --last:#2e2a14; } }
@@ -90,6 +91,27 @@
   .pend.on { display:block; }
   body.pending { padding-bottom:70px; }
   .item.wait { opacity:.65; }
+  /* v16（12/9 鶴岡「B：HIG寄せ。各行のアイコンは不要、作業に要る印・注目させる印だけ」）：一覧は状態ごとのまとまり＋行、右に次の行き先と › */
+  body.hig { background:#f2f2f7; } @media (prefers-color-scheme: dark) { body.hig { background:#000; } }
+  .lt { display:flex; align-items:center; min-height:44px; gap:4px; } .lt .sp { flex:1; }
+  .tb { all:unset; cursor:pointer; color:var(--acc); font-size:20px; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+  h1.large { font-size:34px; font-weight:700; margin:0 0 10px; }
+  .seg { display:flex; background:rgba(118,118,128,.14); border-radius:10px; padding:3px; margin:0 0 16px; }
+  .seg button { all:unset; flex:1; text-align:center; padding:9px 0; font-size:17px; border-radius:8px; cursor:pointer; color:var(--ink); }
+  .seg button.on { background:var(--card); font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+  .gh { margin:18px 16px 6px; font-size:15px; color:var(--sub); }
+  .grp { background:var(--card); border-radius:12px; overflow:hidden; margin:0 0 8px; }
+  .row { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; gap:10px; width:100%; padding:12px 16px; min-height:64px; position:relative; }
+  .row + .row:before { content:""; position:absolute; top:0; left:16px; right:0; border-top:.5px solid #c6c6c8; }
+  .row .tx { flex:1; min-width:0; } .row .t { font-size:19px; font-weight:700; } .row .s { font-size:16px; color:var(--sub); }
+  .row .go { font-size:16px; font-weight:700; color:var(--sub); white-space:nowrap; } .row .go.ok { color:#2e7d32; } .row .go.warn { color:var(--warn); }
+  .row .chev { width:10px; height:10px; border-right:2.5px solid #c4c4c7; border-top:2.5px solid #c4c4c7; transform:rotate(45deg); flex:none; margin-right:4px; }
+  .row.add .t { color:var(--acc); }
+  .row.last { box-shadow:inset 5px 0 0 #c9a227; } .row .lastm { color:#9a7b12; font-weight:700; }
+  .row.wait { opacity:.7; }
+  .ptr { text-align:center; color:var(--sub); font-size:14px; height:0; overflow:hidden; transition:height .15s; } .ptr.on { height:32px; }
+  .foot { margin:6px 16px; font-size:14px; color:var(--sub); }
+  body.has-znav .pend { bottom:84px; } @media (min-width:900px) { body.has-znav .pend { bottom:0; } }
   dl { margin:0; } dt { margin-top:10px; } dd { margin:0 0 0 4px; color:var(--sub); font-size:16px; }
 </style>
 </head>
@@ -169,34 +191,70 @@ async function scanDrive(my) {
   if (d.wait > 0 && Date.now() - readFired > 90000) { readFired = Date.now(); post({ a: 'tkReadNow' }, true).catch(() => {}); }
   if (d.wait > shown && Date.now() - scanReload > 60000) { scanReload = Date.now(); loadList(); }
 }
-function caseBtn(c) {
-  const go = c.wait ? 'toast(\'記録書を読んでいます。1〜2分で開けます\')' : c.f && !c.done ? 'goKakunin(\'' + esc(c.f) + '\')' : 'openCase(\'' + esc(c.id) + '\')';   // v10：読みとり済みは報告書作成の画面へ直接
-  const tags = (c.work ? ['作業できる'] : []).concat(c.mine && !c.done ? ['自分'] : []).concat((c.tags || []).filter(t => !(c.work && (t === '入れ中' || t === '確認待ち'))));   // v11：作業できる案件を上に緑で
-  return '<button class="case' + (c.work ? ' work' : '') + (c.wait ? ' wait' : '') + (c.last ? ' last' : '') + '" onclick="' + go + '">'
-    + '<div class="t">' + esc(c.name) + '</div>'
-    + '<div class="m">' + esc(c.date) + (c.process ? '　' + esc(c.process) : '') + '　📄' + c.nRec + '　📷' + c.nPh + '　🎤' + c.nAu + '</div>' + tagsHtml(tags) + '</button>';
+// v16：一覧の1行。右には次の行き先（作業できる→「報告書へ」）だけ。アイコンは付けない
+function nextOf(c) {
+  if (c.done) return { t: '', k: '' };
+  if (c.wait) return { t: '読みとり中', k: '' };
+  if (c.work) return { t: '報告書へ', k: 'ok' };
+  if ((c.tags || []).indexOf('紐づけ確認') >= 0) return { t: '確認が要る', k: 'warn' };
+  if (!c.nRec) return { t: '記録書がまだ', k: '' };
+  return { t: '', k: '' };
+}
+function caseRow(c) {
+  const go = c.wait ? 'toast(\'記録書を読んでいます。1〜2分で開けます\')' : c.f && !c.done ? 'goKakunin(\'' + esc(c.f) + '\')' : 'openCase(\'' + esc(c.id) + '\')';
+  const n = nextOf(c);
+  const cnt = (c.nRec ? ['記録書' + c.nRec] : []).concat(['写真' + c.nPh]).concat(c.nAu ? ['音声' + c.nAu] : []).join('・');
+  const extra = (c.mine && !c.done ? '・自分' : '') + (c.last ? '　<span class="lastm">前回ここ</span>' : '');
+  return '<button class="row' + (c.last ? ' last' : '') + (c.wait ? ' wait' : '') + '" onclick="' + go + '"><div class="tx"><div class="t">' + esc(c.name) + (c.process ? '　' + esc(c.process) : '') + '</div>'
+    + '<div class="s">' + esc(c.date) + '・' + cnt + extra + '</div></div>' + (n.t ? '<span class="go ' + n.k + '">' + n.t + '</span>' : '') + '<span class="chev"></span></button>';
+}
+const caseBtn = caseRow;
+let seg = 'act';
+const isWork = () => location.hash === '#work';
+window.addEventListener('hashchange', () => { if (cur) { cur = null; nav++; } drawList(); });
+function head(title) {
+  return '<div class="lt"><span class="sp"></span>' + (isWork() ? '' : '<button class="tb" aria-label="さがす" onclick="toggleSearch()">🔍</button><button class="tb" aria-label="言葉の説明" onclick="tagHelp()">？</button>')
+    + (ZAPP.app ? '<button class="tb" aria-label="設定" onclick="settings()">⚙︎</button>' : '') + '</div><h1 class="large">' + title + '</h1>';
 }
 function drawList() {
-  app.innerHTML = '<header><h1>取り込み</h1><button class="ib" aria-label="さがす" onclick="toggleSearch()">🔍</button><button class="ib" aria-label="タグの説明" onclick="tagHelp()">？</button>' + (ZAPP.app ? '<button class="ib" aria-label="設定" onclick="settings()">⚙</button>' : '') + '</header>'
+  document.body.classList.add('hig');
+  ZNAV.render(); ZNAV.badge('work', cases.filter(c => c.work && !c.done).length);
+  if (isWork()) {   // 報告書作成：記録書を読み終えた案件だけ。押すとそのまま報告書作成の画面へ
+    const W = cases.filter(c => c.work && !c.done);
+    app.innerHTML = '<div class="ptr" id="ptr">離すと新しくなります</div>' + head('報告書作成')
+      + (W.length ? '<div class="grp">' + W.map(caseRow).join('') + '</div><div class="foot">押すと報告書作成の画面が開きます</div>' : '<p class="sub">いま報告書を作れる案件はありません。記録書を入れると、読み終えたものがここに出ます。</p><div class="grp"><button class="row add" onclick="location.hash=\'\'"><div class="tx"><div class="t">取り込みへ</div></div><span class="chev"></span></button></div>');
+    return;
+  }
+  const nAct = cases.filter(c => !c.done).length, nDone = cases.length - nAct;
+  app.innerHTML = '<div class="ptr" id="ptr">離すと新しくなります</div>' + head('取り込み')
     + (searching ? '<input type="text" id="q" placeholder="さがす" value="' + esc(q) + '" oninput="q=this.value.trim();drawListBody()">' : '')
-    + '<button class="wide" onclick="newCase()">＋ 新しい案件</button><div id="lb"></div>';
+    + '<div class="seg"><button class="' + (seg === 'act' ? 'on' : '') + '" onclick="seg=\'act\';drawList()">進行中 ' + nAct + '</button><button class="' + (seg === 'done' ? 'on' : '') + '" onclick="seg=\'done\';drawList()">済み ' + nDone + '</button></div>'
+    + (seg === 'act' ? '<div class="grp"><button class="row add" onclick="newCase()"><div class="tx"><div class="t">＋ 新しい案件</div></div></button></div>' : '')
+    + '<div id="lb"></div><div class="foot">下に引っぱると新しくなります</div>';
   drawListBody();
   if (searching) document.getElementById('q').focus();
 }
 function drawListBody() {
   const hit = c => !q || (c.name + c.process + c.date).indexOf(q) >= 0;
-  const act = cases.filter(c => !c.done && hit(c)), done = cases.filter(c => c.done && hit(c));
-  document.getElementById('lb').innerHTML = act.map(caseBtn).join('')
-    + (done.length ? '<button class="fold" onclick="showDone=!showDone;drawListBody()">済み（' + done.length + '）' + (showDone ? '▲' : '▼') + '</button>' + (showDone ? done.map(caseBtn).join('') : '') : '');
+  const grp = (t, L) => L.length ? '<div class="gh">' + t + '</div><div class="grp">' + L.map(caseRow).join('') + '</div>' : '';
+  const L = cases.filter(hit);
+  document.getElementById('lb').innerHTML = seg === 'done' ? grp('済み', L.filter(c => c.done))
+    : grp('作業できる', L.filter(c => !c.done && c.work)) + grp('準備中', L.filter(c => !c.done && !c.work));
 }
+// 下に引っぱると新しくする（一番上にいるときだけ）
+(() => { let y0 = null, pull = 0;
+  window.addEventListener('touchstart', e => { y0 = window.scrollY <= 0 && !cur ? e.touches[0].clientY : null; pull = 0; }, { passive: true });
+  window.addEventListener('touchmove', e => { if (y0 == null) return; pull = e.touches[0].clientY - y0; const p = document.getElementById('ptr'); if (p) p.classList.toggle('on', pull > 70); }, { passive: true });
+  window.addEventListener('touchend', () => { const p = document.getElementById('ptr'); if (p) p.classList.remove('on'); if (y0 != null && pull > 70 && !cur) loadList(); y0 = null; });
+})();
 // v14（12/9 鶴岡）：設定（目立たない所）にログアウト。もう一度使うには新しい招待コードが要るので、1回押しでは消さない
 function settings() {
   openSheet('<h3>設定</h3><p class="sub">ログアウトすると、この端末でもう一度使うには管理者から新しい招待コードをもらう必要があります。</p><button class="wide sec" onclick="ZAPP.logout()">ログアウト</button>');
 }
 function toggleSearch() { searching = !searching; if (!searching) q = ''; drawList(); }
 function tagHelp() {
-  openSheet('<dl>' + Object.keys(TAGS).map(k => '<dt><span class="tag ' + k + '">' + k + '</span></dt><dd>' + TAGS[k] + '</dd>').join('') + '<dt>黄色の枠</dt><dd>前回開いた案件</dd></dl>'
-    + '');
+  const W = [['作業できる', '記録書を読み終えた案件。押すと報告書作成の画面へ'], ['準備中', '記録書・写真・音声を入れている途中'], ['報告書へ', '押すと報告書作成の画面が開く'], ['記録書がまだ', '記録書を入れると読みとりが始まる'], ['読みとり中', '記録書を読んでいる（1〜2分）'], ['確認が要る', 'ANDPADの案件とのつながりを確かめる'], ['自分', '自分の案件（送った・検査員・作業担当）'], ['前回ここ', '前回開いた案件（左に黄色の線）'], ['済み', '確定した案件。上の「済み」で見られる']];
+  openSheet('<h3>言葉の説明</h3><dl>' + W.map(w => '<dt><b>' + w[0] + '</b></dt><dd>' + w[1] + '</dd>').join('') + '</dl>');
 }
 
 // ===== 新しい案件 =====
@@ -478,10 +536,10 @@ document.addEventListener('drop', e => {
 });
 
 // v9：この画面の版。置き場の方が新しければ読み直す（LINEが古い画面を覚えていることがあるため）
-const TK_VER = 14;
+const TK_VER = 16;   // v15（12/9）：共通メニュー（下のタブ／PCは左）。#work は「報告書作成」＝作業できる案件だけ
 fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/const TK_VER = (\d+)/), n = m ? Number(m[1]) : 0, q = new URLSearchParams(location.search);
-  if (n > TK_VER && Number(q.get('v') || 0) < n) location.replace(location.pathname + '?v=' + n + '&t=' + Date.now());
+  if (n > TK_VER && Number(q.get('v') || 0) < n) location.replace(location.pathname + '?v=' + n + '&t=' + Date.now() + location.hash);
 }).catch(() => {});
 // v13：ホーム画面のアプリ（LINEなし）でも開ける。LINEの中では今までどおり
 ZAPP.start(() => {
