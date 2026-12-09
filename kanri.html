@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全棟品質（管理）</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f7a6d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#f5f6f4;--panel:#fff;--ink:#1d2421;--muted:#5f6b66;--line:#dde2df;--accent:#1f5f4a;--accent-ink:#fff;--accent-soft:#e3efe9;
+--warn:#9a5b00;--warn-soft:#fbf0dd;--bad:#a3322b;--bad-soft:#f8e3e1;--ok:#2d6b3f;--ok-soft:#e2f1e5;--info:#2b5c8a;--info-soft:#e2ecf6;
+--f-body:"BIZ UDPGothic","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;--f-mono:ui-monospace,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#151a18;--panel:#1d2421;--ink:#e7ece9;--muted:#9aa6a0;--line:#2f3935;--accent:#6fbf9f;--accent-ink:#0f1a15;--accent-soft:#223a31;
+--warn:#e7b25e;--warn-soft:#3a2e1a;--bad:#ef8f86;--bad-soft:#3d2321;--ok:#86c99a;--ok-soft:#1f3326;--info:#8fb9e3;--info-soft:#1d2c3b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.6;margin:0}
+.wrap{padding:16px;max-width:1280px;margin:0 auto}
+header.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:0 0 14px}
+header.top h1{font-size:19px;margin:0}
+.who{color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:170px 1fr;gap:16px;align-items:start}
+@media (max-width:760px){.layout{grid-template-columns:1fr}}
+nav.side{display:flex;flex-direction:column;gap:4px;position:sticky;top:12px}
+nav.side button{all:unset;cursor:pointer;padding:8px 12px;border-radius:6px}
+nav.side button[aria-current="page"]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+main{min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+h2{font-size:17px;margin:0 0 10px} h3{font-size:14px;margin:16px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.tile{all:unset;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--muted);border-radius:6px;padding:8px 12px;display:flex;flex-direction:column}
+.tile b{font-size:22px;font-family:var(--f-mono)} .tile span{color:var(--muted);font-size:12px}
+.tile.w{border-left-color:var(--warn)}.tile.b{border-left-color:var(--bad)}.tile.i{border-left-color:var(--info)}.tile.o{border-left-color:var(--ok)}
+.tile[aria-pressed="true"]{background:var(--accent-soft)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:720px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted)}
+tbody.click tr{cursor:pointer} tbody.click tr:hover{background:var(--accent-soft)}
+.id{font-family:var(--f-mono);font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.p-wait{background:var(--warn-soft);color:var(--warn)}.p-appr,.p-ad,.p-make{background:var(--info-soft);color:var(--info)}.p-fail{background:var(--bad-soft);color:var(--bad)}.p-done{background:var(--ok-soft);color:var(--ok)}.p-off{background:var(--line);color:var(--muted)}
+.late{color:var(--bad);font-weight:700}
+.btn{font:inherit;cursor:pointer;padding:7px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.ic{min-width:34px;padding:5px 8px;font-size:15px;line-height:1}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:14px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0} dl.kv dt{color:var(--muted);font-size:12px} dl.kv dd{margin:0}
+.small{font-size:12px;color:var(--muted)}
+.msg{position:fixed;right:16px;bottom:16px;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:6px;display:none;max-width:420px}
+dialog{border:1px solid var(--line);border-radius:8px;padding:16px;max-width:460px;width:calc(100% - 32px);background:var(--panel);color:var(--ink)}
+dialog textarea,dialog select{width:100%}
+dialog{max-height:88vh;overflow:auto}
+.mtabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}.mtabs button{font:inherit;cursor:pointer;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font-size:13px}.mtabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:6px;margin-bottom:10px;background:var(--accent-soft)}
+.fl{display:grid;grid-template-columns:130px 1fr;gap:4px 8px;align-items:center}.fl label{font-size:12px;color:var(--muted)}.fl input{width:100%}
+.busy{opacity:.5;pointer-events:none}
+.gear{all:unset;cursor:pointer;color:var(--muted);font-size:18px;padding:4px 8px}
+nav.side .sub{padding-left:26px;font-size:13px;color:var(--muted)}
+nav.side a{color:var(--muted);text-decoration:none;padding:8px 12px;font-size:13px}
+nav.side hr{border:0;border-top:1px solid var(--line);width:100%;margin:6px 0}
+/* 承認（スマホ・iPad向け：大きい文字・大きいボタン） */
+.ap{font-size:18px}
+.ap-card{all:unset;display:block;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--info);border-radius:10px;padding:14px 16px;margin-bottom:12px;width:100%;box-sizing:border-box}
+.ap-card b{font-size:20px;display:block}.ap-card span{color:var(--muted);font-size:16px}
+.ap-btns{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.ap-btns .btn{font-size:20px;padding:16px;border-radius:12px}
+body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr} body.apOnly .wrap{max-width:720px}
+@media (max-width:760px){nav.side{flex-direction:row;flex-wrap:wrap;position:static}nav.side .sub{padding-left:12px}nav.side hr{display:none}}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap">
+<header class="top"><h1>全棟品質</h1><div><span class="who" id="who"></span><button class="gear" id="gear" title="設定">⚙</button></div></header>
+<div class="layout">
+<nav class="side" id="nav">
+<a href="torikomi.html">取り込み・報告書作成 ↗</a>
+<button data-v="appr" data-r="appr">承認</button>
+<button data-v="list" data-r="adm" aria-current="page">報告書</button>
+<hr data-r="adm">
+<button data-v="week" data-r="adm">集計</button>
+<button data-v="master" data-r="adm">マスタ</button>
+<button data-v="log" data-r="adm" class="sub">修正履歴</button>
+<button data-v="people" data-r="adm">人</button>
+</nav>
+<main id="main"><div class="panel">読み込み中…</div></main>
+</div>
+</div></div>
+<dialog id="dlg"><form method="dialog" id="dlgf"><h2 id="dlgt"></h2><div id="dlgb"></div><div class="btns" style="margin-top:12px;justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>キャンセル</button><button class="btn pri" value="ok" id="dlgok"></button></div></form></dialog>
+<div class="msg" id="msg"></div>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="app-auth.js?v=3"></script>
+<script>
+// 管理（アプリ化 段階2） v1 2026-12-09
+// 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
+// スマホ・iPad：承認する人は「承認」だけ（大きい文字・ボタン）。PC：報告書・集計・マスタ（修正履歴）・人。
+// もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
+const ADM_VER = 3;   // v3：修正履歴・ANDPADの候補は後から読む（受付係 v52.16）。v2：前回の中身をすぐ出し、裏で新しくする（12/9 鶴岡「6〜7秒は遅い」）
+const LIFF_ID = '2012275755-X1vUnCK8';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
+let ME = { pid: '', name: '', adm: false, appr: false };
+const KID0 = (() => { const k = new URLSearchParams(location.search).get('kid') || ''; return /^KS-\d{6}-\d{2}$/.test(k) ? k : ''; })();
+// もとの api 名（apiList など）を受付係の a（admList など）に読み替えて送る。引数はもとの順のまま args で送る
+async function call(fn, ...args) {
+  const a = fn.replace(/^api/, 'adm');
+  const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ liff: true, a: a, args: args }, ZAPP.cred())) });
+  const d = await res.json();
+  if (ZAPP.check(d)) throw new Error('招待コードを入れてください');
+  if (!d || d.ok === false) throw new Error((d && d.error) || 'うまくいきませんでした');
+  return d.data;
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = s => document.querySelector(s);
+let MS = null, MR = null, MTAB = 'M_評価項目', MQ = '';
+let view = 'list', LIST = null, CUR = null, F = {k: 'act', q: '', proc: '', insp: ''};
+const TILES = [['act','対応中','w'],['wait','確認待ち','w'],['appr','承認待ち','i'],['ad','ANDPAD待ち','i'],['make','作成中','i'],['fail','作成の失敗','b'],['done','済','o'],['off','外した',''],['unsent','未送付','i']];
+const hit = (r, k) => k === 'act' ? !['done','off'].includes(r.sk) : k === 'tok' ? r.tok : k === 'unsent' ? (r.sk === 'done' && !r.sent) : r.sk === k;
+function toast(t){ const m=$('#msg'); m.textContent=t; m.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(()=>m.style.display='none',4000); }
+function busy(on){ $('#main').classList.toggle('busy', on); }
+// 速さ（12/9 鶴岡「6〜7秒は遅い」）：前回の中身をこの端末に覚えておき、開いたらすぐ出す。裏で受付係から新しくして、変わっていれば描き直す。
+// 覚えはログアウト・端末停止のときに消す（app-auth.js）。
+const CK = (v, kid) => 'adm_c_' + ME.pid + '_' + v + (kid ? '_' + kid : '');
+function cget(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function cput(k, d){ try { localStorage.setItem(k, JSON.stringify(d)); } catch (e) { } }
+function fresh(on){ const w = $('#who'); if (w) w.dataset.f = on ? '1' : ''; w && (w.textContent = (ME.name || ME.pid) + (on ? '　更新中…' : '')); }
+const LOAD = {
+  list: async () => { LIST = await call('apiList'); return LIST; },
+  appr: async () => { LIST = await call('apiList'); return LIST; },
+  detail: async kid => { CUR = keep(await call('apiDetail', kid)); return CUR; },
+  log: async () => await call('apiLog', ''),
+  people: async () => await call('apiPeople'),
+  week: async () => await call('apiWeekly'),
+  master: async () => { MS = await call('apiMasters'); MR = await call('apiMasterRows', MTAB); return { MS, MR }; }
+};
+const DRAW = {
+  list: d => { LIST = d; drawList(); }, appr: d => { LIST = d; drawAppr(); }, detail: d => { CUR = d; drawDetail(); },
+  log: d => drawLog(d), people: d => drawPeople(d), week: d => drawWeek(d), master: d => { MS = d.MS; MR = d.MR; drawMaster(); }
+};
+let GOSEQ = 0;
+async function go(v, kid){
+  view = v; const seq = ++GOSEQ;
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v) ? 'page' : 'false'));
+  const k = CK(v, kid), old = cget(k);
+  let shown = '';
+  if (old) { try { DRAW[v](old); shown = JSON.stringify(old); } catch (e) { shown = ''; } }
+  else if (v === 'detail' && LIST) { const r = LIST.rows.find(x => x.kid === kid); if (r) $('#main').innerHTML = '<div class="panel"><h2>' + esc(r.name) + '　' + esc(r.proc) + ' <span class="pill p-' + r.sk + '">' + esc(r.st) + '</span></h2><p class="small">' + esc(r.date) + '　' + esc(r.insp) + '</p><p>読み込み中…</p></div>'; }
+  if (!shown) busy(true); fresh(true);
+  try {
+    const d = await LOAD[v](kid);
+    cput(k, d);
+    if (seq !== GOSEQ) return;   // ほかの画面へ移った
+    const busyNow = $('#dlg').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+    if (JSON.stringify(d) !== shown && !(shown && busyNow)) DRAW[v](d);
+    if (v === 'appr') prefetch(d.rows.filter(r => r.sk === 'appr').slice(0, 3).map(r => r.kid));
+  } catch (e) { toast(e.message || e); } finally { if (seq === GOSEQ) { busy(false); fresh(false); } }
+}
+// 承認待ちの中身を先に読んでおく（承認する人は数件なので、開いたときにすぐ出る）
+async function prefetch(kids){ for (const kid of kids) { if (cget(CK('detail', kid))) continue; try { cput(CK('detail', kid), await call('apiDetail', kid)); } catch (e) { return; } } }
+// 書き込みのあとは、その検査の覚えを新しくする
+function keep(d){ if (d && d.kid) cput(CK('detail', d.kid), d); return d; }
+function match(r){
+  if (!hit(r, F.k)) return false;
+  if (F.proc && r.proc !== F.proc) return false;
+  if (F.insp && r.insp !== F.insp) return false;
+  if (F.q && ![r.kid, r.name, r.proc, r.insp].join(' ').includes(F.q)) return false;
+  return true;
+}
+function drawList(){
+  const R = LIST.rows, cnt = k => R.filter(r => hit(r, k)).length;
+  const uniq = k => [...new Set(R.map(r => r[k]).filter(String))];
+  const rows = R.filter(match);
+  $('#main').innerHTML = '<div class="tiles">' + TILES.map(t => '<button class="tile ' + t[2] + '" data-k="' + t[0] + '" aria-pressed="' + (F.k === t[0]) + '"><b>' + cnt(t[0]) + '</b><span>' + t[1] + '</span></button>').join('') + '</div>'
+  + '<div class="panel"><div class="filters"><input id="q" placeholder="🔍" value="' + esc(F.q) + '" style="width:200px">'
+  + '<select id="fp"><option value="">工程</option>' + uniq('proc').map(p => '<option' + (F.proc === p ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select>'
+  + '<select id="fi"><option value="">検査員</option>' + uniq('insp').map(p => '<option' + (F.insp === p ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select>'
+  + '<button class="btn ic" id="clr" title="絞り込みを外す">×</button><button class="btn ic" id="rel" title="最新にする">⟳</button><span class="small">' + LIST.at + '</span></div>'
+  + '<div class="tbl"><table><thead><tr><th>検査ID</th><th>案件名</th><th>工程</th><th>検査日</th><th>検査員</th><th>状態</th><th>報告書</th></tr></thead><tbody class="click">'
+  + (rows.length ? rows.map(r => '<tr data-kid="' + esc(r.kid) + '"><td class="id">' + esc(r.kid) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.proc) + '</td><td>' + esc(r.date) + '</td><td>' + esc(r.insp) + '</td><td><span class="pill p-' + r.sk + '">' + esc(r.st) + '</span>' + (r.hours != null ? ' <span class="' + (r.hours >= 12 ? 'late' : 'small') + '">' + r.hours + '時間</span>' : '') + '</td><td>' + esc(r.rv) + (r.kind === 'C' ? ' <span class="small">C</span>' : '') + (r.cx ? ' <a href="' + esc(r.cx) + '" target="_blank" onclick="event.stopPropagation()" title="C検査Excelをダウンロード">📊</a>' : '') + '</td></tr>').join('') : '<tr><td colspan="7" class="small">ありません</td></tr>')
+  + '</tbody></table></div></div>';
+  document.querySelectorAll('.tile').forEach(b => b.onclick = () => { F.k = b.dataset.k; drawList(); });
+  $('#q').oninput = e => { F.q = e.target.value; const p = e.target.selectionStart; drawList(); $('#q').focus(); $('#q').setSelectionRange(p, p); };
+  $('#fp').onchange = e => { F.proc = e.target.value; drawList(); };
+  $('#fi').onchange = e => { F.insp = e.target.value; drawList(); };
+  $('#clr').onclick = () => { F = {k: 'act', q: '', proc: '', insp: ''}; drawList(); };
+  $('#rel').onclick = () => go('list');
+  document.querySelectorAll('tbody.click tr[data-kid]').forEach(tr => tr.onclick = () => go('detail', tr.dataset.kid));
+}
+function drawAppr(){
+  const R = LIST.rows.filter(r => r.sk === 'appr');
+  $('#main').innerHTML = '<div class="ap"><h2>承認待ち（' + R.length + '件）</h2>'
+  + (R.length ? R.map(r => '<button class="ap-card" data-kid="' + esc(r.kid) + '"><b>' + esc(r.name) + '　' + esc(r.proc) + '</b><span>' + esc(r.date) + '　' + esc(r.insp) + '</span></button>').join('') : '<p>承認待ちはありません。</p>')
+  + '<div class="ap-btns"><button class="btn" id="rel">最新にする</button></div><p style="margin-top:20px"><a href="torikomi.html">取り込み・報告書作成へ</a></p></div>';
+  document.querySelectorAll('.ap-card').forEach(b => b.onclick = () => go('detail', b.dataset.kid));
+  $('#rel').onclick = () => go('appr');
+}
+function drawApprDetail(){
+  const d = CUR;
+  $('#main').innerHTML = '<div class="ap"><div class="ap-btns" style="margin:0 0 12px"><button class="btn" id="back">← 承認待ちへ</button></div>'
+  + '<div class="panel"><h2>' + esc(d.name) + '　' + esc(d.proc) + ' <span class="pill p-' + d.sk + '">' + esc(d.st) + '</span></h2>'
+  + '<dl class="kv"><dt>検査日</dt><dd>' + esc(d.date) + '</dd><dt>検査員</dt><dd>' + esc(d.insp) + '</dd><dt>点数</dt><dd>' + esc(d.score) + '</dd></dl>'
+  + '<h3>指摘（' + d.findings.length + '）</h3>' + d.findings.map(f => '<div style="border-top:1px solid var(--line);padding:8px 0"><b>' + esc(f.no) + '</b> ' + esc(f.item) + '<br>' + esc(f.text) + (f.fix ? '<br><span class="small">' + esc(f.fix) + '</span>' : '') + '</div>').join('') + '</div>'
+  + (d.sk === 'appr' ? '<div class="ap-btns"><button class="btn pri" id="a-appr">✓ 承認する</button><button class="btn" id="a-back">↩ 差し戻す</button></div>' : '<p>この検査は承認待ちではありません。</p>') + '</div>';
+  $('#back').onclick = () => go('appr');
+  if (d.sk !== 'appr') return;
+  $('#a-appr').onclick = async () => { busy(true); try { CUR = keep(await call('apiApprove', d.kid)); toast('承認しました'); go('appr'); } catch (e) { toast(e.message || e); } finally { busy(false); } };
+  $('#a-back').onclick = () => ask('差し戻す', '<p>検査員が確認画面で直して、もう一度確定します。</p><textarea id="rsn" rows="3" placeholder="理由（検査員に伝える内容）" required></textarea>', '差し戻す', 'rsn', async r => { await call('apiReject', d.kid, r); toast('差し戻しました'); go('appr'); });
+}
+function drawDetail(){
+  if (!ME.adm) return drawApprDetail();
+  const d = CUR;
+  const canAppr = d.sk === 'appr', canBack = ['appr','ad','make','fail','done'].includes(d.sk) && !d.off, canMove = d.st !== '取りやめ', canRemake = ['done','fail'].includes(d.sk) && !!d.folder, canTok = d.tokki.rows.length > 0 && ['ad','make','fail','done'].includes(d.sk), canSend = d.sk === 'done', canExcel = ['done','fail'].includes(d.sk) && !!d.folder;
+  $('#main').innerHTML = '<div class="btns" style="margin-bottom:10px"><button class="btn ic" id="back" title="一覧へ">←</button><button class="btn ic" id="rel" title="最新にする">⟳</button></div>'
+  + '<div class="grid2"><div class="panel"><h2>' + esc(d.name) + '　' + esc(d.proc) + ' <span class="pill p-' + d.sk + '">' + esc(d.st) + '</span></h2>'
+  + '<dl class="kv"><dt>検査ID</dt><dd class="id">' + esc(d.kid) + '</dd><dt>検査日</dt><dd>' + esc(d.date) + '</dd><dt>検査員</dt><dd>' + esc(d.insp) + (d.sub ? '（同行 ' + esc(d.sub) + '）' : '') + '</dd>'
+  + '<dt>作業担当</dt><dd>' + esc(d.ownerName || '—') + '</dd><dt>点数</dt><dd>' + esc(d.score) + '　<span class="small">' + esc(d.ver) + '</span></dd>'
+  + (d.ref !== '' && d.ref != null ? '<dt>参考点数</dt><dd>' + esc(d.ref) + '　<span class="small">改定記録書の表紙の項目欄で採点（報告書には出さない）</span></dd>' : '')
+  + '<dt>報告書</dt><dd>' + esc(d.rp || '—') + ' ' + esc(d.rv) + (d.folder ? '　<a href="' + esc(d.folder) + '" target="_blank" title="書き出しのフォルダ">📁</a>' : '') + '</dd>'
+  + '<dt>ANDPAD</dt><dd>' + esc(d.ad || '—') + '</dd>'
+  + '<dt>依頼区分</dt><dd>' + esc(d.kind || '未設定') + (d.noIq ? '　<span class="small">IQ形式は作らない</span>' : '') + '</dd>'
+  + (d.kind === 'C' || d.cx || d.cxSt ? '<dt>C検査Excel</dt><dd>' + (d.cx ? '<a class="btn" href="' + esc(d.cx.url) + '" target="_blank">⬇ C検査Excelをダウンロード</a> <span class="small">' + esc(d.cx.ver) + '　' + esc(d.cx.name) + '　<a href="' + esc(d.cx.view) + '" target="_blank">ドライブで見る</a></span>' : '—') + (d.cxSt ? '<br><span class="small">' + esc(d.cxSt) + '</span>' : '') + '</dd>' : '')
+  + (d.tokki.rows.length ? '<dt>特記</dt><dd>' + d.tokki.rows.length + '件（未処理 ' + d.tokki.rows.filter(t => !t.done).length + '）　市村塾の確認：' + esc(d.tokki.st || '—') + (d.tokki.agg !== '' ? '　集計の素点 ' + esc(d.tokki.agg) : '') + '</dd>' : '')
+  + '<dt>送付</dt><dd>' + (d.send.at ? esc(d.send.at) + '　' + esc(d.send.sentTo) + '（' + esc(d.send.sentVer) + '）' + (d.send.chk && d.send.chk !== '一致' ? ' <span class="pill p-wait">' + esc(d.send.chk) + '</span>' : '') : '—') + '</dd>'
+  + (d.backN ? '<dt>差し戻し</dt><dd>' + esc(d.backN) + '回　' + esc(d.back) + '</dd>' : '') + (d.off ? '<dt>外した</dt><dd>' + esc(d.offWhy) + '</dd>' : '') + '</dl>'
+  + '<h3>指摘（' + d.findings.length + '）</h3><div class="tbl"><table style="min-width:560px"><thead><tr><th>No</th><th>種別</th><th>項目</th><th>指摘内容</th><th>是正指示</th></tr></thead><tbody>'
+  + d.findings.map(f => '<tr><td>' + esc(f.no) + (f.ask ? ' <span class="pill p-wait">?</span>' : '') + '</td><td>' + esc(f.kind) + '</td><td>' + esc(f.item) + '</td><td>' + esc(f.text) + '</td><td>' + esc(f.fix) + '</td></tr>').join('') + '</tbody></table></div></div>'
+  + '<div><div class="panel"><div class="btns" style="flex-direction:column">'
+  + '<button class="btn pri" id="a-appr"' + (canAppr ? '' : ' disabled') + '>✓ 承認</button>'
+  + '<button class="btn" id="a-back"' + (canBack ? '' : ' disabled') + '>↩ 差し戻す</button>'
+  + '<button class="btn" id="a-move"' + (canMove ? '' : ' disabled') + '>⇄ 作業担当</button>'
+  + '<button class="btn" id="a-remake"' + (canRemake ? '' : ' disabled') + '>⟲ 報告書</button>'
+  + '<button class="btn" id="a-ad"' + (canMove ? '' : ' disabled') + '>📎 ANDPAD</button>'
+  + '<button class="btn" id="a-kind"' + (canMove ? '' : ' disabled') + '>🗂 依頼区分</button>'
+  + '<button class="btn" id="a-xl"' + (canExcel ? '' : ' disabled') + '>📊 Excelを作る</button>'
+  + '<button class="btn" id="a-tok"' + (canTok ? '' : ' disabled') + '>🏷 特記</button>'
+  + '<button class="btn" id="a-send"' + (canSend ? '' : ' disabled') + '>✉ 送付</button>'
+  + '<button class="btn" id="a-off">' + (d.off ? '↶ 集計に戻す' : '⊘ 集計から外す') + '</button></div></div>'
+  + '<div class="panel" style="margin-top:14px" id="logp"><h3 style="margin-top:0">修正履歴</h3>' + (!d.logLoaded && !d.log.length ? '<p class="small">読み込み中…</p>' : d.log.length ? d.log.map(l => '<div class="small" style="border-bottom:1px solid var(--line);padding:4px 0">' + esc(l.at) + '　' + esc(l.who) + '<br><b style="color:var(--ink)">' + esc(l.kind) + '</b> ' + esc(l.col) + '：' + esc(l.before) + ' → ' + esc(l.after) + (l.why ? '<br>' + esc(l.why) : '') + '</div>').join('') : '<p class="small">ありません</p>') + '</div></div></div>';
+  $('#back').onclick = () => go('list');
+  // 修正履歴は後から読む（受付係 v52.16 で中身から分けた）
+  if (!d.logLoaded) call('apiDetailLog', d.kid).then(L => { if (CUR !== d) return; d.log = L || []; d.logLoaded = true; keep(d); drawDetail(); }).catch(() => { d.logLoaded = true; });
+  $('#rel').onclick = () => go('detail', d.kid);
+  $('#a-appr').onclick = () => ask('承認', '<p>' + esc(d.name) + '　' + esc(d.proc) + ' を確定にします。報告書は数分で作られます。</p>', '承認する', null, async () => { CUR = keep(await call('apiApprove', d.kid)); drawDetail(); toast('承認しました'); });
+  $('#a-back').onclick = () => ask('差し戻す', '<p>確認待ちに戻します。検査員が確認画面で直して、もう一度確定します。' + (d.rp.startsWith('作成済') ? '報告書は確定し直したあとに作り直します（今の報告書は残ります）。' : '') + '</p><textarea id="rsn" rows="3" placeholder="理由（検査員に伝える内容）" required></textarea>', '差し戻す', 'rsn', async r => { CUR = keep(await call('apiReject', d.kid, r)); drawDetail(); toast('差し戻しました'); });
+  $('#a-remake').onclick = () => { const sc = /score=no/.test(d.fmt) ? 'no' : 'yes', mk = /mask=1/.test(d.fmt);
+    ask('報告書を作り直す', '<p>前の報告書は残し、版を上げて作ります（5分ほどでできます）。</p><p><label><input type="radio" name="sc" value="yes"' + (sc === 'yes' ? ' checked' : '') + '> 点数あり</label>　<label><input type="radio" name="sc" value="no"' + (sc === 'no' ? ' checked' : '') + '> 点数なし</label></p><p><label><input type="checkbox" id="mk"' + (mk ? ' checked' : '') + '> 匿名</label></p>', '作り直す', null,
+      async () => { CUR = keep(await call('apiRemake', d.kid, document.querySelector('input[name=sc]:checked').value, $('#mk').checked)); drawDetail(); toast('作り直しを頼みました'); }); };
+  $('#a-kind').onclick = () => ask('依頼区分', '<p><label><input type="radio" name="kd" value="B"' + (d.kind !== 'C' ? ' checked' : '') + '> B検査（工務店から）</label>　<label><input type="radio" name="kd" value="C"' + (d.kind === 'C' ? ' checked' : '') + '> C検査（施主から）</label></p><p><label><input type="checkbox" id="niq"' + (d.noIq ? ' checked' : '') + '> IQ形式の報告書は作らない</label></p><p class="small">ふだんは会社区分から自動で付きます。ここで変えると自動では変わらなくなります。確定済みの検査は、報告書（C検査ならC検査Excelも）を5分ほどで作り直します（前の版は残ります）。</p><textarea id="rsn" rows="2" placeholder="理由（任意）"></textarea>', '決める', 'rsn',
+    async r => { CUR = keep(await call('apiKind', d.kid, document.querySelector('input[name=kd]:checked').value, $('#niq').checked, r)); drawDetail(); toast('依頼区分を決めました'); });
+  $('#a-xl').onclick = () => ask('C検査Excelを作る', '<p>IQ形式の報告書は作らず、C検査Excelだけを作ります（5分ほどでここにダウンロードが出ます）。' + (d.cx ? '前の版（' + esc(d.cx.ver) + '）は残ります。' : '') + '</p>', '作る', null,
+    async () => { CUR = keep(await call('apiExcel', d.kid)); drawDetail(); toast('C検査Excelの作成を頼みました'); });
+  $('#a-ad').onclick = async () => {
+    if (!d.adLoaded) { busy(true); try { d.adFiles = await call('apiAdFiles', d.kid) || []; d.adLoaded = true; } catch (e) { toast(e.message || e); return; } finally { busy(false); } }
+    const opts = d.adFiles.filter(f => f.file !== d.adNow).map(f => '<option value="' + esc(f.id) + '">' + esc(f.at.slice(5)) + '　' + esc(f.name) + (f.kid ? '（' + esc(f.kid) + ' に付いている）' : f.st === '当て先待ち' ? '（当て先待ち）' : '') + '</option>').join('');
+    ask('ANDPAD報告書', '<p>今：' + esc(d.ad || '—') + '</p><select id="adsel"><option value="">— なし（ANDPAD報告書を使わない）</option>' + opts + '</select><textarea id="rsn" rows="2" placeholder="理由（「なし」とほかの検査から移すときは必須）" style="margin-top:8px"></textarea><p class="small">選んだPDFは5分ほどで付き、確定済みなら報告書を作り直します。</p>', '決める', 'rsn',
+      async r => { const v = $('#adsel').value; const pick = d.adFiles.find(f => f.id === v); if ((!v || (pick && pick.kid)) && !r) throw new Error('理由を入れてください'); CUR = keep(await call('apiAndpad', d.kid, v, r)); drawDetail(); toast(v ? '付ける準備をしました' : '「なし」にしました'); }); };
+  $('#a-tok').onclick = () => { const T = d.tokki;
+    const opt = t => '<option value="?"' + (t.done ? '' : ' selected') + '>— あとで</option><option value=""' + (t.done === '当てない' ? ' selected' : '') + '>当てない（減点なし）</option>' + T.items.map(i => '<option value="' + esc(i.id) + '"' + (t.done === '項目を当てた' && t.item === i.id ? ' selected' : '') + '>' + esc(i.id + ' ' + i.name) + '</option>').join('');
+    ask('特記の処理', '<p class="small">報告書は変えず、集計の点数だけ直します（報告書の素点 ' + esc(T.score) + '）。全部決めると「市村塾の確認：済」になります。</p>' + T.rows.map((t, i) => '<div style="border-top:1px solid var(--line);padding:6px 0"><b>No.' + esc(t.no) + '</b> ' + esc(t.text) + (t.place ? ' <span class="small">（' + esc(t.place) + '）</span>' : '') + '<select data-tk="' + i + '" style="margin-top:4px">' + opt(t) + '</select></div>').join('') + '<textarea id="rsn" rows="2" placeholder="理由（任意）" style="margin-top:8px"></textarea>', '決める', 'rsn',
+      async r => { let x = null; for (const sel of document.querySelectorAll('[data-tk]')) { const t = T.rows[sel.dataset.tk], v = sel.value; if (v === '?' || (t.done && (t.done === '当てない' ? '' : t.item) === v)) continue; x = await call('apiTokki', d.kid, t.sid, v, r); } if (!x) x = await call('apiTokki', d.kid, '', '', r); CUR = x; drawDetail(); toast('特記を処理しました　集計の素点 ' + CUR.tokki.agg); }); };
+  $('#a-send').onclick = () => { const S = d.send;
+    ask('送付の記録', '<dl class="kv"><dt>会社</dt><dd>' + esc(S.co || '（未設定）') + '</dd><dt>送付先</dt><dd>' + esc(S.to || '（M_会社に未登録）') + '</dd><dt>報告書</dt><dd>' + esc(d.rv) + (d.folder ? '　<a href="' + esc(d.folder) + '" target="_blank" title="書き出しのフォルダ">📁</a>' : '') + '</dd></dl><p><label><input type="checkbox" id="sck"> 報告書の会社が「' + esc(S.co) + '」であることを確かめた</label></p><p><input id="sto" placeholder="送った宛先（複数は , で区切る）" value="' + esc(S.to) + '" style="width:100%"></p><textarea id="rsn" rows="2" placeholder="理由（送付先にない宛先に送ったときは必須）"></textarea><p class="small">メールは今までどおり人が送ります。送ってから記録してください。</p>', '送ったことを記録', 'rsn',
+      async r => { if (!$('#sck').checked) throw new Error('会社を確かめてください'); CUR = keep(await call('apiSend', d.kid, $('#sto').value, r)); drawDetail(); toast('送付を記録しました'); }); };
+  $('#a-off').onclick = () => ask(d.off ? '集計に戻す' : '集計から外す', '<p>' + (d.off ? '外した理由：' + esc(d.offWhy) : '消さずに、件数・点数の集計に入れない印を付けます（重複・試行のデータなど）。') + '</p><textarea id="rsn" rows="2" placeholder="理由" required></textarea>', d.off ? '戻す' : '外す', 'rsn', async r => { CUR = keep(await call('apiExclude', d.kid, !d.off, r)); drawDetail(); toast(CUR.off ? '集計から外しました' : '集計に戻しました'); });
+  $('#a-move').onclick = () => ask('作業担当を付け替える', '<p>今：' + esc(d.ownerName || '—') + '</p><select id="np">' + d.people.filter(p => p.pid !== d.owner).map(p => '<option value="' + esc(p.pid) + '">' + esc(p.name) + '</option>').join('') + '</select><textarea id="rsn" rows="2" placeholder="理由" required style="margin-top:8px"></textarea>', '付け替える', 'rsn', async r => { CUR = keep(await call('apiReassign', d.kid, $('#np').value, r)); drawDetail(); toast('付け替えました'); });
+}
+function ask(title, body, okLabel, reasonId, fn){
+  $('#dlgt').textContent = title; $('#dlgb').innerHTML = body; $('#dlgok').textContent = okLabel;
+  const dlg = $('#dlg');
+  dlg.onclose = async () => {
+    if (dlg.returnValue !== 'ok') return;
+    const r = reasonId ? $('#' + reasonId).value.trim() : '';
+    busy(true);
+    try { await fn(r); } catch (e) { toast(e.message || e); } finally { busy(false); }
+  };
+  dlg.returnValue = ''; dlg.showModal();
+}
+function drawPeople(P){
+  $('#main').innerHTML = '<div class="panel"><div class="filters"><button class="btn ic" id="padd" title="足す" style="font-weight:700">＋</button><label class="small"><input type="checkbox" id="poff"> 無効も出す</label><button class="btn ic" id="rel" title="最新にする">⟳</button></div><div class="tbl"><table><thead><tr><th>人ID</th><th>氏名</th><th>区分</th><th>アプリ</th><th title="管理画面を使う">管理画面</th><th title="同行を件数に数えない">同行</th><th>状態</th><th></th></tr></thead><tbody id="pb"></tbody></table></div></div>';
+  const fill = () => { const off = $('#poff').checked; $('#pb').innerHTML = P.filter(p => off || p.st !== '無効').map(p => '<tr><td class="id">' + esc(p.pid) + '</td><td>' + esc(p.name) + '</td><td>' + esc(p.kind) + '</td><td>' + (p.dev ? p.dev + '台' : (p.invite ? '<span class="small">招待コード ' + esc(p.invite) + '（' + esc(p.inviteUntil) + 'まで）</span>' : '—')) + '</td><td>' + (p.admin ? '✓' : '') + '</td><td>' + (p.noCount ? '数えない' : '') + '</td><td>' + (p.st === '無効' ? '<span class="pill p-off">無効</span>' : '') + '</td><td><button class="btn ic" data-e="' + esc(p.pid) + '" title="直す">✎</button> <button class="btn ic" data-c="' + esc(p.pid) + '" title="招待コードを出す">🔑</button> <button class="btn ic" data-d="' + esc(p.pid) + '" title="端末の一覧・止める">📱</button></td></tr>').join('');
+    document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => edit(P.find(p => p.pid === b.dataset.e)));
+    document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const p = P.find(x => x.pid === b.dataset.c); ask('招待コード', '<p>' + esc(p.name) + ' さんの招待コードを出します。1回だけ・7日で切れます。本人に直接（口頭・メールなど）伝えてください。' + (p.dev ? '今使っている端末はそのまま使えます（新しい端末を足すとき用）。' : '') + '</p>', '出す', null, async () => { const r = await call('apiInvite', p.pid); P = r.people; fill(); ask('招待コード', '<p style=\"font-size:28px;letter-spacing:.15em;font-family:var(--f-mono)\">' + esc(r.code) + '</p><p class=\"small\">' + esc(r.until) + ' まで。アプリの最初の画面で入れてもらいます。</p>', 'OK', null, async () => {}); }); });
+    document.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { const p = P.find(x => x.pid === b.dataset.d); busy(true); try { const D = await call('apiDevices', p.pid); busy(false);
+      ask('端末：' + p.name, D.length ? D.map(x => '<div style=\"border-top:1px solid var(--line);padding:6px 0\"><label><input type=\"checkbox\" data-stop=\"' + esc(x.id) + '\"' + (x.st === '停止' ? ' disabled' : '') + '> ' + esc(x.desc || '（説明なし）') + '</label><br><span class=\"small\">発行 ' + esc(x.at) + '　最後に使った日 ' + esc(x.last || '—') + '　' + esc(x.st) + '</span></div>').join('') + '<p class=\"small\">チェックした端末を止めます。止めた端末は次に開いた時から使えません（なくした・盗まれたときなど）。</p>' : '<p>端末はまだありません。</p>', '止める', null,
+        async () => { const ids = [...document.querySelectorAll('[data-stop]:checked')].map(x => x.dataset.stop); for (const id of ids) await call('apiDeviceStop', id); if (ids.length) toast(ids.length + '台を止めました'); go('people'); });
+      } catch (e) { toast(e.message || e); } finally { busy(false); } }); };
+  const KINDS = ['検査員','委託検査員','事務','承認者'];
+  const edit = p => { p = p || { kind: '検査員', org: '市村塾', st: '有効' };
+    ask(p.pid ? '直す：' + p.pid : '人を足す', '<p><input id="pn" placeholder="氏名（例：山田 太郎）" value="' + esc(p.name || '') + '" style="width:100%"></p><p><select id="pk">' + KINDS.map(k => '<option' + (p.kind === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select>　<input id="po" value="' + esc(p.org || '市村塾') + '" style="width:140px" title="所属"></p>'
+      + '<p><label><input type="checkbox" id="pa"' + (p.admin ? ' checked' : '') + '> 管理画面を使う</label>　<label><input type="checkbox" id="pc"' + (p.noCount ? ' checked' : '') + '> 同行を数えない</label>　<label><input type="checkbox" id="px"' + (p.proxy ? ' checked' : '') + '> 代理承認可</label></p><p><select id="pap"><option value="">承認者：—</option>' + P.filter(x => x.st !== '無効' && (x.kind === '承認者' || x.proxy)).map(x => '<option value="' + esc(x.pid) + '"' + (p.appr === x.pid ? ' selected' : '') + '>承認者：' + esc(x.name) + '</option>').join('') + '</select></p><p><input id="pg" placeholder="Googleアカウント（任意）" value="' + esc(p.google || '') + '" style="width:100%"></p>'
+      + (p.pid ? '<p><label><input type="checkbox" id="ps"' + (p.st === '無効' ? ' checked' : '') + '> 無効にする（消さずに使わない）</label></p>' : '<p class="small">足すと、招待コードが出ます。本人に直接伝えてください。</p>'), p.pid ? '直す' : '足す', null,
+      async () => { const r = await call('apiPersonSave', { pid: p.pid || '', name: $('#pn').value, kind: $('#pk').value, org: $('#po').value, admin: $('#pa').checked, noCount: $('#pc').checked, google: $('#pg').value, proxy: $('#px').checked, appr: $('#pap').value, st: p.pid && $('#ps').checked ? '無効' : '有効' }); P = r.people; fill(); toast(r.added ? r.added + ' を足しました。招待コード：' + r.code : '直しました'); }); };
+  $('#padd').onclick = () => edit(null);
+  $('#poff').onchange = fill; $('#rel').onclick = () => go('people');
+  fill();
+}
+const MNAME = {M_評価項目:'評価項目',M_改善策:'改善策',M_工程:'工程',M_工種:'工種',M_表記:'記録書の表記',M_会社:'工務店',M_協力会社:'協力会社',M_会社基準:'会社ごとの基準',M_別名:'名寄せ',M_ANDPAD対応:'ANDPAD対応',M_表示設定:'表示設定'};
+async function loadM(tab){ busy(true); try { MTAB = tab; MR = await call('apiMasterRows', tab); MS.ver = MR.ver; drawMaster(); } catch (e) { toast(e.message || e); } finally { busy(false); } }
+function drawMaster(){
+  const v = MS.ver, ver = ['M_評価項目','M_改善策'].includes(MTAB);
+  const vbar = ver ? '<div class="vbar"><b>30v' + v.cur + '</b><span class="small">使用中</span>' + (v.draft ? '　<b>30v' + v.draft + ' 案</b><span class="small">（' + v.edits + 'か所）</span><button class="btn pri" id="vact">この版を使い始める</button><button class="btn ic" id="vdrop" title="案を取り消す">↶</button>' : (v.prev ? '<button class="btn ic" id="vback" title="前の版（30v' + v.prev + '）に戻す">↶</button>' : '')) + '</div>' : '';
+  const cols = MR.show.concat(MR.head.includes('状態') ? ['状態'] : (MR.head.includes('有効') && !MR.show.includes('有効') ? ['有効'] : []));
+  const rows = MR.rows.filter(r => !MQ || Object.values(r).join(' ').includes(MQ));
+  $('#main').innerHTML = '<div class="mtabs">' + MS.tabs.map(t => '<button data-t="' + t + '" aria-pressed="' + (t === MTAB) + '">' + MNAME[t] + '</button>').join('') + '</div>' + vbar
+  + '<div class="panel"><div class="filters"><button class="btn ic" id="madd" title="足す" style="font-weight:700">＋</button><button class="btn ic" id="mexp" title="書き出す">⤓</button><button class="btn ic" id="mimp" title="まとめて取り込む">⤒</button><input id="mq" placeholder="🔍" value="' + esc(MQ) + '" style="width:200px"><button class="btn ic" id="rel" title="最新にする">⟳</button><span class="small">' + rows.length + '行</span></div>'
+  + '<div class="tbl"><table><thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '<th></th></tr></thead><tbody>'
+  + rows.map(r => '<tr>' + cols.map(c => '<td' + (c === MR.key[0] ? ' class="id"' : '') + '>' + esc(String(r[c] || '').slice(0, 80)) + '</td>').join('') + '<td style="white-space:nowrap"><button class="btn ic" data-me="' + esc(r._k) + '" title="直す">✎</button> <button class="btn ic" data-mo="' + esc(r._k) + '" title="廃止（消さない）">⊘</button></td></tr>').join('') + '</tbody></table></div></div>';
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { MQ = ''; loadM(b.dataset.t); });
+  $('#mq').oninput = e => { MQ = e.target.value; const p = e.target.selectionStart; drawMaster(); $('#mq').focus(); $('#mq').setSelectionRange(p, p); };
+  $('#rel').onclick = () => go('master');
+  const note = ver ? '<p class="small">評価項目・改善策は「案」に入り、「この版を使い始める」まで検査には使いません。</p>' : '<p class="small">すぐに反映します。</p>';
+  const form = r => '<div class="fl">' + MR.head.filter(c => c !== '版' && c.indexOf('（試行）') !== 0).map(c => '<label>' + esc(c) + '</label><input data-f="' + esc(c) + '" value="' + esc(r ? r[c] : '') + '"' + (r && MR.key.includes(c) ? ' readonly' : '') + '>').join('') + '</div>';
+  const grab = () => { const o = {}; document.querySelectorAll('[data-f]').forEach(i => o[i.dataset.f] = i.value); return o; };
+  $('#madd').onclick = () => ask('足す：' + MNAME[MTAB], form(null) + note, '足す', null, async () => { MR = await call('apiMasterSave', MTAB, grab(), '管理画面'); MS.ver = MR.ver; drawMaster(); toast('足しました'); });
+  document.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { const r = MR.rows.find(x => x._k === b.dataset.me); ask('直す：' + r._k, form(r) + note, '直す', null, async () => { const o = grab(); o._k = r._k; MR = await call('apiMasterSave', MTAB, o, '管理画面'); MS.ver = MR.ver; drawMaster(); toast('直しました'); }); });
+  document.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => ask('廃止：' + b.dataset.mo, '<p>消さずに使わない印を付けます。</p>' + note + '<textarea id="rsn" rows="2" placeholder="理由" required></textarea>', '廃止にする', 'rsn', async r => { MR = await call('apiMasterOff', MTAB, b.dataset.mo, r); MS.ver = MR.ver; drawMaster(); toast('廃止にしました'); }));
+  $('#mexp').onclick = async () => { busy(true); try { const r = await call('apiMasterExport', MTAB); ask('書き出しました', '<p>' + esc(r.name) + '（' + r.n + '行）</p><p><a href="' + esc(r.url) + '" target="_blank">表を開く ↗</a></p><p class="small">この表を直して、⤒ で取り込めます。IDの列は変えないでください。行を足すときは新しいIDで。</p>', 'OK', null, async () => {}); } catch (e) { toast(e.message || e); } finally { busy(false); } };
+  $('#mimp').onclick = () => ask('まとめて取り込む：' + MNAME[MTAB], '<p><input id="murl" placeholder="直した表のURLを貼る" style="width:100%"></p><p class="small">反映する前に、足す・変えるの一覧を出します。</p>', '確かめる', null, async () => {
+    const url = $('#murl').value.trim(); if (!url) throw new Error('URLを入れてください');
+    const d = await call('apiMasterImportCheck', MTAB, url);
+    const list = d.add.slice(0, 30).map(k => '<li>＋ ' + esc(k) + '</li>').join('') + d.chg.slice(0, 40).map(x => '<li>✎ ' + esc(x.k) + '：' + x.cols.map(c => esc(c.c) + '「' + esc(String(c.from).slice(0, 20)) + '」→「' + esc(String(c.to).slice(0, 20)) + '」').join('、') + '</li>').join('');
+    ask('取り込みの確認', '<p>足す <b>' + d.add.length + '</b>　変える <b>' + d.chg.length + '</b>　同じ ' + d.same + '</p>' + (d.bad.length ? '<p class="small" style="color:var(--bad)">直してほしい：<br>' + d.bad.slice(0, 20).map(esc).join('<br>') + '</p>' : '') + '<ul class="small" style="max-height:240px;overflow:auto;padding-left:18px">' + list + '</ul>' + note + '<textarea id="rsn" rows="2" placeholder="理由" required></textarea>', '取り込む', 'rsn',
+      async r => { const x = await call('apiMasterImport', MTAB, url, r); MR = x.rows; MS.ver = MR.ver; drawMaster(); toast(x.imId + '：足す ' + x.add + '・変える ' + x.chg); }); });
+  if ($('#vact')) $('#vact').onclick = () => ask('30v' + v.draft + ' を使い始める', '<p>これから読み取る記録書は 30v' + v.draft + ' で採点します。30v' + v.cur + ' は「旧版」で残ります。確定済みの検査は変わりません。</p><textarea id="rsn" rows="2" placeholder="理由（例：サッシビスを上棟に足した）" required></textarea>', '使い始める', 'rsn', async r => { MS = await call('apiVerActivate', r); loadM(MTAB); toast('30v' + v.draft + ' を使い始めました'); });
+  if ($('#vdrop')) $('#vdrop').onclick = () => ask('案を取り消す', '<p>30v' + v.draft + ' の案をやめて、30v' + v.cur + ' のままにします。案の中身は「取り消した案」で残ります。</p><textarea id="rsn" rows="2" placeholder="理由" required></textarea>', '取り消す', 'rsn', async r => { MS = await call('apiVerDrop', r); loadM(MTAB); toast('案を取り消しました'); });
+  if ($('#vback')) $('#vback').onclick = () => ask('前の版に戻す', '<p>30v' + v.prev + ' と同じ中身で新しい版を作って使い始めます。30v' + v.cur + ' は「旧版」で残ります。</p><p class="small">確定前の検査は、読み取ったときの版のままです（直すときは確認画面で）。</p><textarea id="rsn" rows="2" placeholder="理由" required></textarea>', '戻す', 'rsn', async r => { MS = await call('apiVerRollback', r); loadM(MTAB); toast('前の版の中身に戻しました'); });
+}
+function drawWeek(D){
+  const n = v => v === '' || v === null || v === undefined ? '—' : v;
+  const pct = (r, h, t) => r === '' || r === null || r === undefined ? '—' : Math.round(Number(r) * 100) + '%' + (t !== undefined ? ' <span class="small">' + h + '/' + t + '</span>' : '');
+  const C = [['週', o => esc(String(o['週の開始日']).slice(5)) + '〜' + esc(String(o['週の終了日']).slice(5))], ['確定', o => n(o['確定件数'])], ['B／C', o => n(o['うちB']) + '／' + n(o['うちC'])], ['工程別', o => esc(o['工程別'] || '—')], ['除いた', o => n(o['除いた件数'])],
+    ['報告書まで（日）<br><span class="small">平均／最大／2日超</span>', o => n(o['報告書までの日数（平均）']) + '／' + n(o['報告書までの日数（最大）']) + '／' + n(o['報告書まで2日超の件数'])],
+    ['手直し（分）<br><span class="small">合計／1件</span>', o => n(o['手直しの時間（合計分）']) + '／' + n(o['手直しの時間（1件平均分）'])], ['手直しの件数', o => n(o['手直しの件数'])],
+    ['AIの当たり率', o => pct(o['当たり率'], o['当たり数'], o['指摘数'])], ['読み取り費用（円）<br><span class="small">合計／1件</span>', o => n(o['読み取り費用（合計円）']) + '／' + n(o['読み取り費用（1件円）'])],
+    ['素点<br><span class="small">平均／最低</span>', o => n(o['素点（平均）']) + '／' + n(o['素点（最低）'])], ['工事担当／協力会社<br><span class="small">入った件数</span>', o => n(o['工事担当IDが入った件数']) + '／' + n(o['協力会社が入った件数'])],
+    ['写真の当たり', o => pct(o['（試行）写真の当たり率'])], ['差し戻し', o => n(o['（試行）差し戻しの件数'])], ['追記', o => n(o['（試行）追記の件数'])]];
+  $('#main').innerHTML = '<div class="panel"><div class="filters"><b>📈 週の集計</b><button class="btn ic" id="rel" title="最新にする">⟳</button><span class="small">' + esc(D.at) + '</span></div><div class="tbl"><table><thead><tr>' + C.map(c => '<th>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
+  + (D.rows.length ? D.rows.map(o => '<tr title="' + esc('対象：' + (o['（試行）対象の検査ID'] || 'なし') + (o['（試行）除いた検査ID'] ? '／除いた：' + o['（試行）除いた検査ID'] : '') + '／集計：' + o['集計日時']) + '">' + C.map((c, i) => '<td' + (i === 0 ? ' class="id"' : '') + '>' + c[1](o) + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + C.length + '" class="small">まだありません（毎週月曜の朝に前の週の行ができます）</td></tr>') + '</tbody></table></div>'
+  + '<p class="small">毎週月曜の朝に、前の週（月〜日）に確定した検査を1行にまとめます（DBの W_週次集計）。取りやめ・集計から外す・評価しないは除き、「除いた」に数えます。報告書まで：検査日から最初の報告書ができた日までの日数。手直し：検査員・事務がデータ化のために直した時間と、修正履歴の件数（自動の読み取りは除く）。AIの当たり率：指摘（取消・重複・人の追記を除く）のうち、項目・指摘内容・程度のどれも人が直さなかった割合。読み取り費用：記録書の読み取り・読み直し・写真の振り分けの概算。行にマウスを置くと対象の検査IDが出ます。</p></div>';
+  $('#rel').onclick = () => go('week');
+}
+function drawLog(L){
+  $('#main').innerHTML = '<div class="panel"><div class="filters"><input id="lq" placeholder="🔍 検査ID・種類・理由" style="width:260px"><button class="btn ic" id="rel" title="最新にする">⟳</button></div><div class="tbl"><table><thead><tr><th>日時</th><th>した人</th><th>対象</th><th>種類</th><th>列</th><th>前 → 後</th><th>理由</th></tr></thead><tbody id="lb"></tbody></table></div></div>';
+  const fill = q => { $('#lb').innerHTML = L.filter(l => !q || [l.rec, l.kind, l.why, l.col].join(' ').includes(q)).map(l => '<tr><td class="id">' + esc(l.at) + '</td><td>' + esc(l.who) + '</td><td class="id">' + esc(l.rec) + '</td><td>' + esc(l.kind) + (l.kind === 'まとめて取り込み' && !/30v/.test(l.why) ? ' <button class="btn ic" data-u="' + esc(l.rec) + '" title="この取り込みを元に戻す">↶</button>' : '') + '</td><td>' + esc(l.col) + '</td><td>' + esc(l.before) + ' → ' + esc(l.after) + '</td><td>' + esc(l.why) + '</td></tr>').join('');
+    document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => ask('取り込みを元に戻す：' + b.dataset.u, '<p>足した行は「使わない」に、変えた値は取り込む前に戻します。戻したことも残ります。</p><textarea id="rsn" rows="2" placeholder="理由" required></textarea>', '元に戻す', 'rsn', async r => { await call('apiUndoImport', b.dataset.u, r); toast('元に戻しました'); go('log'); })); };
+  fill(''); $('#lq').oninput = e => fill(e.target.value); $('#rel').onclick = () => go('log');
+}
+$('#dlgf').addEventListener('submit', e => { const s = e.submitter; if (s && s.value === 'ok') { const t = $('#rsn'); if (t && t.required && !t.value.trim()) { e.preventDefault(); t.focus(); } } });
+$('#gear').onclick = () => ask('設定', '<p>この端末からログアウトします。もう一度使うときは、管理者から新しい招待コードをもらいます。</p>', 'ログアウト', null, async () => ZAPP.logout());
+async function boot(){
+  // 前回の自分（役割）を覚えていればすぐ始め、裏で確かめる。役割が変わっていたら開き直す
+  const meOld = cget('adm_me');
+  const meNew = call('apiMe').then(m => { cput('adm_me', m); if (meOld && (m.pid !== meOld.pid || m.adm !== meOld.adm || m.appr !== meOld.appr)) location.reload(); return m; });
+  if (meOld) { ME = meOld; meNew.catch(e => { if (!/招待コード/.test(e.message)) toast(e.message || e); }); }
+  else { try { ME = await meNew; } catch (e) { if (!/招待コード/.test(e.message)) $('#main').innerHTML = '<div class="panel">' + esc(e.message || e) + '</div>'; return; } }
+  if (!ME.adm && !ME.appr) { $('#main').innerHTML = '<div class="panel ap"><p>この画面を使う権限がありません。</p><p><a href="torikomi.html">取り込みの画面へ</a></p></div>'; return; }
+  $('#who').textContent = ME.name || ME.pid;
+  document.querySelectorAll('#nav [data-r]').forEach(b => { if (b.dataset.r === 'adm' && !ME.adm) b.remove(); if (b.dataset.r === 'appr' && !ME.appr) b.remove(); });
+  if (!ME.adm) document.body.classList.add('apOnly');
+  document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.v));
+  if (KID0) go('detail', KID0); else go(ME.adm && !matchMedia('(max-width:760px)').matches ? 'list' : (ME.appr ? 'appr' : 'list'));
+}
+ZAPP.start(() => { if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; } boot(); }, () => boot());
+</script>
+</body>
+</html>
