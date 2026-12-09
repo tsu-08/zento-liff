@@ -240,6 +240,47 @@ button.small{padding:8px 14px;min-height:44px;font-size:16px}
   .inbtns { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
   .inb { flex:1 1 40%; min-height:56px; font-size:18px; font-weight:700; display:flex; align-items:center; justify-content:center; border-radius:10px; background:#1f7a6d; color:#fff; border:1px solid #1f7a6d; cursor:pointer; padding:8px; }
   .inb.sec { background:#fff; color:#1f7a6d; }
+/* v48（12/9 鶴岡「B：HIG寄せ。報告書作成の画面も同じ決まりで」）：大きい見出し・行のまとまり・確定は下に固定。アイコンは作業に要る印だけ */
+body.hig{background:#f2f2f7}
+body.hig main{padding:8px 16px}
+body.hig #app.card{background:transparent;border:0;padding:0}
+.lt{display:flex;align-items:center;min-height:44px}
+.tb{all:unset;cursor:pointer;color:var(--acc);font-size:18px;min-height:44px;display:inline-flex;align-items:center}
+h1.large{font-size:30px;line-height:1.25;margin:2px 0 2px}
+.subt{color:var(--sub);font-size:16px;margin-bottom:12px}
+.gh{display:flex;align-items:center;justify-content:space-between;margin:18px 16px 6px;font-size:15px;color:var(--sub)}
+.gh h2{font-size:15px;font-weight:400;color:var(--sub);margin:0}
+.grp{background:var(--card);border-radius:12px;overflow:hidden;margin-bottom:8px}
+.gr{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 16px;position:relative;font-size:17px}
+.gr+.gr:before,.grp .issue+.issue:before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid #c6c6c8}
+.gr .v{margin-left:auto;color:var(--sub)}.gr.tint{color:var(--acc);cursor:pointer}.gr .big{font-size:22px;font-weight:700;color:var(--ink)}
+.gr .chev{width:10px;height:10px;border-right:2.5px solid #c4c4c7;border-top:2.5px solid #c4c4c7;transform:rotate(45deg);flex:none}
+body.hig .issue{position:relative;border-top:0;padding:14px 16px;margin:0;border-radius:0}
+body.hig .issue.changed{margin:0;padding:14px 16px;border-radius:0}
+body.hig .issue .t{font-size:18px}
+body.hig .tag{border:0;padding:0;margin-right:8px;font-weight:700;font-size:15px;background:none}
+body.hig .tag.warn{color:var(--warn)}
+body.hig button.sec.small{border:0;background:none;color:var(--acc);font-weight:700;padding:8px 4px}
+body.hig .prop{border-radius:10px}
+body.hig .prop .b3 button{border-radius:10px}
+body.hig .prop .b3 button.sec{background:var(--card);border:0}
+body.hig .tray{border:0;background:var(--card);border-radius:12px;padding:12px 16px;margin:0 0 8px}
+body.hig .inbox{border:0;background:var(--card);border-radius:12px;padding:12px 16px;margin:0 0 8px}
+body.hig .inbox .k{display:none}
+body.hig .inb{border-radius:12px;margin:0}
+body.hig .inb.sec{background:#f2f2f7;border-color:#f2f2f7}
+body.hig .todo{border:0;border-left:5px solid var(--warn);border-radius:12px;margin:0 0 8px}
+body.hig .more{background:var(--card);border-radius:12px;padding:4px 16px;margin-top:8px}
+body.hig .more>div{margin:0;border-top:.5px solid #c6c6c8;padding:6px 0}body.hig .more>div:first-child{border-top:0}
+body.hig .phadd,body.hig .addph,body.hig .newph{border-style:solid;border-color:#c6c6c8}
+.cbar{position:fixed;left:0;right:0;bottom:84px;z-index:45;padding:10px 16px;background:rgba(242,242,247,.95);border-top:.5px solid #c6c6c8}
+.cbar button{display:block;width:100%;max-width:560px;margin:0 auto;min-height:56px;font-size:20px;font-weight:700;border-radius:12px}
+@media (min-width:900px){.cbar{bottom:0;left:200px}}
+body.hig{padding-bottom:180px}
+body.hig .bar{bottom:160px;border-radius:12px;margin:0 12px}
+@media (min-width:900px){body.hig .bar{bottom:80px;left:200px}}
+.trash{z-index:70}
+@media (prefers-color-scheme: dark){body.hig{background:#000}.cbar{background:rgba(28,28,30,.95)}body.hig .inb.sec{background:#2c2c2e;border-color:#2c2c2e}}
 </style>
 </head>
 <body>
@@ -252,6 +293,7 @@ button.small{padding:8px 14px;min-height:44px;font-size:16px}
 <div class="bar" id="bar"><div class="in"><span id="barText"></span><span><button class="sec small" id="retryBtn" onclick="retryAll()" style="display:none">もう一度送る</button></span></div></div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="app-auth.js?v=3"></script>
+<script src="app-nav.js?v=1"></script>
 <script>
 // ===== 設定（鍵ではない。公開されても困らない値だけ） =====
 const LIFF_ID = '2012275755-X1vUnCK8';
@@ -261,7 +303,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 47;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 48;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -354,25 +396,25 @@ function render(d) {
   const o = d.others || [];
   let h = (o.length || d.waiting > 0) ? '<button class="sec back" onclick="goHome()">≡ 検査の一覧へ（ほかの確定前 ' + o.length + '件' + (d.waiting > 0 ? '・行き先待ち ' + d.waiting + '件' : '') + '）</button>' : '';
   h += d.answer ? '<p class="ok">' + esc(d.answer) + '</p>' : '';
-  h = '<button class="sec back" onclick="location.href=ZAPP.url(\'torikomi.html\')">← 一覧</button>' + h;   // 46：取り込みの画面の一覧へ
+  h = '<div class="lt"><button class="tb" onclick="location.href=ZAPP.url(\'torikomi.html\')">‹ 一覧</button></div>' + h;   // 46：取り込みの画面の一覧へ。v48：HIGの戻る
   h += headHtml(d) + (d.editable ? inHtml() : '') + topHtml(d);   // 44：文字起こしの欄はなくす
   const isMemo = s => ((pend[s.id] || {}).kind ?? s.kind) === '申し送り';
   const main = d.shiteki.filter(s => !isMemo(s)), memo = d.shiteki.filter(isMemo);
-  h += '<div class="sec2"><h2>指摘（' + main.length + '件）</h2>' + qBtn('iss') + '</div>'
+  h += '<div class="gh"><h2>指摘 ' + main.length + '件</h2>' + qBtn('iss') + '</div>'
     + helpBox('iss', '直すところは「直す」を押して変えます（数秒後に自動で保存。閉じたときも送ります）。写真は押さえている間だけ大きく表示します（離すと戻ります）。2回続けて押すと大きいままになり、どこかを押すと戻ります。押さえたまま指摘まで動かすか、軽く押して選んでから「ここへ」で移せます。写真はLINEのトークに送っても入ります。')
     + trayHtml();
-  main.forEach(s => { h += issueHtml(s); });
-  if (memo.length) { h += '<div class="sec2"><h2>申し送り（' + memo.length + '件）</h2></div>'; memo.forEach(s => { h += issueHtml(s, true); }); }
-  adds.forEach((a, i) => { h += addedHtml(a, i); });
+  h += '<div class="grp">'; main.forEach(s => { h += issueHtml(s); }); adds.forEach((a, i) => { h += addedHtml(a, i); }); h += '</div>';
+  if (memo.length) { h += '<div class="gh"><h2>申し送り ' + memo.length + '件</h2></div><div class="grp">'; memo.forEach(s => { h += issueHtml(s, true); }); h += '</div>'; }
   // 下は3行だけ（11/7 鶴岡）：＋指摘を追加／＋好例（その他）を追加／文字起こし
   h += '<div class="more">';
   if (d.editable) h += '<div><button class="sec small" onclick="toggle(\'new\')">＋ 指摘を追加</button>' + newForm() + '</div>';
   h += zenHtml();
   h += goodHtml();
   h += '</div>';
-  if (d.editable && !d.stopped) h += '<div style="margin-top:20px"><button id="cfbtn" style="width:100%;padding:12px" onclick="confirmFlow()">確定する</button></div>';
+  if (d.editable && !d.stopped) h += '<div class="cbar"><button id="cfbtn" onclick="confirmFlow()">確定する</button></div>';   // v48：下に固定
   else if (d.done) h += '<div style="margin-top:20px"><button style="width:100%;padding:12px" disabled>✓ 登録済み（' + (d.done.state === '確定' ? '確定' : '承認待ち') + '）</button></div>';
   app.innerHTML = h;
+  document.body.classList.add('hig'); try { ZNAV.render('work'); } catch (e) { }
   openSet.forEach(id => { const e = document.getElementById('ed-' + id); if (e) e.classList.add('open'); });
   document.body.classList.toggle('picking', selPh.size > 0);
   updateBar();
@@ -973,13 +1015,13 @@ async function toggleRec() {
     refreshSoon();
   } catch (e) { flashPhoto('録音を始められませんでした'); }
 }
-function headHtml(d) {
-  let h = '<div class="head"><div><div class="nm">' + esc(d.name || (d.prop && d.prop.wait ? '（案件一覧待ち）' : '（物件名なし）')) + '</div><div class="muted">' + (d.reqKind ? '<span class="tag ' + (d.reqKind === 'C' ? 'warn' : 'acc') + '">' + esc(d.reqKind) + '検査</span>' : '') + esc(d.process) + '　' + esc(d.date) + '</div>'
-    + compHtml(d)
-    + (d.editable ? '<button class="sec small" style="margin-top:4px" onclick="toggle(\'prop\')">物件を変更</button>' : '') + '</div>'
-    + '<div><div class="sc">' + esc(d.score) + '</div><div class="scl">点（確定前）</div></div></div>';
+function headHtml(d) {   // v48：大きい見出し＋行のまとまり（点数・物件を変更）
+  let h = '<h1 class="large">' + esc(d.name || (d.prop && d.prop.wait ? '（案件一覧待ち）' : '（物件名なし）')) + (d.process ? '　' + esc(d.process) : '') + '</h1>'
+    + '<div class="subt">' + esc(d.date) + (d.reqKind ? '・' + esc(d.reqKind) + '検査' : '') + '</div>'
+    + '<div class="grp"><div class="gr"><span>点数（確定前）</span><span class="v"><span class="big">' + esc(d.score) + '</span> 点</span></div>'
+    + (compHtml(d) ? '<div class="gr">' + compHtml(d) + '</div>' : '')
+    + (d.editable ? '<button class="gr tint" onclick="toggle(\'prop\')">物件を変更<span class="chev" style="margin-left:auto"></span></button>' : '') + '</div>';
   if (d.editable) h += propEdit();
-  const o = d.others || [];
   return h;
 }
 // 同行の検査員（いるときだけ）。件数に数えるかのチェック。名前は出さない（89）
