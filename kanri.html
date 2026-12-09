@@ -101,7 +101,7 @@ body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
 // スマホ・iPad：承認する人は「承認」だけ（大きい文字・ボタン）。PC：報告書・集計・マスタ（修正履歴）・人。
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
-const ADM_VER = 2;   // v2：前回の中身をすぐ出し、裏で新しくする（12/9 鶴岡「6〜7秒は遅い」）
+const ADM_VER = 3;   // v3：修正履歴・ANDPADの候補は後から読む（受付係 v52.16）。v2：前回の中身をすぐ出し、裏で新しくする（12/9 鶴岡「6〜7秒は遅い」）
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 let ME = { pid: '', name: '', adm: false, appr: false };
@@ -240,8 +240,10 @@ function drawDetail(){
   + '<button class="btn" id="a-tok"' + (canTok ? '' : ' disabled') + '>🏷 特記</button>'
   + '<button class="btn" id="a-send"' + (canSend ? '' : ' disabled') + '>✉ 送付</button>'
   + '<button class="btn" id="a-off">' + (d.off ? '↶ 集計に戻す' : '⊘ 集計から外す') + '</button></div></div>'
-  + '<div class="panel" style="margin-top:14px"><h3 style="margin-top:0">修正履歴</h3>' + (d.log.length ? d.log.map(l => '<div class="small" style="border-bottom:1px solid var(--line);padding:4px 0">' + esc(l.at) + '　' + esc(l.who) + '<br><b style="color:var(--ink)">' + esc(l.kind) + '</b> ' + esc(l.col) + '：' + esc(l.before) + ' → ' + esc(l.after) + (l.why ? '<br>' + esc(l.why) : '') + '</div>').join('') : '<p class="small">ありません</p>') + '</div></div></div>';
+  + '<div class="panel" style="margin-top:14px" id="logp"><h3 style="margin-top:0">修正履歴</h3>' + (!d.logLoaded && !d.log.length ? '<p class="small">読み込み中…</p>' : d.log.length ? d.log.map(l => '<div class="small" style="border-bottom:1px solid var(--line);padding:4px 0">' + esc(l.at) + '　' + esc(l.who) + '<br><b style="color:var(--ink)">' + esc(l.kind) + '</b> ' + esc(l.col) + '：' + esc(l.before) + ' → ' + esc(l.after) + (l.why ? '<br>' + esc(l.why) : '') + '</div>').join('') : '<p class="small">ありません</p>') + '</div></div></div>';
   $('#back').onclick = () => go('list');
+  // 修正履歴は後から読む（受付係 v52.16 で中身から分けた）
+  if (!d.logLoaded) call('apiDetailLog', d.kid).then(L => { if (CUR !== d) return; d.log = L || []; d.logLoaded = true; keep(d); drawDetail(); }).catch(() => { d.logLoaded = true; });
   $('#rel').onclick = () => go('detail', d.kid);
   $('#a-appr').onclick = () => ask('承認', '<p>' + esc(d.name) + '　' + esc(d.proc) + ' を確定にします。報告書は数分で作られます。</p>', '承認する', null, async () => { CUR = keep(await call('apiApprove', d.kid)); drawDetail(); toast('承認しました'); });
   $('#a-back').onclick = () => ask('差し戻す', '<p>確認待ちに戻します。検査員が確認画面で直して、もう一度確定します。' + (d.rp.startsWith('作成済') ? '報告書は確定し直したあとに作り直します（今の報告書は残ります）。' : '') + '</p><textarea id="rsn" rows="3" placeholder="理由（検査員に伝える内容）" required></textarea>', '差し戻す', 'rsn', async r => { CUR = keep(await call('apiReject', d.kid, r)); drawDetail(); toast('差し戻しました'); });
@@ -252,7 +254,8 @@ function drawDetail(){
     async r => { CUR = keep(await call('apiKind', d.kid, document.querySelector('input[name=kd]:checked').value, $('#niq').checked, r)); drawDetail(); toast('依頼区分を決めました'); });
   $('#a-xl').onclick = () => ask('C検査Excelを作る', '<p>IQ形式の報告書は作らず、C検査Excelだけを作ります（5分ほどでここにダウンロードが出ます）。' + (d.cx ? '前の版（' + esc(d.cx.ver) + '）は残ります。' : '') + '</p>', '作る', null,
     async () => { CUR = keep(await call('apiExcel', d.kid)); drawDetail(); toast('C検査Excelの作成を頼みました'); });
-  $('#a-ad').onclick = () => {
+  $('#a-ad').onclick = async () => {
+    if (!d.adLoaded) { busy(true); try { d.adFiles = await call('apiAdFiles', d.kid) || []; d.adLoaded = true; } catch (e) { toast(e.message || e); return; } finally { busy(false); } }
     const opts = d.adFiles.filter(f => f.file !== d.adNow).map(f => '<option value="' + esc(f.id) + '">' + esc(f.at.slice(5)) + '　' + esc(f.name) + (f.kid ? '（' + esc(f.kid) + ' に付いている）' : f.st === '当て先待ち' ? '（当て先待ち）' : '') + '</option>').join('');
     ask('ANDPAD報告書', '<p>今：' + esc(d.ad || '—') + '</p><select id="adsel"><option value="">— なし（ANDPAD報告書を使わない）</option>' + opts + '</select><textarea id="rsn" rows="2" placeholder="理由（「なし」とほかの検査から移すときは必須）" style="margin-top:8px"></textarea><p class="small">選んだPDFは5分ほどで付き、確定済みなら報告書を作り直します。</p>', '決める', 'rsn',
       async r => { const v = $('#adsel').value; const pick = d.adFiles.find(f => f.id === v); if ((!v || (pick && pick.kid)) && !r) throw new Error('理由を入れてください'); CUR = keep(await call('apiAndpad', d.kid, v, r)); drawDetail(); toast(v ? '付ける準備をしました' : '「なし」にしました'); }); };
