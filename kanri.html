@@ -95,13 +95,13 @@ body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr
 <dialog id="dlg"><form method="dialog" id="dlgf"><h2 id="dlgt"></h2><div id="dlgb"></div><div class="btns" style="margin-top:12px;justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>キャンセル</button><button class="btn pri" value="ok" id="dlgok"></button></div></form></dialog>
 <div class="msg" id="msg"></div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app-auth.js?v=2"></script>
+<script src="app-auth.js?v=3"></script>
 <script>
 // 管理（アプリ化 段階2） v1 2026-12-09
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
 // スマホ・iPad：承認する人は「承認」だけ（大きい文字・ボタン）。PC：報告書・集計・マスタ（修正履歴）・人。
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
-const ADM_VER = 1;
+const ADM_VER = 2;   // v2：前回の中身をすぐ出し、裏で新しくする（12/9 鶴岡「6〜7秒は遅い」）
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 let ME = { pid: '', name: '', adm: false, appr: false };
@@ -123,19 +123,47 @@ const TILES = [['act','対応中','w'],['wait','確認待ち','w'],['appr','承�
 const hit = (r, k) => k === 'act' ? !['done','off'].includes(r.sk) : k === 'tok' ? r.tok : k === 'unsent' ? (r.sk === 'done' && !r.sent) : r.sk === k;
 function toast(t){ const m=$('#msg'); m.textContent=t; m.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(()=>m.style.display='none',4000); }
 function busy(on){ $('#main').classList.toggle('busy', on); }
+// 速さ（12/9 鶴岡「6〜7秒は遅い」）：前回の中身をこの端末に覚えておき、開いたらすぐ出す。裏で受付係から新しくして、変わっていれば描き直す。
+// 覚えはログアウト・端末停止のときに消す（app-auth.js）。
+const CK = (v, kid) => 'adm_c_' + ME.pid + '_' + v + (kid ? '_' + kid : '');
+function cget(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function cput(k, d){ try { localStorage.setItem(k, JSON.stringify(d)); } catch (e) { } }
+function fresh(on){ const w = $('#who'); if (w) w.dataset.f = on ? '1' : ''; w && (w.textContent = (ME.name || ME.pid) + (on ? '　更新中…' : '')); }
+const LOAD = {
+  list: async () => { LIST = await call('apiList'); return LIST; },
+  appr: async () => { LIST = await call('apiList'); return LIST; },
+  detail: async kid => { CUR = keep(await call('apiDetail', kid)); return CUR; },
+  log: async () => await call('apiLog', ''),
+  people: async () => await call('apiPeople'),
+  week: async () => await call('apiWeekly'),
+  master: async () => { MS = await call('apiMasters'); MR = await call('apiMasterRows', MTAB); return { MS, MR }; }
+};
+const DRAW = {
+  list: d => { LIST = d; drawList(); }, appr: d => { LIST = d; drawAppr(); }, detail: d => { CUR = d; drawDetail(); },
+  log: d => drawLog(d), people: d => drawPeople(d), week: d => drawWeek(d), master: d => { MS = d.MS; MR = d.MR; drawMaster(); }
+};
+let GOSEQ = 0;
 async function go(v, kid){
-  view = v; document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v) ? 'page' : 'false'));
-  busy(true);
+  view = v; const seq = ++GOSEQ;
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v) ? 'page' : 'false'));
+  const k = CK(v, kid), old = cget(k);
+  let shown = '';
+  if (old) { try { DRAW[v](old); shown = JSON.stringify(old); } catch (e) { shown = ''; } }
+  else if (v === 'detail' && LIST) { const r = LIST.rows.find(x => x.kid === kid); if (r) $('#main').innerHTML = '<div class="panel"><h2>' + esc(r.name) + '　' + esc(r.proc) + ' <span class="pill p-' + r.sk + '">' + esc(r.st) + '</span></h2><p class="small">' + esc(r.date) + '　' + esc(r.insp) + '</p><p>読み込み中…</p></div>'; }
+  if (!shown) busy(true); fresh(true);
   try {
-    if (v === 'list') { LIST = await call('apiList'); drawList(); }
-    else if (v === 'appr') { LIST = await call('apiList'); drawAppr(); }
-    else if (v === 'detail') { CUR = await call('apiDetail', kid); drawDetail(); }
-    else if (v === 'log') { drawLog(await call('apiLog', '')); }
-    else if (v === 'people') { drawPeople(await call('apiPeople')); }
-    else if (v === 'week') { drawWeek(await call('apiWeekly')); }
-    else if (v === 'master') { MS = await call('apiMasters'); MR = await call('apiMasterRows', MTAB); drawMaster(); }
-  } catch (e) { toast(e.message || e); } finally { busy(false); }
+    const d = await LOAD[v](kid);
+    cput(k, d);
+    if (seq !== GOSEQ) return;   // ほかの画面へ移った
+    const busyNow = $('#dlg').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+    if (JSON.stringify(d) !== shown && !(shown && busyNow)) DRAW[v](d);
+    if (v === 'appr') prefetch(d.rows.filter(r => r.sk === 'appr').slice(0, 3).map(r => r.kid));
+  } catch (e) { toast(e.message || e); } finally { if (seq === GOSEQ) { busy(false); fresh(false); } }
 }
+// 承認待ちの中身を先に読んでおく（承認する人は数件なので、開いたときにすぐ出る）
+async function prefetch(kids){ for (const kid of kids) { if (cget(CK('detail', kid))) continue; try { cput(CK('detail', kid), await call('apiDetail', kid)); } catch (e) { return; } } }
+// 書き込みのあとは、その検査の覚えを新しくする
+function keep(d){ if (d && d.kid) cput(CK('detail', d.kid), d); return d; }
 function match(r){
   if (!hit(r, F.k)) return false;
   if (F.proc && r.proc !== F.proc) return false;
@@ -180,7 +208,7 @@ function drawApprDetail(){
   + (d.sk === 'appr' ? '<div class="ap-btns"><button class="btn pri" id="a-appr">✓ 承認する</button><button class="btn" id="a-back">↩ 差し戻す</button></div>' : '<p>この検査は承認待ちではありません。</p>') + '</div>';
   $('#back').onclick = () => go('appr');
   if (d.sk !== 'appr') return;
-  $('#a-appr').onclick = async () => { busy(true); try { CUR = await call('apiApprove', d.kid); toast('承認しました'); go('appr'); } catch (e) { toast(e.message || e); } finally { busy(false); } };
+  $('#a-appr').onclick = async () => { busy(true); try { CUR = keep(await call('apiApprove', d.kid)); toast('承認しました'); go('appr'); } catch (e) { toast(e.message || e); } finally { busy(false); } };
   $('#a-back').onclick = () => ask('差し戻す', '<p>検査員が確認画面で直して、もう一度確定します。</p><textarea id="rsn" rows="3" placeholder="理由（検査員に伝える内容）" required></textarea>', '差し戻す', 'rsn', async r => { await call('apiReject', d.kid, r); toast('差し戻しました'); go('appr'); });
 }
 function drawDetail(){
@@ -215,28 +243,28 @@ function drawDetail(){
   + '<div class="panel" style="margin-top:14px"><h3 style="margin-top:0">修正履歴</h3>' + (d.log.length ? d.log.map(l => '<div class="small" style="border-bottom:1px solid var(--line);padding:4px 0">' + esc(l.at) + '　' + esc(l.who) + '<br><b style="color:var(--ink)">' + esc(l.kind) + '</b> ' + esc(l.col) + '：' + esc(l.before) + ' → ' + esc(l.after) + (l.why ? '<br>' + esc(l.why) : '') + '</div>').join('') : '<p class="small">ありません</p>') + '</div></div></div>';
   $('#back').onclick = () => go('list');
   $('#rel').onclick = () => go('detail', d.kid);
-  $('#a-appr').onclick = () => ask('承認', '<p>' + esc(d.name) + '　' + esc(d.proc) + ' を確定にします。報告書は数分で作られます。</p>', '承認する', null, async () => { CUR = await call('apiApprove', d.kid); drawDetail(); toast('承認しました'); });
-  $('#a-back').onclick = () => ask('差し戻す', '<p>確認待ちに戻します。検査員が確認画面で直して、もう一度確定します。' + (d.rp.startsWith('作成済') ? '報告書は確定し直したあとに作り直します（今の報告書は残ります）。' : '') + '</p><textarea id="rsn" rows="3" placeholder="理由（検査員に伝える内容）" required></textarea>', '差し戻す', 'rsn', async r => { CUR = await call('apiReject', d.kid, r); drawDetail(); toast('差し戻しました'); });
+  $('#a-appr').onclick = () => ask('承認', '<p>' + esc(d.name) + '　' + esc(d.proc) + ' を確定にします。報告書は数分で作られます。</p>', '承認する', null, async () => { CUR = keep(await call('apiApprove', d.kid)); drawDetail(); toast('承認しました'); });
+  $('#a-back').onclick = () => ask('差し戻す', '<p>確認待ちに戻します。検査員が確認画面で直して、もう一度確定します。' + (d.rp.startsWith('作成済') ? '報告書は確定し直したあとに作り直します（今の報告書は残ります）。' : '') + '</p><textarea id="rsn" rows="3" placeholder="理由（検査員に伝える内容）" required></textarea>', '差し戻す', 'rsn', async r => { CUR = keep(await call('apiReject', d.kid, r)); drawDetail(); toast('差し戻しました'); });
   $('#a-remake').onclick = () => { const sc = /score=no/.test(d.fmt) ? 'no' : 'yes', mk = /mask=1/.test(d.fmt);
     ask('報告書を作り直す', '<p>前の報告書は残し、版を上げて作ります（5分ほどでできます）。</p><p><label><input type="radio" name="sc" value="yes"' + (sc === 'yes' ? ' checked' : '') + '> 点数あり</label>　<label><input type="radio" name="sc" value="no"' + (sc === 'no' ? ' checked' : '') + '> 点数なし</label></p><p><label><input type="checkbox" id="mk"' + (mk ? ' checked' : '') + '> 匿名</label></p>', '作り直す', null,
-      async () => { CUR = await call('apiRemake', d.kid, document.querySelector('input[name=sc]:checked').value, $('#mk').checked); drawDetail(); toast('作り直しを頼みました'); }); };
+      async () => { CUR = keep(await call('apiRemake', d.kid, document.querySelector('input[name=sc]:checked').value, $('#mk').checked)); drawDetail(); toast('作り直しを頼みました'); }); };
   $('#a-kind').onclick = () => ask('依頼区分', '<p><label><input type="radio" name="kd" value="B"' + (d.kind !== 'C' ? ' checked' : '') + '> B検査（工務店から）</label>　<label><input type="radio" name="kd" value="C"' + (d.kind === 'C' ? ' checked' : '') + '> C検査（施主から）</label></p><p><label><input type="checkbox" id="niq"' + (d.noIq ? ' checked' : '') + '> IQ形式の報告書は作らない</label></p><p class="small">ふだんは会社区分から自動で付きます。ここで変えると自動では変わらなくなります。確定済みの検査は、報告書（C検査ならC検査Excelも）を5分ほどで作り直します（前の版は残ります）。</p><textarea id="rsn" rows="2" placeholder="理由（任意）"></textarea>', '決める', 'rsn',
-    async r => { CUR = await call('apiKind', d.kid, document.querySelector('input[name=kd]:checked').value, $('#niq').checked, r); drawDetail(); toast('依頼区分を決めました'); });
+    async r => { CUR = keep(await call('apiKind', d.kid, document.querySelector('input[name=kd]:checked').value, $('#niq').checked, r)); drawDetail(); toast('依頼区分を決めました'); });
   $('#a-xl').onclick = () => ask('C検査Excelを作る', '<p>IQ形式の報告書は作らず、C検査Excelだけを作ります（5分ほどでここにダウンロードが出ます）。' + (d.cx ? '前の版（' + esc(d.cx.ver) + '）は残ります。' : '') + '</p>', '作る', null,
-    async () => { CUR = await call('apiExcel', d.kid); drawDetail(); toast('C検査Excelの作成を頼みました'); });
+    async () => { CUR = keep(await call('apiExcel', d.kid)); drawDetail(); toast('C検査Excelの作成を頼みました'); });
   $('#a-ad').onclick = () => {
     const opts = d.adFiles.filter(f => f.file !== d.adNow).map(f => '<option value="' + esc(f.id) + '">' + esc(f.at.slice(5)) + '　' + esc(f.name) + (f.kid ? '（' + esc(f.kid) + ' に付いている）' : f.st === '当て先待ち' ? '（当て先待ち）' : '') + '</option>').join('');
     ask('ANDPAD報告書', '<p>今：' + esc(d.ad || '—') + '</p><select id="adsel"><option value="">— なし（ANDPAD報告書を使わない）</option>' + opts + '</select><textarea id="rsn" rows="2" placeholder="理由（「なし」とほかの検査から移すときは必須）" style="margin-top:8px"></textarea><p class="small">選んだPDFは5分ほどで付き、確定済みなら報告書を作り直します。</p>', '決める', 'rsn',
-      async r => { const v = $('#adsel').value; const pick = d.adFiles.find(f => f.id === v); if ((!v || (pick && pick.kid)) && !r) throw new Error('理由を入れてください'); CUR = await call('apiAndpad', d.kid, v, r); drawDetail(); toast(v ? '付ける準備をしました' : '「なし」にしました'); }); };
+      async r => { const v = $('#adsel').value; const pick = d.adFiles.find(f => f.id === v); if ((!v || (pick && pick.kid)) && !r) throw new Error('理由を入れてください'); CUR = keep(await call('apiAndpad', d.kid, v, r)); drawDetail(); toast(v ? '付ける準備をしました' : '「なし」にしました'); }); };
   $('#a-tok').onclick = () => { const T = d.tokki;
     const opt = t => '<option value="?"' + (t.done ? '' : ' selected') + '>— あとで</option><option value=""' + (t.done === '当てない' ? ' selected' : '') + '>当てない（減点なし）</option>' + T.items.map(i => '<option value="' + esc(i.id) + '"' + (t.done === '項目を当てた' && t.item === i.id ? ' selected' : '') + '>' + esc(i.id + ' ' + i.name) + '</option>').join('');
     ask('特記の処理', '<p class="small">報告書は変えず、集計の点数だけ直します（報告書の素点 ' + esc(T.score) + '）。全部決めると「市村塾の確認：済」になります。</p>' + T.rows.map((t, i) => '<div style="border-top:1px solid var(--line);padding:6px 0"><b>No.' + esc(t.no) + '</b> ' + esc(t.text) + (t.place ? ' <span class="small">（' + esc(t.place) + '）</span>' : '') + '<select data-tk="' + i + '" style="margin-top:4px">' + opt(t) + '</select></div>').join('') + '<textarea id="rsn" rows="2" placeholder="理由（任意）" style="margin-top:8px"></textarea>', '決める', 'rsn',
       async r => { let x = null; for (const sel of document.querySelectorAll('[data-tk]')) { const t = T.rows[sel.dataset.tk], v = sel.value; if (v === '?' || (t.done && (t.done === '当てない' ? '' : t.item) === v)) continue; x = await call('apiTokki', d.kid, t.sid, v, r); } if (!x) x = await call('apiTokki', d.kid, '', '', r); CUR = x; drawDetail(); toast('特記を処理しました　集計の素点 ' + CUR.tokki.agg); }); };
   $('#a-send').onclick = () => { const S = d.send;
     ask('送付の記録', '<dl class="kv"><dt>会社</dt><dd>' + esc(S.co || '（未設定）') + '</dd><dt>送付先</dt><dd>' + esc(S.to || '（M_会社に未登録）') + '</dd><dt>報告書</dt><dd>' + esc(d.rv) + (d.folder ? '　<a href="' + esc(d.folder) + '" target="_blank" title="書き出しのフォルダ">📁</a>' : '') + '</dd></dl><p><label><input type="checkbox" id="sck"> 報告書の会社が「' + esc(S.co) + '」であることを確かめた</label></p><p><input id="sto" placeholder="送った宛先（複数は , で区切る）" value="' + esc(S.to) + '" style="width:100%"></p><textarea id="rsn" rows="2" placeholder="理由（送付先にない宛先に送ったときは必須）"></textarea><p class="small">メールは今までどおり人が送ります。送ってから記録してください。</p>', '送ったことを記録', 'rsn',
-      async r => { if (!$('#sck').checked) throw new Error('会社を確かめてください'); CUR = await call('apiSend', d.kid, $('#sto').value, r); drawDetail(); toast('送付を記録しました'); }); };
-  $('#a-off').onclick = () => ask(d.off ? '集計に戻す' : '集計から外す', '<p>' + (d.off ? '外した理由：' + esc(d.offWhy) : '消さずに、件数・点数の集計に入れない印を付けます（重複・試行のデータなど）。') + '</p><textarea id="rsn" rows="2" placeholder="理由" required></textarea>', d.off ? '戻す' : '外す', 'rsn', async r => { CUR = await call('apiExclude', d.kid, !d.off, r); drawDetail(); toast(CUR.off ? '集計から外しました' : '集計に戻しました'); });
-  $('#a-move').onclick = () => ask('作業担当を付け替える', '<p>今：' + esc(d.ownerName || '—') + '</p><select id="np">' + d.people.filter(p => p.pid !== d.owner).map(p => '<option value="' + esc(p.pid) + '">' + esc(p.name) + '</option>').join('') + '</select><textarea id="rsn" rows="2" placeholder="理由" required style="margin-top:8px"></textarea>', '付け替える', 'rsn', async r => { CUR = await call('apiReassign', d.kid, $('#np').value, r); drawDetail(); toast('付け替えました'); });
+      async r => { if (!$('#sck').checked) throw new Error('会社を確かめてください'); CUR = keep(await call('apiSend', d.kid, $('#sto').value, r)); drawDetail(); toast('送付を記録しました'); }); };
+  $('#a-off').onclick = () => ask(d.off ? '集計に戻す' : '集計から外す', '<p>' + (d.off ? '外した理由：' + esc(d.offWhy) : '消さずに、件数・点数の集計に入れない印を付けます（重複・試行のデータなど）。') + '</p><textarea id="rsn" rows="2" placeholder="理由" required></textarea>', d.off ? '戻す' : '外す', 'rsn', async r => { CUR = keep(await call('apiExclude', d.kid, !d.off, r)); drawDetail(); toast(CUR.off ? '集計から外しました' : '集計に戻しました'); });
+  $('#a-move').onclick = () => ask('作業担当を付け替える', '<p>今：' + esc(d.ownerName || '—') + '</p><select id="np">' + d.people.filter(p => p.pid !== d.owner).map(p => '<option value="' + esc(p.pid) + '">' + esc(p.name) + '</option>').join('') + '</select><textarea id="rsn" rows="2" placeholder="理由" required style="margin-top:8px"></textarea>', '付け替える', 'rsn', async r => { CUR = keep(await call('apiReassign', d.kid, $('#np').value, r)); drawDetail(); toast('付け替えました'); });
 }
 function ask(title, body, okLabel, reasonId, fn){
   $('#dlgt').textContent = title; $('#dlgb').innerHTML = body; $('#dlgok').textContent = okLabel;
@@ -322,7 +350,11 @@ function drawLog(L){
 $('#dlgf').addEventListener('submit', e => { const s = e.submitter; if (s && s.value === 'ok') { const t = $('#rsn'); if (t && t.required && !t.value.trim()) { e.preventDefault(); t.focus(); } } });
 $('#gear').onclick = () => ask('設定', '<p>この端末からログアウトします。もう一度使うときは、管理者から新しい招待コードをもらいます。</p>', 'ログアウト', null, async () => ZAPP.logout());
 async function boot(){
-  try { ME = await call('apiMe'); } catch (e) { if (!/招待コード/.test(e.message)) $('#main').innerHTML = '<div class="panel">' + esc(e.message || e) + '</div>'; return; }
+  // 前回の自分（役割）を覚えていればすぐ始め、裏で確かめる。役割が変わっていたら開き直す
+  const meOld = cget('adm_me');
+  const meNew = call('apiMe').then(m => { cput('adm_me', m); if (meOld && (m.pid !== meOld.pid || m.adm !== meOld.adm || m.appr !== meOld.appr)) location.reload(); return m; });
+  if (meOld) { ME = meOld; meNew.catch(e => { if (!/招待コード/.test(e.message)) toast(e.message || e); }); }
+  else { try { ME = await meNew; } catch (e) { if (!/招待コード/.test(e.message)) $('#main').innerHTML = '<div class="panel">' + esc(e.message || e) + '</div>'; return; } }
   if (!ME.adm && !ME.appr) { $('#main').innerHTML = '<div class="panel ap"><p>この画面を使う権限がありません。</p><p><a href="torikomi.html">取り込みの画面へ</a></p></div>'; return; }
   $('#who').textContent = ME.name || ME.pid;
   document.querySelectorAll('#nav [data-r]').forEach(b => { if (b.dataset.r === 'adm' && !ME.adm) b.remove(); if (b.dataset.r === 'appr' && !ME.appr) b.remove(); });

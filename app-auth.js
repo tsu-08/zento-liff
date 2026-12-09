@@ -1,4 +1,4 @@
-// ホーム画面のアプリ（LINEなし）の本人確認  v2 2026-12-09（v2：ログアウト）
+// ホーム画面のアプリ（LINEなし）の本人確認  v3 2026-12-09（v2：ログアウト。v3：管理の画面の覚え adm_ もログアウト・端末停止で消す）
 // 12/9 鶴岡：「ログインはアプリで1回。LINEは不要」。最初の1回だけ管理者が出す招待コードを入れ、
 // 受け口が返す端末の合言葉（sk）をこの端末に覚える。以後は開くだけ。管理者が名簿で止めれば使えなくなる。
 // LINEの中で開いたとき（今までの形）は、今までどおり LINE の IDトークン（t）を送る。
@@ -13,7 +13,7 @@ const ZAPP = (() => {
     // 送るときの本人確認の値
     cred() { return app() ? { sk: sk() } : { t: liff.getIDToken() }; },
     // 返事が「この端末は使えない」なら合言葉を捨てて、招待コードの画面へ
-    check(d) { if (d && d.ok === false && d.relogin && app()) { try { localStorage.removeItem(KEY); } catch (e) { } this.join(d.error); return true; } return false; },
+    check(d) { if (d && d.ok === false && d.relogin && app()) { try { Object.keys(localStorage).filter(x => x === KEY || x.indexOf('adm_') === 0).forEach(x => localStorage.removeItem(x)); } catch (e) { } this.join(d.error); return true; } return false; },
     // 画面のあいだの移動（アプリのときは LINE を通さない）
     url(page, f) {
       if (app()) return page + (f ? '?f=' + encodeURIComponent(f) : '');
@@ -36,7 +36,7 @@ const ZAPP = (() => {
     logout() {
       const k = sk();
       if (k) { try { fetch(API_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ liff: true, a: 'appLogout', sk: k }) }).catch(() => { }); } catch (e) { } }
-      try { Object.keys(localStorage).filter(x => x === KEY || x.indexOf('tk_') === 0).forEach(x => localStorage.removeItem(x)); } catch (e) { }
+      try { Object.keys(localStorage).filter(x => x === KEY || x.indexOf('tk_') === 0 || x.indexOf('adm_') === 0).forEach(x => localStorage.removeItem(x)); } catch (e) { }
       this.join('ログアウトしました。');
     },
     // 招待コードの画面
