@@ -72,6 +72,31 @@ nav.side hr{border:0;border-top:1px solid var(--line);width:100%;margin:6px 0}
 .ap-card b{font-size:20px;display:block}.ap-card span{color:var(--muted);font-size:16px}
 .ap-btns{display:flex;flex-direction:column;gap:12px;margin-top:16px}
 .ap-btns .btn{font-size:20px;padding:16px;border-radius:12px}
+/* v5（12/9 鶴岡「B：HIG寄せ」）：スマホの承認は 行のまとまり・下に固定の承認ボタン・差し戻しは下から出るシート */
+body.hig{background:#f2f2f7}
+.hg h1{font-size:30px;margin:0 0 12px}.hg .gh{margin:16px 16px 6px;font-size:15px;color:var(--muted)}
+.hg .grp{background:var(--panel);border-radius:12px;overflow:hidden}
+.hg .row{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;padding:12px 16px;min-height:64px;position:relative;font-size:17px}
+.hg .row+.row:before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid #c6c6c8}
+.hg .row .tx{flex:1;min-width:0}.hg .row .t{font-size:19px;font-weight:700}.hg .row .s{font-size:16px;color:var(--muted)}
+.hg .chev{width:10px;height:10px;border-right:2.5px solid #c4c4c7;border-top:2.5px solid #c4c4c7;transform:rotate(45deg);flex:none}
+.hg .kv .row{min-height:48px;cursor:default}.hg .kv .v{color:var(--muted)}
+.hg .back{all:unset;cursor:pointer;color:var(--accent);font-size:18px;min-height:44px;display:inline-flex;align-items:center}
+.hg .fx{font-size:16px;color:var(--muted)}
+.abar{position:fixed;left:0;right:0;bottom:84px;z-index:40;display:flex;gap:10px;padding:10px 16px;background:rgba(242,242,247,.95);border-top:.5px solid #c6c6c8}
+.abar button{all:unset;cursor:pointer;box-sizing:border-box;min-height:54px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700}
+.abar .ok{flex:2;background:var(--accent);color:var(--accent-ink)}.abar .ng{flex:1;background:var(--panel);color:#d70015}
+.hg .pad{height:90px}
+.shw{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.4);display:flex;align-items:flex-end}
+.shw .in{background:#f2f2f7;width:100%;max-width:640px;margin:0 auto;border-radius:14px 14px 0 0;padding:8px 16px calc(24px + env(safe-area-inset-bottom))}
+.shw .grab{width:36px;height:5px;border-radius:3px;background:#c4c4c7;margin:0 auto 6px}
+.shw .hd{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:18px}.shw .hd button{all:unset;cursor:pointer;color:var(--accent);font-size:18px;min-height:44px}
+.shw .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.shw .chips button{all:unset;cursor:pointer;background:#fff;border:1px solid #c6c6c8;border-radius:18px;padding:8px 14px;font-size:16px}
+.shw textarea{width:100%;min-height:120px;font-size:17px;border-radius:12px;border:1px solid #c6c6c8;padding:12px;margin-bottom:12px}
+.shw .red{all:unset;cursor:pointer;box-sizing:border-box;width:100%;min-height:54px;border-radius:12px;background:#d70015;color:#fff;font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:center}
+@media (min-width:900px){.abar{bottom:0;left:200px}}
+body.hig header.top h1{visibility:hidden}
+@media (prefers-color-scheme: dark){body.hig{background:#000}.abar,.shw .in{background:#1c1c1e}}
 body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr} body.apOnly .wrap{max-width:720px}
 @media (max-width:760px){nav.side{flex-direction:row;flex-wrap:wrap;position:static}nav.side .sub{padding-left:12px}nav.side hr{display:none}}
 </style>
@@ -103,7 +128,8 @@ body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
 // スマホ・iPad：承認する人は「承認」だけ（大きい文字・ボタン）。PC：報告書・集計・マスタ（修正履歴）・人。
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
-const ADM_VER = 4;   // v4：共通メニュー（app-nav.js）。画面は #appr #list #week #master #log #people で開く
+const ADM_VER = 5;   // v5：スマホの承認をHIG寄せ（行のまとまり・下に固定のボタン・差し戻しのシート）
+const ADM_VER_4 = 4;   // v4：共通メニュー（app-nav.js）。画面は #appr #list #week #master #log #people で開く
 const ADM_VER_OLD = 3;   // v3：修正履歴・ANDPADの候補は後から読む（受付係 v52.16）。v2：前回の中身をすぐ出し、裏で新しくする（12/9 鶴岡「6〜7秒は遅い」）
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
@@ -148,6 +174,8 @@ const DRAW = {
 let GOSEQ = 0, LASTV = 'appr';
 async function go(v, kid){
   if (v !== 'detail') LASTV = v;
+  if (!(v === 'appr' || (v === 'detail' && (!ME.adm || matchMedia('(max-width:760px)').matches)))) document.body.classList.remove('hig');
+  document.querySelectorAll('.abar').forEach(x => x.remove());
   view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? LASTV : v === 'log' ? 'master' : v); $('#ttl').textContent = { appr: '承認', list: '報告書', detail: LASTV === 'list' ? '報告書' : '承認', week: '集計', master: 'マスタ', log: '修正履歴', people: '人' }[v] || '全棟品質';
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v) ? 'page' : 'false'));
   const k = CK(v, kid), old = cget(k);
@@ -197,26 +225,40 @@ function drawList(){
   document.querySelectorAll('tbody.click tr[data-kid]').forEach(tr => tr.onclick = () => go('detail', tr.dataset.kid));
 }
 function drawAppr(){
+  document.body.classList.add('hig');
   const R = LIST.rows.filter(r => r.sk === 'appr');
-  $('#main').innerHTML = '<div class="ap"><h2>承認待ち（' + R.length + '件）</h2>'
-  + (R.length ? R.map(r => '<button class="ap-card" data-kid="' + esc(r.kid) + '"><b>' + esc(r.name) + '　' + esc(r.proc) + '</b><span>' + esc(r.date) + '　' + esc(r.insp) + '</span></button>').join('') : '<p>承認待ちはありません。</p>')
-  + '<div class="ap-btns"><button class="btn" id="rel">最新にする</button></div></div>';
-  document.querySelectorAll('.ap-card').forEach(b => b.onclick = () => go('detail', b.dataset.kid));
-  $('#rel').onclick = () => go('appr');
+  $('#main').innerHTML = '<div class="hg"><h1>承認</h1>' + (R.length ? '<div class="gh">承認待ち ' + R.length + '件</div><div class="grp">' + R.map(r => '<button class="row" data-kid="' + esc(r.kid) + '"><div class="tx"><div class="t">' + esc(r.name) + '　' + esc(r.proc) + '</div><div class="s">' + esc(r.date) + '・' + esc(r.insp) + '</div></div><span class="chev"></span></button>').join('') + '</div>' : '<p>承認待ちはありません。</p>')
+  + '<p class="small" style="margin:8px 16px">新しい承認待ちは、開き直すと出ます。</p></div>';
+  document.querySelectorAll('.hg .row[data-kid]').forEach(b => b.onclick = () => go('detail', b.dataset.kid));
+}
+const REASONS = ['写真が足りない', '項目の当て方', '指摘の書き方', '点数の確認'];
+function rejectSheet(d){
+  const el = document.createElement('div'); el.className = 'shw';
+  el.innerHTML = '<div class="in"><div class="grab"></div><div class="hd"><button id="shx">やめる</button><b>差し戻す理由</b><span style="width:52px"></span></div>'
+    + '<div class="chips">' + REASONS.map(r => '<button>' + r + '</button>').join('') + '</div>'
+    + '<textarea id="shr" placeholder="検査員に伝えること（例：U07の写真を足してください）"></textarea><button class="red" id="shok">差し戻す</button></div>';
+  document.body.appendChild(el);
+  const ta = el.querySelector('#shr');
+  el.querySelectorAll('.chips button').forEach(b => b.onclick = () => { ta.value = (ta.value ? ta.value + '。' : '') + b.textContent; });
+  el.querySelector('#shx').onclick = () => el.remove();
+  el.onclick = e => { if (e.target === el) el.remove(); };
+  el.querySelector('#shok').onclick = async () => { const r = ta.value.trim(); if (!r) { ta.focus(); ta.placeholder = '理由を入れてください'; return; }
+    el.remove(); busy(true); try { await call('apiReject', d.kid, r); toast('差し戻しました'); go('appr'); } catch (e) { toast(e.message || e); } finally { busy(false); } };
 }
 function drawApprDetail(){
+  document.body.classList.add('hig');
   const d = CUR;
-  $('#main').innerHTML = '<div class="ap"><div class="ap-btns" style="margin:0 0 12px"><button class="btn" id="back">← 承認待ちへ</button></div>'
-  + '<div class="panel"><h2>' + esc(d.name) + '　' + esc(d.proc) + ' <span class="pill p-' + d.sk + '">' + esc(d.st) + '</span></h2>'
-  + '<dl class="kv"><dt>検査日</dt><dd>' + esc(d.date) + '</dd><dt>検査員</dt><dd>' + esc(d.insp) + '</dd><dt>点数</dt><dd>' + esc(d.score) + '</dd></dl>'
-  + '<h3>指摘（' + d.findings.length + '）</h3>' + d.findings.map(f => '<div style="border-top:1px solid var(--line);padding:8px 0"><b>' + esc(f.no) + '</b> ' + esc(f.item) + '<br>' + esc(f.text) + (f.fix ? '<br><span class="small">' + esc(f.fix) + '</span>' : '') + '</div>').join('') + '</div>'
-  + (d.sk === 'appr' && ME.appr ? '<div class="ap-btns"><button class="btn pri" id="a-appr">✓ 承認する</button><button class="btn" id="a-back">↩ 差し戻す</button></div>' : ME.adm ? '<p class="small">ほかの操作はPCでできます。</p>' : '<p>この検査は承認待ちではありません。</p>') + '</div>';
   const from = LASTV === 'list' ? 'list' : 'appr';
-  $('#back').textContent = from === 'list' ? '← 報告書の一覧へ' : '← 承認待ちへ';
+  const can = d.sk === 'appr' && ME.appr;
+  $('#main').innerHTML = '<div class="hg"><button class="back" id="back">‹ ' + (from === 'list' ? '報告書' : '承認') + '</button><h1>' + esc(d.name) + '　' + esc(d.proc) + '</h1>'
+  + '<div class="grp kv"><div class="row"><span class="tx">状態</span><span class="v">' + esc(d.st) + '</span></div><div class="row"><span class="tx">検査日</span><span class="v">' + esc(d.date) + '</span></div><div class="row"><span class="tx">検査員</span><span class="v">' + esc(d.insp) + '</span></div><div class="row"><span class="tx">点数</span><span class="v">' + esc(d.score) + (d.score !== '' ? '点' : '') + '</span></div></div>'
+  + '<div class="gh">指摘 ' + d.findings.length + '件</div><div class="grp">' + (d.findings.length ? d.findings.map(f => '<div class="row" style="cursor:default"><div class="tx"><div class="t" style="font-size:17px">' + esc(f.no) + '　' + esc(f.item) + '</div><div>' + esc(f.text) + '</div>' + (f.fix ? '<div class="fx">是正：' + esc(f.fix) + '</div>' : '') + '</div></div>').join('') : '<div class="row">指摘はありません</div>') + '</div>'
+  + (can ? '<div class="pad"></div>' : ME.adm ? '<p class="small" style="margin:12px 16px">ほかの操作はPCでできます。</p>' : '') + '</div>'
+  + (can ? '<div class="abar"><button class="ng" id="a-back">差し戻す</button><button class="ok" id="a-appr">✓ 承認する</button></div>' : '');
   $('#back').onclick = () => go(from);
-  if (d.sk !== 'appr' || !ME.appr) return;
+  if (!can) return;
   $('#a-appr').onclick = async () => { busy(true); try { CUR = keep(await call('apiApprove', d.kid)); toast('承認しました'); go('appr'); } catch (e) { toast(e.message || e); } finally { busy(false); } };
-  $('#a-back').onclick = () => ask('差し戻す', '<p>検査員が確認画面で直して、もう一度確定します。</p><textarea id="rsn" rows="3" placeholder="理由（検査員に伝える内容）" required></textarea>', '差し戻す', 'rsn', async r => { await call('apiReject', d.kid, r); toast('差し戻しました'); go('appr'); });
+  $('#a-back').onclick = () => rejectSheet(d);
 }
 function drawDetail(){
   if (!ME.adm || matchMedia('(max-width:760px)').matches) return drawApprDetail();   // スマホでは管理する人も大きい文字の形で
