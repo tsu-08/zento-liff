@@ -145,9 +145,10 @@ const DRAW = {
   list: d => { LIST = d; drawList(); }, appr: d => { LIST = d; drawAppr(); }, detail: d => { CUR = d; drawDetail(); },
   log: d => drawLog(d), people: d => drawPeople(d), week: d => drawWeek(d), master: d => { MS = d.MS; MR = d.MR; drawMaster(); }
 };
-let GOSEQ = 0;
+let GOSEQ = 0, LASTV = 'appr';
 async function go(v, kid){
-  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? (ME.adm ? 'list' : 'appr') : v === 'log' ? 'master' : v); $('#ttl').textContent = { appr: '承認', list: '報告書', detail: ME.adm ? '報告書' : '承認', week: '集計', master: 'マスタ', log: '修正履歴', people: '人' }[v] || '全棟品質';
+  if (v !== 'detail') LASTV = v;
+  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? LASTV : v === 'log' ? 'master' : v); $('#ttl').textContent = { appr: '承認', list: '報告書', detail: LASTV === 'list' ? '報告書' : '承認', week: '集計', master: 'マスタ', log: '修正履歴', people: '人' }[v] || '全棟品質';
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v) ? 'page' : 'false'));
   const k = CK(v, kid), old = cget(k);
   let shown = '';
@@ -209,14 +210,16 @@ function drawApprDetail(){
   + '<div class="panel"><h2>' + esc(d.name) + '　' + esc(d.proc) + ' <span class="pill p-' + d.sk + '">' + esc(d.st) + '</span></h2>'
   + '<dl class="kv"><dt>検査日</dt><dd>' + esc(d.date) + '</dd><dt>検査員</dt><dd>' + esc(d.insp) + '</dd><dt>点数</dt><dd>' + esc(d.score) + '</dd></dl>'
   + '<h3>指摘（' + d.findings.length + '）</h3>' + d.findings.map(f => '<div style="border-top:1px solid var(--line);padding:8px 0"><b>' + esc(f.no) + '</b> ' + esc(f.item) + '<br>' + esc(f.text) + (f.fix ? '<br><span class="small">' + esc(f.fix) + '</span>' : '') + '</div>').join('') + '</div>'
-  + (d.sk === 'appr' ? '<div class="ap-btns"><button class="btn pri" id="a-appr">✓ 承認する</button><button class="btn" id="a-back">↩ 差し戻す</button></div>' : '<p>この検査は承認待ちではありません。</p>') + '</div>';
-  $('#back').onclick = () => go('appr');
-  if (d.sk !== 'appr') return;
+  + (d.sk === 'appr' && ME.appr ? '<div class="ap-btns"><button class="btn pri" id="a-appr">✓ 承認する</button><button class="btn" id="a-back">↩ 差し戻す</button></div>' : ME.adm ? '<p class="small">ほかの操作はPCでできます。</p>' : '<p>この検査は承認待ちではありません。</p>') + '</div>';
+  const from = LASTV === 'list' ? 'list' : 'appr';
+  $('#back').textContent = from === 'list' ? '← 報告書の一覧へ' : '← 承認待ちへ';
+  $('#back').onclick = () => go(from);
+  if (d.sk !== 'appr' || !ME.appr) return;
   $('#a-appr').onclick = async () => { busy(true); try { CUR = keep(await call('apiApprove', d.kid)); toast('承認しました'); go('appr'); } catch (e) { toast(e.message || e); } finally { busy(false); } };
   $('#a-back').onclick = () => ask('差し戻す', '<p>検査員が確認画面で直して、もう一度確定します。</p><textarea id="rsn" rows="3" placeholder="理由（検査員に伝える内容）" required></textarea>', '差し戻す', 'rsn', async r => { await call('apiReject', d.kid, r); toast('差し戻しました'); go('appr'); });
 }
 function drawDetail(){
-  if (!ME.adm) return drawApprDetail();
+  if (!ME.adm || matchMedia('(max-width:760px)').matches) return drawApprDetail();   // スマホでは管理する人も大きい文字の形で
   const d = CUR;
   const canAppr = d.sk === 'appr', canBack = ['appr','ad','make','fail','done'].includes(d.sk) && !d.off, canMove = d.st !== '取りやめ', canRemake = ['done','fail'].includes(d.sk) && !!d.folder, canTok = d.tokki.rows.length > 0 && ['ad','make','fail','done'].includes(d.sk), canSend = d.sk === 'done', canExcel = ['done','fail'].includes(d.sk) && !!d.folder;
   $('#main').innerHTML = '<div class="btns" style="margin-bottom:10px"><button class="btn ic" id="back" title="一覧へ">←</button><button class="btn ic" id="rel" title="最新にする">⟳</button></div>'
