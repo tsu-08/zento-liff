@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>取り込み</title>
-<!-- 取り込みの画面 v13 2026-12-09（12/9 鶴岡「段階1」「ログインはアプリで1回、LINEは不要」：ホーム画面のアイコンから開くアプリにも。最初の1回だけ招待コード→端末の合言葉。報告書作成へもLINEを通さない）v10 2026-12-09（12/9 鶴岡 A：記録書を読み終えた確定前の案件は、押したら報告書作成の画面（確認画面 v46）を直接開く。写真・音声はそちらの上の「入れる」から）v9 2026-12-09（12/9 鶴岡：「入れ終わったら…確認画面へで確定」の文をなくす。ボタンは「報告書作成へ →」。古い画面のままにならないよう、開いたときに新しい版があれば読み直す）v8 2026-12-09（12/9 鶴岡：この画面は「これから入れるものの箱」。前に入れた写真・音声は数だけ出し、今回入れた分だけ並べて ✕ で取り消せる。✕ は白丸。消すのはまとめて1回で送る）v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
+<!-- 取り込みの画面 v14 2026-12-09（12/9 鶴岡：アプリ・PCとも右上の⚙からログアウト）v13 2026-12-09（12/9 鶴岡「段階1」「ログインはアプリで1回、LINEは不要」：ホーム画面のアイコンから開くアプリにも。最初の1回だけ招待コード→端末の合言葉。報告書作成へもLINEを通さない）v10 2026-12-09（12/9 鶴岡 A：記録書を読み終えた確定前の案件は、押したら報告書作成の画面（確認画面 v46）を直接開く。写真・音声はそちらの上の「入れる」から）v9 2026-12-09（12/9 鶴岡：「入れ終わったら…確認画面へで確定」の文をなくす。ボタンは「報告書作成へ →」。古い画面のままにならないよう、開いたときに新しい版があれば読み直す）v8 2026-12-09（12/9 鶴岡：この画面は「これから入れるものの箱」。前に入れた写真・音声は数だけ出し、今回入れた分だけ並べて ✕ で取り消せる。✕ は白丸。消すのはまとめて1回で送る）v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="全棟品質">
 <meta name="theme-color" content="#1f7a6d">
 <link rel="apple-touch-icon" href="icon-180.png">
-<script src="app-auth.js?v=1"></script>
+<script src="app-auth.js?v=2"></script>
 <style>
   :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --new:#e8f4f1; --last:#fff7d6; }
   @media (prefers-color-scheme: dark) { :root { --bg:#111614; --card:#1a201d; --ink:#e8eeeb; --sub:#9aa8a1; --line:#2c3531; --acc:#4fb8a6; --warn:#f0a36b; --warnbg:#2b2018; --new:#17302b; --last:#2e2a14; } }
@@ -177,7 +177,7 @@ function caseBtn(c) {
     + '<div class="m">' + esc(c.date) + (c.process ? '　' + esc(c.process) : '') + '　📄' + c.nRec + '　📷' + c.nPh + '　🎤' + c.nAu + '</div>' + tagsHtml(tags) + '</button>';
 }
 function drawList() {
-  app.innerHTML = '<header><h1>取り込み</h1><button class="ib" aria-label="さがす" onclick="toggleSearch()">🔍</button><button class="ib" aria-label="タグの説明" onclick="tagHelp()">？</button></header>'
+  app.innerHTML = '<header><h1>取り込み</h1><button class="ib" aria-label="さがす" onclick="toggleSearch()">🔍</button><button class="ib" aria-label="タグの説明" onclick="tagHelp()">？</button>' + (ZAPP.app ? '<button class="ib" aria-label="設定" onclick="settings()">⚙</button>' : '') + '</header>'
     + (searching ? '<input type="text" id="q" placeholder="さがす" value="' + esc(q) + '" oninput="q=this.value.trim();drawListBody()">' : '')
     + '<button class="wide" onclick="newCase()">＋ 新しい案件</button><div id="lb"></div>';
   drawListBody();
@@ -188,6 +188,10 @@ function drawListBody() {
   const act = cases.filter(c => !c.done && hit(c)), done = cases.filter(c => c.done && hit(c));
   document.getElementById('lb').innerHTML = act.map(caseBtn).join('')
     + (done.length ? '<button class="fold" onclick="showDone=!showDone;drawListBody()">済み（' + done.length + '）' + (showDone ? '▲' : '▼') + '</button>' + (showDone ? done.map(caseBtn).join('') : '') : '');
+}
+// v14（12/9 鶴岡）：設定（目立たない所）にログアウト。もう一度使うには新しい招待コードが要るので、1回押しでは消さない
+function settings() {
+  openSheet('<h3>設定</h3><p class="sub">ログアウトすると、この端末でもう一度使うには管理者から新しい招待コードをもらう必要があります。</p><button class="wide sec" onclick="ZAPP.logout()">ログアウト</button>');
 }
 function toggleSearch() { searching = !searching; if (!searching) q = ''; drawList(); }
 function tagHelp() {
@@ -474,7 +478,7 @@ document.addEventListener('drop', e => {
 });
 
 // v9：この画面の版。置き場の方が新しければ読み直す（LINEが古い画面を覚えていることがあるため）
-const TK_VER = 13;
+const TK_VER = 14;
 fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/const TK_VER = (\d+)/), n = m ? Number(m[1]) : 0, q = new URLSearchParams(location.search);
   if (n > TK_VER && Number(q.get('v') || 0) < n) location.replace(location.pathname + '?v=' + n + '&t=' + Date.now());

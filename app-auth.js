@@ -1,4 +1,4 @@
-// ホーム画面のアプリ（LINEなし）の本人確認  v1 2026-12-09
+// ホーム画面のアプリ（LINEなし）の本人確認  v2 2026-12-09（v2：ログアウト）
 // 12/9 鶴岡：「ログインはアプリで1回。LINEは不要」。最初の1回だけ管理者が出す招待コードを入れ、
 // 受け口が返す端末の合言葉（sk）をこの端末に覚える。以後は開くだけ。管理者が名簿で止めれば使えなくなる。
 // LINEの中で開いたとき（今までの形）は、今までどおり LINE の IDトークン（t）を送る。
@@ -32,11 +32,18 @@ const ZAPP = (() => {
         if (liff.isInClient()) { inLine = true; onLine(); } else this.join();
       }).catch(() => this.join());
     },
+    // ログアウト（12/9 鶴岡：アプリ・PCとも、目立たない設定から）。この端末の鍵を捨て、受付係にもこの端末を止めるよう伝える
+    logout() {
+      const k = sk();
+      if (k) { try { fetch(API_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ liff: true, a: 'appLogout', sk: k }) }).catch(() => { }); } catch (e) { } }
+      try { Object.keys(localStorage).filter(x => x === KEY || x.indexOf('tk_') === 0).forEach(x => localStorage.removeItem(x)); } catch (e) { }
+      this.join('ログアウトしました。');
+    },
     // 招待コードの画面
     join(err) {
       const el = document.getElementById('app');
       el.innerHTML = '<div class="zj"><h1>はじめての方</h1>'
-        + (err ? '<p class="zj-err">' + String(err).replace(/[&<>"']/g, '') + '</p>' : '')
+        + (err ? '<p class="' + (/ログアウトしました/.test(err) ? 'zj-ok' : 'zj-err') + '">' + String(err).replace(/[&<>"']/g, '') + '</p>' : '')
         + '<p>管理者から届いた招待コードを入れてください。入れるのはこの端末で1回だけです。</p>'
         + '<input id="zjc" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="招待コード">'
         + '<button id="zjb">はじめる</button><p id="zjm" class="zj-err"></p></div>';
@@ -59,6 +66,6 @@ const ZAPP = (() => {
 })();
 (() => {   // 招待コードの画面の見た目（大きい文字・大きいボタン）
   const s = document.createElement('style');
-  s.textContent = '.zj{max-width:480px;margin:24px auto;padding:0 16px;font-size:20px}.zj h1{font-size:26px}.zj input{width:100%;font-size:28px;padding:14px;letter-spacing:.15em;border:2px solid #9aa8a1;border-radius:12px;margin:8px 0 16px}.zj button{width:100%;font-size:24px;padding:18px;border:0;border-radius:14px;background:#1f7a6d;color:#fff}.zj button:disabled{opacity:.5}.zj-err{color:#b4541a;font-weight:700}';
+  s.textContent = '.zj{max-width:480px;margin:24px auto;padding:0 16px;font-size:20px}.zj h1{font-size:26px}.zj input{width:100%;font-size:28px;padding:14px;letter-spacing:.15em;border:2px solid #9aa8a1;border-radius:12px;margin:8px 0 16px}.zj button{width:100%;font-size:24px;padding:18px;border:0;border-radius:14px;background:#1f7a6d;color:#fff}.zj button:disabled{opacity:.5}.zj-err{color:#b4541a;font-weight:700}.zj-ok{color:#1f7a6d;font-weight:700}';
   document.head.appendChild(s);
 })();
