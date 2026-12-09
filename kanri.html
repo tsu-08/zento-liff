@@ -122,13 +122,14 @@ body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr
 <div class="msg" id="msg"></div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="app-auth.js?v=3"></script>
-<script src="app-nav.js?v=1"></script>
+<script src="app-nav.js?v=2"></script>
 <script>
 // 管理（アプリ化 段階2） v1 2026-12-09
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
 // スマホ・iPad：承認する人は「承認」だけ（大きい文字・ボタン）。PC：報告書・集計・マスタ（修正履歴）・人。
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
-const ADM_VER = 5;   // v5：スマホの承認をHIG寄せ（行のまとまり・下に固定のボタン・差し戻しのシート）
+const ADM_VER = 6;   // v6：知らせ（admNews）・自分の報告書の一覧（全員）
+const ADM_VER_5 = 5;   // v5：スマホの承認をHIG寄せ（行のまとまり・下に固定のボタン・差し戻しのシート）
 const ADM_VER_4 = 4;   // v4：共通メニュー（app-nav.js）。画面は #appr #list #week #master #log #people で開く
 const ADM_VER_OLD = 3;   // v3：修正履歴・ANDPADの候補は後から読む（受付係 v52.16）。v2：前回の中身をすぐ出し、裏で新しくする（12/9 鶴岡「6〜7秒は遅い」）
 const LIFF_ID = '2012275755-X1vUnCK8';
@@ -160,6 +161,7 @@ function cput(k, d){ try { localStorage.setItem(k, JSON.stringify(d)); } catch (
 function fresh(on){ const w = $('#who'); if (w) w.dataset.f = on ? '1' : ''; w && (w.textContent = (ME.name || ME.pid) + (on ? '　更新中…' : '')); }
 const LOAD = {
   list: async () => { LIST = await call('apiList'); return LIST; },
+  news: async () => await call('apiNews'),
   appr: async () => { LIST = await call('apiList'); return LIST; },
   detail: async kid => { CUR = keep(await call('apiDetail', kid)); return CUR; },
   log: async () => await call('apiLog', ''),
@@ -168,15 +170,15 @@ const LOAD = {
   master: async () => { MS = await call('apiMasters'); MR = await call('apiMasterRows', MTAB); return { MS, MR }; }
 };
 const DRAW = {
-  list: d => { LIST = d; drawList(); }, appr: d => { LIST = d; drawAppr(); }, detail: d => { CUR = d; drawDetail(); },
+  list: d => { LIST = d; (ME.adm && !narrow()) ? drawList() : drawMine(); }, news: d => drawNews(d), appr: d => { LIST = d; drawAppr(); }, detail: d => { CUR = d; drawDetail(); },
   log: d => drawLog(d), people: d => drawPeople(d), week: d => drawWeek(d), master: d => { MS = d.MS; MR = d.MR; drawMaster(); }
 };
 let GOSEQ = 0, LASTV = 'appr';
 async function go(v, kid){
   if (v !== 'detail') LASTV = v;
-  if (!(v === 'appr' || (v === 'detail' && (!ME.adm || matchMedia('(max-width:760px)').matches)))) document.body.classList.remove('hig');
+  if (!(v === 'appr' || v === 'news' || (v === 'list' && (!ME.adm || narrow())) || (v === 'detail' && (!ME.adm || narrow())))) document.body.classList.remove('hig');
   document.querySelectorAll('.abar').forEach(x => x.remove());
-  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? LASTV : v === 'log' ? 'master' : v); $('#ttl').textContent = { appr: '承認', list: '報告書', detail: LASTV === 'list' ? '報告書' : '承認', week: '集計', master: 'マスタ', log: '修正履歴', people: '人' }[v] || '全棟品質';
+  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? LASTV : v === 'log' ? 'master' : v); $('#ttl').textContent = { news: '知らせ', appr: '承認', list: '報告書', detail: LASTV === 'list' ? '報告書' : '承認', week: '集計', master: 'マスタ', log: '修正履歴', people: '人' }[v] || '全棟品質';
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v) ? 'page' : 'false'));
   const k = CK(v, kid), old = cget(k);
   let shown = '';
@@ -186,7 +188,7 @@ async function go(v, kid){
   try {
     const d = await LOAD[v](kid);
     cput(k, d);
-    if (v === 'list' || v === 'appr') ZNAV.badge('appr', d.rows.filter(r => r.sk === 'appr').length);
+    if ((v === 'list' || v === 'appr') && ME.appr) ZNAV.badge('appr', d.rows.filter(r => r.sk === 'appr').length);
     if (seq !== GOSEQ) return;   // ほかの画面へ移った
     const busyNow = $('#dlg').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
     if (JSON.stringify(d) !== shown && !(shown && busyNow)) DRAW[v](d);
@@ -223,6 +225,41 @@ function drawList(){
   $('#clr').onclick = () => { F = {k: 'act', q: '', proc: '', insp: ''}; drawList(); };
   $('#rel').onclick = () => go('list');
   document.querySelectorAll('tbody.click tr[data-kid]').forEach(tr => tr.onclick = () => go('detail', tr.dataset.kid));
+}
+const narrow = () => matchMedia('(max-width:760px)').matches;
+// v6：報告書（スマホ・iPad、または管理しない人）：自分の検査の一覧。報告書ができていれば押すとPDFが開く
+function drawMine(){
+  document.body.classList.add('hig');
+  const R = LIST.rows.filter(r => r.sk !== 'off');
+  const row = r => '<button class="row" data-kid="' + esc(r.kid) + '"' + (r.url ? ' data-url="' + esc(r.url) + '"' : '') + '><div class="tx"><div class="t">' + esc(r.name) + '　' + esc(r.proc) + '</div><div class="s">' + esc(r.date) + '・' + esc(r.st) + (r.rv ? '・' + esc(r.rv) : '') + '</div></div>' + (r.url ? '<span style="color:var(--accent);font-weight:700;white-space:nowrap">報告書</span>' : '') + '<span class="chev"></span></button>';
+  const done = R.filter(r => r.url), yet = R.filter(r => !r.url);
+  $('#main').innerHTML = '<div class="hg"><h1>報告書</h1>'
+  + (done.length ? '<div class="gh">できた報告書 ' + done.length + '件</div><div class="grp">' + done.map(row).join('') + '</div>' : '')
+  + (yet.length ? '<div class="gh">まだ ' + yet.length + '件</div><div class="grp">' + yet.map(row).join('') + '</div>' : '')
+  + (!R.length ? '<p>まだ報告書はありません。</p>' : '') + '</div>';
+  document.querySelectorAll('.hg .row[data-kid]').forEach(b => b.onclick = () => { if (b.dataset.url) window.open(b.dataset.url, '_blank'); else go('detail', b.dataset.kid); });
+}
+// v6：知らせ（LINEの知らせの代わり）。まだ見ていないものに緑の点。開いたら全部見たことにする
+const NEWS_KIND = { '差し戻された': 'warn', '報告書の作成に失敗した': 'warn', '案件一覧の書き出しが止まった': 'warn', 'ANDPAD報告書待ち': '', '承認待ちが来た': 'ok', '報告書ができた': 'ok', '記録書を読み終えた': 'ok' };
+function nT(v){ const d = new Date(String(v).replace(/^(\d{4})\/(\d\d)\/(\d\d)/, '$1-$2-$3').replace(' ', 'T')); return isNaN(d) ? 0 : d.getTime(); }
+function nDay(v){ const t = nT(v); if (!t) return String(v).slice(0, 10); const d = new Date(t); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+function nHM(v){ const t = nT(v); if (!t) return ''; const d = new Date(t); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+function drawNews(L){
+  document.body.classList.add('hig');
+  L = L || []; const seen = cget('adm_news_seen') || '';
+  cput('adm_news', L); if (L.length) cput('adm_news_seen', L[0].at); try { ZNAV.newsBadge(); } catch (e) { }
+  const sT = nT(seen); const byDay = {}; L.forEach(x => { const d = nDay(x.at); (byDay[d] = byDay[d] || []).push(x); });
+  const row = x => '<button class="row" data-kid="' + esc(x.kid || '') + '" data-kind="' + esc(x.kind) + '"' + (x.url ? ' data-url="' + esc(x.url) + '"' : '') + '>'
+    + '<span style="width:10px;height:10px;border-radius:5px;flex:none;background:' + (nT(x.at) > sT ? '#2e7d32' : 'transparent') + '"></span>'
+    + '<div class="tx"><div class="t" style="font-size:17px;' + (NEWS_KIND[x.kind] === 'warn' ? 'color:#b4541a' : '') + '">' + esc(x.kind) + '</div><div>' + esc(x.title || '') + '</div>' + (x.text ? '<div class="s">' + esc(x.text) + '</div>' : '') + '</div>'
+    + '<span class="s" style="white-space:nowrap">' + esc(nHM(x.at)) + '</span>' + (x.kid || x.url ? '<span class="chev"></span>' : '') + '</button>';
+  $('#main').innerHTML = '<div class="hg"><h1>知らせ</h1>' + (L.length ? Object.keys(byDay).map(d => '<div class="gh">' + esc(d) + '</div><div class="grp">' + byDay[d].map(row).join('') + '</div>').join('') : '<p>この2週間の知らせはありません。</p>') + '</div>';
+  document.querySelectorAll('.hg .row').forEach(b => b.onclick = () => {
+    if (b.dataset.url) return window.open(b.dataset.url, '_blank');
+    if (b.dataset.kind === '記録書を読み終えた' || b.dataset.kind === '差し戻された') return location.href = 'torikomi.html#work';
+    if (b.dataset.kind === '案件一覧の書き出しが止まった') return;
+    if (b.dataset.kid) go('detail', b.dataset.kid);
+  });
 }
 function drawAppr(){
   document.body.classList.add('hig');
@@ -407,15 +444,15 @@ async function boot(){
   const meNew = call('apiMe').then(m => { cput('adm_me', m); if (meOld && (m.pid !== meOld.pid || m.adm !== meOld.adm || m.appr !== meOld.appr)) location.reload(); return m; });
   if (meOld) { ME = meOld; meNew.catch(e => { if (!/招待コード/.test(e.message)) toast(e.message || e); }); }
   else { try { ME = await meNew; } catch (e) { if (!/招待コード/.test(e.message)) $('#main').innerHTML = '<div class="panel">' + esc(e.message || e) + '</div>'; return; } }
-  if (!ME.adm && !ME.appr) { $('#main').innerHTML = '<div class="panel ap"><p>この画面を使う権限がありません。</p><p><a href="torikomi.html">取り込みの画面へ</a></p></div>'; return; }
+  // v6：知らせ・自分の報告書は全員が使う（管理・承認の画面は役割のある人だけ）
   $('#who').textContent = ME.name || ME.pid;
   document.querySelectorAll('#nav [data-r]').forEach(b => { if (b.dataset.r === 'adm' && !ME.adm) b.remove(); if (b.dataset.r === 'appr' && !ME.appr) b.remove(); });
   if (!ME.adm) document.body.classList.add('apOnly');
   document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.v));
-  const H = ['appr', 'list', 'week', 'master', 'log', 'people'];
-  const byHash = () => { const h = location.hash.slice(1); return H.includes(h) && (h === 'appr' ? ME.appr : ME.adm) ? h : ''; };
+  const H = ['appr', 'list', 'news', 'week', 'master', 'log', 'people'];
+  const byHash = () => { const h = location.hash.slice(1); return H.includes(h) && (h === 'appr' ? ME.appr : (h === 'list' || h === 'news') ? true : ME.adm) ? h : ''; };
   window.addEventListener('hashchange', () => { const h = byHash(); if (h) go(h); });
-  if (KID0) go('detail', KID0); else go(byHash() || (ME.adm && !matchMedia('(max-width:760px)').matches ? 'list' : (ME.appr ? 'appr' : 'list')));
+  if (KID0) go('detail', KID0); else go(byHash() || (ME.adm && !matchMedia('(max-width:760px)').matches ? 'list' : (ME.appr ? 'appr' : 'news')));
 }
 ZAPP.start(() => { if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; } boot(); }, () => boot());
 </script>
