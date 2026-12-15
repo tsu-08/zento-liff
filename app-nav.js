@@ -1,3 +1,4 @@
+// アプリの共通メニュー v2 2026-12-09（v2：知らせのタブ。報告書のタブは全員に）
 // アプリの共通メニュー v1 2026-12-09（見本 v4：白黒のピクトグラム、作業の順に左から）
 // スマホ・iPad：下のタブ（取り込み→報告書作成→承認→報告書）。PC（横幅900px以上）：左の縦メニュー＋PCだけ 集計・マスタ・人。
 // タブを押さなくても、取り込み→報告書作成→確定 は画面の中のボタンだけで進める（タブは近道）。
@@ -10,13 +11,15 @@ const ZNAV = (() => {
     doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
     chart: '<path d="M4 20h16M7 17v-5M12 17V7M17 17v-8"/>',
     db: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+    bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>',
     ppl: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 8h5M16 12h5M17 16h4"/>'
   };
   const ITEMS = [
     { k: 'in', t: '取り込み', href: 'torikomi.html', ic: 'in' },
     { k: 'work', t: '報告書作成', href: 'torikomi.html#work', ic: 'pen' },
     { k: 'appr', t: '承認', href: 'kanri.html#appr', ic: 'ok', need: 'appr' },
-    { k: 'list', t: '報告書', href: 'kanri.html#list', ic: 'doc', need: 'adm' },
+    { k: 'list', t: '報告書', href: 'kanri.html#list', ic: 'doc' },
+    { k: 'news', t: '知らせ', href: 'kanri.html#news', ic: 'bell' },
     { k: 'week', t: '集計', href: 'kanri.html#week', ic: 'chart', need: 'adm', pc: true },
     { k: 'master', t: 'マスタ', href: 'kanri.html#master', ic: 'db', need: 'adm', pc: true },
     { k: 'people', t: '人', href: 'kanri.html#people', ic: 'ppl', need: 'adm', pc: true }
@@ -29,7 +32,7 @@ const ZNAV = (() => {
   function current() {
     const p = location.pathname.split('/').pop() || 'torikomi.html', h = location.hash.replace('#', '');
     if (p === 'torikomi.html' || p === '') return h === 'work' ? 'work' : 'in';
-    if (p === 'kanri.html') return ['appr', 'list', 'week', 'master', 'people', 'log'].indexOf(h) >= 0 ? (h === 'log' ? 'master' : h) : active;
+    if (p === 'kanri.html') return ['appr', 'list', 'news', 'week', 'master', 'people', 'log'].indexOf(h) >= 0 ? (h === 'log' ? 'master' : h) : active;
     return active;
   }
   async function askMe() {
@@ -44,14 +47,24 @@ const ZNAV = (() => {
   function render(k) {
     if (k) active = k;
     const m = me() || {}, cur = current();
-    if (!me()) askMe();
+    if (!me()) askMe(); else setTimeout(askNews, 3000);
     const vis = ITEMS.filter(i => !i.need || m[i.need]);
     let el = document.getElementById('znav');
     if (!el) { el = document.createElement('nav'); el.id = 'znav'; document.body.appendChild(el); document.body.classList.add('has-znav'); }
     const b = i => { const n = get('adm_badge_' + i.k) || 0; return n ? '<span class="zb">' + (n > 99 ? '99+' : n) + '</span>' : ''; };
-    el.innerHTML = vis.map(i => '<a href="' + i.href + '" class="zi' + (i.pc ? ' zpc' : '') + (i.k === cur ? ' on' : '') + '"' + (i.k === cur ? ' aria-current="page"' : '') + '><span class="zic">' + svg(i.ic) + b(i) + '</span><span class="zt">' + i.t + '</span></a>'
-      + (i.k === 'list' && vis.some(x => x.pc) ? '<div class="zsep">PCだけ</div>' : '')).join('');
+    el.innerHTML = vis.map((i, n) => (i.pc && !(vis[n - 1] || {}).pc ? '<div class="zsep">PCだけ</div>' : '') + '<a href="' + i.href + '" class="zi' + (i.pc ? ' zpc' : '') + (i.k === cur ? ' on' : '') + '"' + (i.k === cur ? ' aria-current="page"' : '') + '><span class="zic">' + svg(i.ic) + b(i) + '</span><span class="zt">' + i.t + '</span></a>').join('');
   }
+  // 知らせの赤い数字：5分に1回まで、裏で受付係に聞く（まだ見ていない件数）
+  async function askNews() {
+    const t = get('adm_news_at') || 0; if (Date.now() - t < 300000) return; put('adm_news_at', Date.now());
+    try {
+      const cred = ZAPP.cred(); if (!cred.sk && !cred.t) return;
+      const d = await (await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ liff: true, a: 'admNews', args: [] }, cred)) })).json();
+      if (d && d.ok) { put('adm_news', d.data || []); newsBadge(); }
+    } catch (e) { }
+  }
+  function tt(v) { const d = new Date(String(v || '').replace(/^(\d{4})\/(\d\d)\/(\d\d)/, '$1-$2-$3').replace(' ', 'T')); return isNaN(d) ? 0 : d.getTime(); }
+  function newsBadge() { const L = get('adm_news') || [], s = tt(get('adm_news_seen')); put('adm_badge_news', L.filter(x => tt(x.at) > s).length); render(); }
   function badge(k, n) { put('adm_badge_' + k, n || 0); render(); }
   window.addEventListener('hashchange', () => render());
   (() => {
@@ -68,5 +81,5 @@ const ZNAV = (() => {
       + '@media (prefers-color-scheme: dark){#znav{background:#1d2421;border-color:#2f3935}#znav .zi{color:#9aa6a0}#znav .zi.on{color:#e7ece9;background:#223a31}}';
     document.head.appendChild(s);
   })();
-  return { render, badge };
+  return { render, badge, newsBadge };
 })();
