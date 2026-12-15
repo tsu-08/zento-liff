@@ -251,19 +251,20 @@ let tplGroup = '', tplQ = '';
 function pickTpl(g) {
   if (!master) { msg('マスタがまだ届いていません。電波のよいところで開き直してください。'); return; }
   tplGroup = g || ''; tplQ = '';
-  openSheet('<h3>' + (tplGroup ? esc(tplGroup) : '検査グループを選ぶ') + '</h3><input type="search" id="tq" placeholder="' + (tplGroup ? '検査シート名で探す' : 'グループ名・シート名で探す') + '" oninput="tplQ=this.value;drawTpl()"><div id="tl"></div>');
+  openSheet('<h3>' + (tplGroup ? esc(tplGroup) : '検査を選ぶ') + '</h3><input type="search" id="tq" placeholder="' + (tplGroup ? '検査シート名で探す' : 'グループ名・シート名で探す') + '" oninput="tplQ=this.value;drawTpl()"><div id="tl"></div>');
   drawTpl();
 }
 function drawTpl() {
   const S = sheetsOf(), q = tplQ.trim(), el = document.getElementById('tl'); if (!el) return;
   const row = (t, on, sub) => '<button class="row" onclick="' + on + '"><div class="tx"><div class="t">' + esc(t) + '</div>' + (sub ? '<div class="s">' + esc(sub) + '</div>' : '') + '</div><span class="chev"></span></button>';
   let html;
-  if (!tplGroup && !q) {
-    const G = [...new Set(S.map(x => x.group || 'その他'))];
-    html = G.map(g => row(g, 'pickTpl(\'' + esc(g).replace(/'/g, '') + '\')', S.filter(x => (x.group || 'その他') === g).length + 'シート')).join('');
+  const sheetRow = x => row(x.name, 'closeSheet();startInsp(\'' + esc(curCase) + '\',\'' + esc(x.id) + '\')', tplGroup ? '' : x.group);
+  if (!tplGroup && !q) {   // 検査グループは任意（12/16 鶴岡）：グループのあるシートは束ねて、ないシートはそのまま並べる
+    const G = [...new Set(S.filter(x => x.group).map(x => x.group))];
+    html = G.map(g => row(g, 'pickTpl(\'' + esc(g).replace(/'/g, '') + '\')', S.filter(x => x.group === g).length + 'シート')).join('') + S.filter(x => !x.group).map(sheetRow).join('');
   } else {
-    const L = S.filter(x => (!tplGroup || (x.group || 'その他') === tplGroup) && (!q || (x.name + (x.group || '')).indexOf(q) >= 0));
-    html = L.map(x => row(x.name, 'closeSheet();startInsp(\'' + esc(curCase) + '\',\'' + esc(x.id) + '\')', tplGroup ? '' : x.group)).join('');
+    const L = S.filter(x => (!tplGroup || x.group === tplGroup) && (!q || (x.name + (x.group || '')).indexOf(q) >= 0));
+    html = L.map(sheetRow).join('');
   }
   el.innerHTML = html ? '<div class="grp" style="border:1px solid var(--line)">' + html + '</div>' : '<p class="sub">見つかりません</p>';
 }
@@ -654,6 +655,7 @@ function demoApi(b) {
       master: { ver: '30v9', items: DEMO_ITEMS.map((r, k) => ({ id: r[0], struct: r[1], name: r[2], check: r[3], star: r[4], order: k })),
         sheets: [{ id: 'SH-0001', name: '防水検査（木造在来）', group: '新築現場インスペクションB', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).map(r => ({ id: r[0] })) },
           { id: 'SH-0002', name: '防水検査（シャーウッド）', group: '■積水ハウス', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(0, 12).map(r => ({ id: r[0] })).concat([{ id: '', name: '透湿ルーフィング（メーカー指定品）' }]) },
+          { id: 'SH-0004', name: '防水検査（木造在来・簡易）', group: '', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(0, 8).map(r => ({ id: r[0] })) },
           { id: 'SH-0003', name: '防水検査（鉄骨）', group: '■ダイワハウス 鉄骨', items: DEMO_ITEMS.filter(r => /鉄骨/.test(r[1])).map(r => ({ id: r[0] })) }] } });
     else ok({ ok: true, box: 'BX-DEMO' });
   }, 300));
