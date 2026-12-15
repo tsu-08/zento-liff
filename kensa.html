@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>検査</title>
-<!-- 検査の画面 v3 2026-12-15（12/15 鶴岡：判定は記録書の指摘に軽・重・対象外の印を付ける。合格は書かない。アプリの項目は「写真」と「対象外」の切り替えだけ。未検査で止めない。警告は対象外でない項目の写真0枚だけ。決まり：app/kensa/検査項目の判定_軽重対象外_決定_20261215_v3.md）
+<!-- 検査の画面 v4 2026-12-15（本番前の未決への鶴岡の答え：app/kensa/検査アプリ_本番前の未決_20261215_v1.md）
+     1 電波なしでも開ける（sw.js） 2 左上の「←」で戻る。何も入れていない検査は戻ると消える（送らない） 4「検査おわり」のあとも「入力に戻す」で撮り直せる（報告書が出たら受け口が断る）
+     6 看板の撮影者＝一般社団法人住まいと土地の総合相談センター（長い名前は字を小さくして収める） 8 その他の看板（IQ査定・気密測定・自由な文字） 10 写真に赤で手書き（元の写真も残す）
+     検査の画面 v3 2026-12-15（12/15 鶴岡：判定は記録書の指摘に軽・重・対象外の印を付ける。合格は書かない。アプリの項目は「写真」と「対象外」の切り替えだけ。未検査で止めない。警告は対象外でない項目の写真0枚だけ。決まり：app/kensa/検査項目の判定_軽重対象外_決定_20261215_v3.md）
      検査の画面 v2 2026-12-12：別AIの見本（画面サンプル1〜4）と同じ要素に戻した。判定は合格・不合格・対象外の3つだけ（未了・写真報告は今後なくす予定）。
      右上の「指摘」ボタンはどの画面からでも指摘の写真を撮れる（写真は「指摘」の欄に入る。12/12 鶴岡）。
      項目の画面は写真の確認と削除だけ（前へ・次へ・確認内容・最終更新者・コメントは出さない）。下のタブは出さない。
@@ -96,6 +99,12 @@
   /* 撮影 */
   #camv { position:fixed; inset:0; z-index:80; background:#000; display:none; color:#fff; }
   #camv.on { display:block; }
+  #penv { position:fixed; inset:0; z-index:85; background:#000; display:none; flex-direction:column; }
+  #penv.on { display:flex; }
+  #pcv { flex:1; min-height:0; width:100%; object-fit:contain; touch-action:none; }
+  #penv .prail { display:flex; gap:10px; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); }
+  #penv .pb { flex:1; min-height:60px; font:inherit; font-size:20px; font-weight:700; border-radius:14px; border:0; background:#fff; color:#222; }
+  #penv .ps { background:#c62828; color:#fff; }
   #camv .stage { position:absolute; left:0; right:0; top:0; bottom:150px; overflow:hidden; touch-action:none; }
   #camv video { width:100%; height:100%; object-fit:contain; background:#000; }
   #camv .ttl { position:absolute; left:16px; top:calc(10px + env(safe-area-inset-top)); font-size:20px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.8); z-index:3; max-width:60%; }
@@ -128,9 +137,10 @@
   <div class="flash" id="flash"></div>
   <input id="camfile" type="file" accept="image/*" capture="environment" style="display:none" onchange="fallbackShot(this)">
 </div>
+<div id="penv"><canvas id="pcv"></canvas><div class="prail"><button class="pb" onclick="penClose()">やめる</button><button class="pb" onclick="penUndo()">1つ戻す</button><button class="pb ps" onclick="penSave()">保存</button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 2;
+const KN_VER = 4;
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
@@ -171,6 +181,8 @@ async function post(body) {
 
 const SHBTN = () => cur && cur.st !== 'おわり' ? '<button class="shbtn" onclick="shiteki()" aria-label="指摘を撮る">' + CAM_SVG.replace(/32/g, '26') + '指摘</button>' : '';
 function shiteki() { camOpen(rowsOf().length - 1); }   // どこからでも指摘を撮る。写真は「指摘」の欄に入る
+const BOARD_NAME = '一般社団法人住まいと土地の総合相談センター';   // 12/15 鶴岡：看板の撮影者欄
+const BACK = '<span style="font-size:30px;line-height:1">←</span>';
 let me = LS.get('me'), master = LS.get('master'), cases = LS.get('cases') || [], cur = null, curPh = [], view = 'list', curIdx = -1;
 
 // ===== 始め：案件一覧と項目マスタを読み込む（失敗しても端末の分で始められる。つながったら自動で読み直す） =====
@@ -233,9 +245,9 @@ function startInsp(id, struct) {
   const now = new Date();
   const key = 'AP-' + (me && me.pid || 'H00000') + '-' + String(now.getFullYear()).slice(2) + pad(now.getMonth() + 1) + pad(now.getDate()) + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
   const insp = { key, anken: c.id, bk: c.bk || '', name: c.name, proc: 'BS', procName: '防水', struct: s, ver: master.ver, items,
-    start: ymdhm(now), date: ymd(now), by: me && me.pid || '', byName: me && me.name || '', board: me && me.board || '相談センター',
+    start: ymdhm(now), date: ymd(now), by: me && me.pid || '', byName: me && me.name || '', board: BOARD_NAME,
     judge: {}, upd: {}, cmt: {}, grpN: 0, st: '入力中', draftAt: '', sentAll: false };
-  DB.put('insp', insp).then(() => { closeSheet(); openInsp(key); dirty(key); });
+  DB.put('insp', insp).then(() => { closeSheet(); openInsp(key); });   // 何か入れるまでは送らない（戻ると消える）
 }
 const structOf = s => !s ? '' : /鉄骨|ユニット/.test(s) ? '鉄骨・ユニット' : /在来|枠組|木造/.test(s) ? '木造' : '';
 
@@ -245,10 +257,14 @@ async function openInsp(key) {
   curPh = (await DB.phOf(key)).filter(x => !x.gone);
   view = 'insp'; drawInsp();
 }
-function rowsOf() {   // 全景（表紙）→ 項目 → 指摘
-  return [{ id: '__Z', name: '全景（表紙）', sp: 1 }].concat(cur.items).concat([{ id: '__S', name: '指摘', sp: 1 }]);
+function rowsOf() {   // 全景（表紙）→ 項目 → その他（看板の文字を選ぶ）→ 指摘。指摘はいつも最後（右上の「指摘」ボタンが最後の行を使う）
+  return [{ id: '__Z', name: '全景（表紙）', sp: 1 }].concat(cur.items).concat([{ id: '__O', name: 'その他（IQ査定・気密測定など）', sp: 1 }, { id: '__S', name: '指摘', sp: 1 }]);
 }
-const phOfItem = id => curPh.filter(p => id === '__Z' ? p.kind === '全景' : id === '__S' ? (p.kind === '指摘' || p.kind === '是正完了') : p.item === id && p.kind === '項目写真');
+const phOfItem = id => curPh.filter(p => !p.hidBy && (id === '__Z' ? p.kind === '全景' : id === '__S' ? (p.kind === '指摘' || p.kind === '是正完了') : id === '__O' ? p.kind === 'その他' : p.item === id && p.kind === '項目写真'));
+async function backList() {   // 2：何も入れていない検査（写真なし・対象外なし・まだ送っていない）は戻ると消える
+  if (cur && cur.st !== 'おわり' && !cur.draftAt && !curPh.length && !Object.keys(cur.judge).length && !(await DB.phOf(cur.key)).length) { await DB.del('insp', cur.key); toast('何も入れていないので、この検査は消しました'); }
+  drawList();
+}
 function drawInsp() {
   document.title = cur.name + ' 防水';
   const done = cur.st === 'おわり';
@@ -257,6 +273,7 @@ function drawInsp() {
     const ph = phOfItem(r.id), j = cur.judge[r.id] || '';
     let jd, sub;
     if (r.id === '__Z') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '/1枚'; }
+    else if (r.id === '__O') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '枚'; }
     else if (r.id === '__S') { const g = new Set(ph.filter(p => p.kind === '指摘').map(p => p.grp)); jd = '<span class="jd none ' + (g.size ? '不合格' : '') + '" aria-hidden="true">' + (g.size ? '✕' : '') + '</span>'; sub = '指摘：' + g.size + '件　写真：' + ph.length + '枚'; }
     else { const na = j === '該当なし';   // v3：左の丸は「対象外」の切り替えだけ（押すたびに 対象外⇔戻す、確認なし）
       jd = '<button class="jd ' + (na ? '該当なし' : '') + '" aria-label="' + (na ? '対象外をやめる' : '対象外にする') + '" onclick="toggleNA(' + i + ')"' + (done ? ' disabled' : '') + '>' + (na ? '－' : '') + '</button>';
@@ -264,11 +281,12 @@ function drawInsp() {
     return '<div class="irow' + (r.sp ? ' sp' : '') + '">' + jd + '<div class="tx" onclick="openItem(' + i + ')"><div class="t">' + (r.sp ? '' : (i) + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + '</div><div class="s">' + sub + '</div></div>'
       + (done ? '' : '<button class="cam" aria-label="撮る" onclick="camOpen(' + i + ')">' + CAM_SVG + '</button>') + '</div>';
   };
-  app.innerHTML = '<div class="lt stk"><button class="tb" onclick="drawList()">‹ 一覧</button><span class="sp"></span>' + SHBTN() + '</div>'
+  app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="backList()">' + BACK + '</button><span class="sp"></span>' + SHBTN() + '</div>'
     + '<h2 style="margin:0 0 10px">' + esc(cur.name) + '　防水</h2>'
-    + '<div class="syncbar"><span>' + (cur.draftAt ? '下書き送信済み ' + esc(cur.draftAt.slice(11)) : '下書きはまだ送っていません') + '</span><span class="sp"></span>' + (un ? '<span class="chip wait">未送信 ' + un + '枚</span>' : '<span class="chip done">送信済み</span>') + '</div>'
+    + '<div class="syncbar"><span>' + (cur.draftAt ? '最後に送った時刻 ' + esc(cur.draftAt.slice(11)) : 'まだ送っていません') + '</span><span class="sp"></span>' + (un ? '<span class="chip wait">未送信 ' + un + '枚</span>' : cur.draftAt && cur.savedRev === (cur.rev || 0) ? '<span class="chip done">送信済み</span>' : (cur.rev ? '<span class="chip wait">送信待ち</span>' : '')) + '</div>'
     + '<div class="grp">' + rowsOf().map(row).join('') + '</div>'
     + (done ? '<p class="hint">検査おわり ' + esc(cur.end || '') + '。記録書は取り込みで同じ案件に入れてください。</p>'
+        + (cur.locked ? '<p class="hint">報告書が出たので、もう直せません</p>' : '<button class="big sec" onclick="reopen()">入力に戻す（撮り直す）</button><p class="hint">報告書が出るまでは、戻して撮り直せます</p>')
       : '<button class="big" id="fin" onclick="finish()">検査おわり</button><p class="hint">左の丸を押すと対象外。押すと送ります。記録書は取り込みで同じ案件に入れてください</p>');
 }
 async function toggleNA(i) {   // 対象外 ⇔ 戻す（合格・不合格はアプリでは付けない：12/15）
@@ -288,6 +306,9 @@ function drawItem() {
     body += (done ? '' : '<button class="big sec" style="margin:0 0 10px" onclick="toggleNA(' + curIdx + ')">' + (j === '該当なし' ? '対象外をやめる' : '対象外にする') + '</button>')
       + '<div class="card"><h3>写真 ' + ph.length + '/1枚' + (j === '該当なし' ? '（対象外：報告書には出ません）' : '') + '</h3>' + thumbs(ph, done)
       + (done ? '' : '<div class="nav2" style="margin-top:12px"><button class="btn p" onclick="camOpen(' + curIdx + ')">撮影</button><button class="btn" onclick="libPick(' + curIdx + ')">ライブラリから追加</button></div>') + '</div>';
+  } else if (r.id === '__O') {
+    body += '<div class="card"><h3>その他の写真（看板の文字を選んで撮ります）</h3>' + (done ? '' : '<button class="btn p" style="width:100%" onclick="camOpen(' + curIdx + ')">撮影</button>')
+      + (ph.length ? [...new Set(ph.map(p => p.label || ''))].map(l => '<div class="grpbox"><div class="hd"><b>' + esc(l) + '</b></div>' + thumbs(ph.filter(p => (p.label || '') === l), done) + '</div>').join('') : '<p class="sub">まだ撮っていません</p>') + '</div>';
   } else if (r.id === '__Z') {
     body += '<div class="card"><h3>全景（表紙に使う1枚）</h3>' + thumbs(ph, done) + (done ? '' : '<div class="nav2" style="margin-top:12px"><button class="btn p" onclick="camOpen(' + curIdx + ')">撮影</button><button class="btn" onclick="libPick(' + curIdx + ')">ライブラリから追加</button></div>') + '</div>';
   } else {
@@ -298,7 +319,7 @@ function drawItem() {
           return '<div class="grpbox"><div class="hd"><b>撮影 ' + (k + 1) + '</b>' + (done ? '' : '<button class="btn" onclick="camOpen(' + curIdx + ',' + g + ')">是正完了を撮る</button>') + '</div>' + thumbs(a, done) + (b.length ? '<div class="s" style="margin-top:8px">是正完了</div>' + thumbs(b, done) : '') + '</div>'; }).join('')
         : '<p class="sub">まだ撮っていません</p>') + '</div>';
   }
-  app.innerHTML = '<div class="lt stk"><button class="tb" onclick="openInsp(\'' + esc(cur.key) + '\')">‹ 項目一覧</button><span class="sp"></span>' + (r.id === '__S' ? '' : SHBTN()) + '</div>'
+  app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="openInsp(\'' + esc(cur.key) + '\')">' + BACK + '</button><span class="sp"></span>' + (r.id === '__S' ? '' : SHBTN()) + '</div>'
     + '<h2>' + (r.sp ? '' : curIdx + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + '</h2><div class="sub" style="margin:0 0 10px">' + esc(cur.name) + '　防水</div>' + body;
   ph.forEach(p => { if (p.src === 'アプリ撮影' && p.blob && p.ok == null) verify(p); });
 }
@@ -311,13 +332,15 @@ function thumbs(L, done) {
 async function delPhoto(pk) {   // ✕で即消す（確認なし）。送った後なら受け口にも消すよう伝える
   const p = await DB.get('ph', pk); if (!p) return;
   if (p.sent) { p.gone = true; p.blob = null; await DB.put('ph', p); } else await DB.del('ph', pk);
+  if (p.orig) { const o = await DB.get('ph', p.orig); if (o) { delete o.hidBy; await DB.put('ph', o); const c = curPh.find(x => x.pk === o.pk); if (c) delete c.hidBy; } }   // 手書きを消したら元の写真を出す
   curPh = curPh.filter(x => x.pk !== pk); dirty(cur.key);
   view === 'item' ? drawItem() : drawInsp();
 }
 async function bigPhoto(pk) {
   const p = await DB.get('ph', pk); if (!p) return;
   const url = p.blob ? URL.createObjectURL(p.blob) : p.thumb;
-  openSheet('<img src="' + url + '" style="width:100%;border-radius:10px"><p class="sub">' + esc(p.kind) + '・' + esc(p.at) + '・' + esc(p.src) + (p.src === 'アプリ撮影' ? (p.ok === false ? '・<span class="err">登録内容と一致しません</span>' : '・確認済') : '') + (p.sent ? '・送信済み' : '') + '</p>');
+  openSheet('<img src="' + url + '" style="width:100%;border-radius:10px"><p class="sub">' + esc(p.kind) + '・' + esc(p.at) + '・' + esc(p.src) + (p.src === 'アプリ撮影' ? (p.ok === false ? '・<span class="err">登録内容と一致しません</span>' : '・確認済') : '') + (p.sent ? '・送信済み' : '') + (p.orig ? '・赤で手書き（元の写真も残しています）' : '') + '</p>'
+    + (p.blob && cur && cur.st !== 'おわり' ? '<button class="big" style="background:#c62828" onclick="penOpen(\'' + esc(p.pk) + '\')">赤で書く</button>' : ''));
 }
 async function verify(p) {   // 偽装防止：登録時のハッシュと今の写真が同じか
   const h = await sha(p.blob); p.ok = h === p.hash; await DB.put('ph', p);
@@ -340,17 +363,71 @@ async function finishGo() {
   kick(true); drawList();
 }
 
+// ===== 4：検査おわりのあとも入力に戻す（報告書が出たら受け口が locked で断る） =====
+async function reopen() {
+  cur.st = '入力中'; cur.sentAll = false; delete cur.end; await DB.put('insp', cur); dirty(cur.key); drawInsp();
+}
+async function lockInsp(key) {   // 報告書が出たあと：入力に戻した分は送らず、おわりに戻す
+  const f = await DB.get('insp', key); if (!f) return;
+  f.st = 'おわり'; f.locked = true; f.sentAll = true; f.end = f.end || ymdhm(new Date()); await DB.put('insp', f);
+  for (const p of await DB.phOf(key)) if (!p.sent) await DB.del('ph', p.pk);
+  if (cur && cur.key === key) { Object.assign(cur, f); curPh = (await DB.phOf(key)).filter(x => !x.gone); }
+  toast('報告書が出ているので、この検査はもう直せません');
+}
+
+// ===== 10：写真に赤で手書き（元の写真も残す。手書きの写真を新しく1枚にし、元の写真は画面で隠す） =====
+let pen = null;
+async function penOpen(pk) {
+  const p = await DB.get('ph', pk); if (!p || !p.blob) return;
+  closeSheet();
+  const img = await loadImg(p.blob), cv = document.getElementById('pcv');
+  cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext('2d').drawImage(img, 0, 0);
+  pen = { p, img, lines: [], cur: null };
+  document.getElementById('penv').classList.add('on');
+}
+function penDraw() {
+  const cv = document.getElementById('pcv'), x = cv.getContext('2d'); x.drawImage(pen.img, 0, 0);
+  x.strokeStyle = '#e00000'; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = Math.max(4, cv.width / 160);
+  pen.lines.concat(pen.cur ? [pen.cur] : []).forEach(l => { x.beginPath(); l.forEach((q, k) => k ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke(); });
+}
+(() => {
+  const cv = document.getElementById('pcv');
+  const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', e => { if (!pen) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); pen.cur = [pt(e)]; });
+  cv.addEventListener('pointermove', e => { if (!pen || !pen.cur) return; pen.cur.push(pt(e)); penDraw(); });
+  cv.addEventListener('pointerup', () => { if (!pen || !pen.cur) return; if (pen.cur.length > 1) pen.lines.push(pen.cur); pen.cur = null; penDraw(); });
+})();
+function penUndo() { if (!pen) return; pen.lines.pop(); penDraw(); }
+function penClose() { pen = null; document.getElementById('penv').classList.remove('on'); }
+async function penSave() {
+  if (!pen) return; if (!pen.lines.length) { penClose(); return; }
+  const o = pen.p, blob = await new Promise(ok => document.getElementById('pcv').toBlob(ok, 'image/jpeg', 0.8));
+  const C0 = cam; cam = null;
+  await savePhoto(blob, o.src, o.item, o.kind, o.grp, { orig: o.pk, label: o.label || '' });
+  cam = C0;
+  const newPk = curPh[curPh.length - 1].pk;
+  o.hidBy = newPk; await DB.put('ph', o); const c = curPh.find(x => x.pk === o.pk); if (c) c.hidBy = newPk;
+  penClose(); view === 'item' ? drawItem() : drawInsp();
+}
+
 // ===== 撮影（12/10 仕様 7章：プレビュー・看板・シャッター・設定だけ。撮ったら確認なしで次が撮れる。1回5枚まで） =====
 const BD_DEF = { on: true, alpha: 0.6, x: null, y: null, w: 0.34, face: 'environment' };
 let bd = Object.assign({}, BD_DEF, LS.get('board') || {}), cam = null;
-function camOpen(i, grp) {
+const OTHER = ['IQ査定', '気密測定'];   // 8：その他の看板の候補（ほかは自由に書く）
+function camOpen(i, grp, other) {
   if (cur.st === 'おわり') return;
   const r = rowsOf()[i];
-  let kind = r.id === '__Z' ? '全景' : r.id === '__S' ? (grp ? '是正完了' : '指摘') : '項目写真';
+  if (r.id === '__O' && !other) {   // その他：看板の文字を先に選ぶ（前に使った文字も候補に出す）
+    const used = [...new Set(curPh.filter(p => p.kind === 'その他').map(p => p.label))].filter(l => l && OTHER.indexOf(l) < 0);
+    openSheet('<h3>看板の文字</h3><div class="jbig">' + OTHER.concat(used).map(l => '<button onclick="closeSheet();camOpen(' + i + ',0,\'' + esc(l).replace(/'/g, '') + '\')">' + esc(l) + '</button>').join('')
+      + '</div><input type="search" id="oth" placeholder="ほかの文字を書く" style="margin-top:12px"><button class="big" onclick="const v=(document.getElementById(\'oth\').value||\'\').trim();if(v){closeSheet();camOpen(' + i + ',0,v)}">この文字で撮る</button>');
+    return;
+  }
+  let kind = r.id === '__Z' ? '全景' : r.id === '__S' ? (grp ? '是正完了' : '指摘') : r.id === '__O' ? 'その他' : '項目写真';
   if (kind === '指摘') { cur.grpN = (cur.grpN || 0) + 1; DB.put('insp', cur); grp = cur.grpN; }
-  const label = kind === '指摘' ? '指摘' : kind === '是正完了' ? '是正完了' : kind === '全景' ? '現場全景' : r.name;
+  const label = kind === '指摘' ? '指摘' : kind === '是正完了' ? '是正完了' : kind === '全景' ? '現場全景' : kind === 'その他' ? other : r.name;
   cam = { i, item: r.sp ? '' : r.id, kind, grp: grp || 0, label, n: 0, base: phOfItem(r.id).length, stream: null, back: view };
-  document.getElementById('camt').textContent = (r.sp ? '' : i + '. ') + (kind === '是正完了' ? '指摘：是正完了' : r.name);
+  document.getElementById('camt').textContent = (r.sp ? '' : i + '. ') + (kind === '是正完了' ? '指摘：是正完了' : kind === 'その他' ? 'その他：' + other : r.name);
   document.getElementById('camv').classList.add('on');
   camCount(); camStart();
 }
@@ -380,7 +457,13 @@ function drawBoardTo(cv, wpx) {
   const d = new Date(), date = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
   const rows = [['工事名', cur.name], ['撮影者', cur.board], ['撮影日', date]];
   x.fillStyle = '#111'; x.textBaseline = 'middle';
-  rows.forEach((r, k) => { const y = rh * k; x.beginPath(); x.moveTo(0, y + rh); x.lineTo(wpx, y + rh); x.stroke(); x.font = fs + 'px sans-serif'; x.fillText(r[0], wpx * 0.04, y + rh / 2); x.fillText(fit(x, r[1], wpx - c1 - wpx * 0.06), c1 + wpx * 0.03, y + rh / 2); });
+  rows.forEach((r, k) => { const y = rh * k; x.beginPath(); x.moveTo(0, y + rh); x.lineTo(wpx, y + rh); x.stroke(); x.font = fs + 'px sans-serif'; x.fillText(r[0], wpx * 0.04, y + rh / 2); const vw = wpx - c1 - wpx * 0.06, t = String(r[1] || ''); let f2 = fs; x.font = f2 + 'px sans-serif';
+    while (x.measureText(t).width > vw && f2 > fs * 0.75) { f2 *= 0.94; x.font = f2 + 'px sans-serif'; }
+    if (x.measureText(t).width <= vw) x.fillText(t, c1 + wpx * 0.03, y + rh / 2);
+    else {   // 6：長い名前（一般社団法人…）は2行に分けて収める
+      f2 = Math.min(fs * 0.62, rh * 0.42); x.font = f2 + 'px sans-serif'; let k2 = t.length; while (k2 > 1 && x.measureText(t.slice(0, k2)).width > vw) k2--;
+      x.fillText(t.slice(0, k2), c1 + wpx * 0.03, y + rh * 0.3); x.fillText(fit(x, t.slice(k2), vw), c1 + wpx * 0.03, y + rh * 0.72);
+    } });
   x.beginPath(); x.moveTo(c1, 0); x.lineTo(c1, rh * 3); x.stroke();
   let big = rh * 1.1; x.font = '700 ' + big + 'px sans-serif'; while (x.measureText(cam.label).width > wpx * 0.92 && big > fs * 0.9) { big *= 0.92; x.font = '700 ' + big + 'px sans-serif'; }
   x.textAlign = 'center'; x.fillText(fit(x, cam.label, wpx * 0.94), wpx / 2, rh * 3 + (h - rh * 3) / 2); x.textAlign = 'left';
@@ -443,12 +526,13 @@ function burn(src, sw, sh) {   // 長辺1600pxのJPEG（位置情報は付かな
 }
 async function thumbOf(blob) { const i = await loadImg(blob), r = 240 / Math.max(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * r); c.height = Math.round(i.naturalHeight * r); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.7); }
 let seq = 0;
-async function savePhoto(blob, src, item, kind, grp) {
+async function savePhoto(blob, src, item, kind, grp, extra) {
   const C = cam || {};
   kind = kind || C.kind; item = item != null ? item : C.item; grp = grp != null ? grp : C.grp;
-  const sym = { '指摘': 'P', '是正完了': 'C', '全景': 'Z', '項目写真': 'I' }[kind];
+  const sym = { '指摘': 'P', '是正完了': 'C', '全景': 'Z', '項目写真': 'I', 'その他': 'O' }[kind];
   const pk = cur.key + '-' + sym + Date.now().toString(36) + (++seq);
-  const p = { pk, key: cur.key, kind, item, grp, src, at: ymdhm(new Date()), by: cur.by, blob, size: blob.size, thumb: await thumbOf(blob), hash: src === 'アプリ撮影' ? await sha(blob) : '', sent: false };
+  const p = { pk, key: cur.key, kind, item, grp, src, at: ymdhm(new Date()), by: cur.by, blob, size: blob.size, thumb: await thumbOf(blob), hash: src === 'アプリ撮影' ? await sha(blob) : '', sent: false, label: C.label || '' };
+  if (extra) Object.assign(p, extra);
   await DB.put('ph', p); curPh.push(p); dirty(cur.key, true);
   if (cam) { cam.n++; camCount(); if (cam.n >= 5) camClose(); }   // 1回の撮影（登録）は5枚まで
 }
@@ -481,20 +565,22 @@ async function kick(now) {
       for (const p of P) {   // 写真を1枚ずつ（送り直しは写真単位）
         if (p.gone && p.sent) { const d = await post({ a: 'knPhotoDel', key: i.key, pk: p.pk }).catch(() => null); if (d && d.ok) { await DB.del('ph', p.pk); moved = true; } else { fail = true; break; } continue; }
         if (p.sent || p.gone || !p.blob) continue;
-        const d = await post({ a: 'knPhoto', key: i.key, anken: i.anken, name: i.name, pk: p.pk, kind: p.kind, item: p.item, grp: p.grp, src: p.src, at: p.at, by: p.by, hash: p.hash, data: await b64(p.blob) }).catch(() => null);
+        const d = await post({ a: 'knPhoto', key: i.key, anken: i.anken, name: i.name, pk: p.pk, kind: p.kind, item: p.item, grp: p.grp, src: p.src, at: p.at, by: p.by, hash: p.hash, label: p.kind === 'その他' ? p.label : '', orig: p.orig || '', data: await b64(p.blob) }).catch(() => null);
+        if (d && d.locked) { await lockInsp(i.key); moved = false; break; }
         if (!d || !d.ok) { fail = true; break; }
         moved = true;
         const f = await DB.get('ph', p.pk);   // 送っている間に✕で消した写真は、受け口でも消す
         if (!f) { await post({ a: 'knPhotoDel', key: i.key, pk: p.pk }).catch(() => null); continue; }
-        f.sent = true; f.blob = null; await DB.put('ph', f);   // 受け付けた写真から端末の原画を消す（小さい見本だけ残す）
-        if (cur && cur.key === i.key) { const c = curPh.find(x => x.pk === p.pk); if (c) { c.sent = true; c.blob = null; } }
+        f.sent = true; await DB.put('ph', f);   // v4：受け付けても原画は端末に残す（赤で書く・撮り直しのため。受付完了から7日で消える）
+        if (cur && cur.key === i.key) { const c = curPh.find(x => x.pk === p.pk); if (c) { c.sent = true; } }
       }
       if (fail) break;
-      const now = await DB.get('insp', i.key); if (!now) continue;
+      const now = await DB.get('insp', i.key); if (!now || now.locked) continue;
       if (!moved && now.savedRev === (now.rev || 0) && now.savedSt === now.st) continue;   // 変わっていなければ送らない
       const rev = now.rev || 0, st = now.st;
       const all = (await DB.phOf(i.key)).filter(p => !p.gone);
       const d = await post({ a: 'knSave', key: i.key, st: st === 'おわり' ? '検査おわり' : '下書き', data: payload(now, all) }).catch(() => null);
+      if (d && d.locked) { await lockInsp(i.key); continue; }
       if (!d || !d.ok) { fail = true; break; }
       const f = await DB.get('insp', i.key);   // 送っている間に入れた分を消さないよう、読み直して印だけ付ける
       f.draftAt = ymdhm(new Date()); f.savedRev = rev; f.savedSt = st; f.box = d.box || f.box;
@@ -518,7 +604,7 @@ function payload(i, P) {
     検査: { 端末検査キー: i.key, ANDPAD案件ID: i.anken, 物件ID: i.bk, 案件名: i.name, 工程コード: i.proc, 構造: i.struct, 依頼区分: '', 検査日: i.date, 開始日時: i.start, 終了日時: i.end || '', 検査員ID: i.by, 同行検査員ID: [], マスタ版: i.ver },
     判定: i.items.map(it => ({ 項目ID: it.id, 版: i.ver, 判定: i.judge[it.id] === '該当なし' ? '該当なし' : '', 出どころ: 'アプリ', 入力者ID: (i.upd[it.id] || {}).by || '', 入力日時: (i.upd[it.id] || {}).at || '' })),
     申し送り: i.items.filter(it => i.cmt[it.id]).map(it => ({ 項目ID: it.id, 内容: i.cmt[it.id] })),
-    写真: P.map(p => ({ 写真キー: p.pk, 種別: p.kind, 項目ID: p.item || '', 撮影のまとまり: p.grp || '', 撮影元: p.src, 撮影日時: p.at, 撮影者ID: p.by, ハッシュ: p.hash || '', 受付: p.sent ? '済' : '' }))
+    写真: P.map(p => ({ 写真キー: p.pk, 種別: p.kind, 項目ID: p.item || '', 撮影のまとまり: p.grp || '', 撮影元: p.src, 撮影日時: p.at, 撮影者ID: p.by, ハッシュ: p.hash || '', 看板の文字: p.kind === 'その他' ? p.label || '' : '', 元の写真キー: p.orig || '', 受付: p.sent ? '済' : '' }))
   };
 }
 setInterval(() => { if (navigator.onLine) kick(); }, 120000);
@@ -557,6 +643,7 @@ const DEMO_ITEMS = [
 
 // ===== 始め方 =====
 function boot() { drawList(); init(); kick(); }
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });   // 1：電波なしでも開ける
 if (DEMO) { try { if (!localStorage.getItem('adm_me')) localStorage.setItem('adm_me', JSON.stringify({ adm: true, appr: true })); } catch (e) { } boot(); }
 else ZAPP.start(() => boot(), () => boot());   // app-auth v4：LINEは使わない（合言葉があれば開く・なければ招待コード）
 </script>
