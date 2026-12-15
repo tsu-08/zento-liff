@@ -1,4 +1,4 @@
-// ホーム画面のアプリ（LINEなし）の本人確認  v3 2026-12-09（v2：ログアウト。v3：管理の画面の覚え adm_ もログアウト・端末停止で消す）
+// ホーム画面のアプリ（LINEなし）の本人確認  v4 2026-12-15（v4：LINEの中で開く形をやめた。LIFFは読み込まない）／v3 2026-12-09（v2：ログアウト。v3：管理の画面の覚え adm_ もログアウト・端末停止で消す）
 // 12/9 鶴岡：「ログインはアプリで1回。LINEは不要」。最初の1回だけ管理者が出す招待コードを入れ、
 // 受け口が返す端末の合言葉（sk）をこの端末に覚える。以後は開くだけ。管理者が名簿で止めれば使えなくなる。
 // LINEの中で開いたとき（今までの形）は、今までどおり LINE の IDトークン（t）を送る。
@@ -21,16 +21,9 @@ const ZAPP = (() => {
     },
     // 始め方。onLine：LINEの中で開いたとき（今までの処理）／onApp：アプリで合言葉があるとき
     start(onLine, onApp) {
-      if (sk()) {   // 合言葉があれば LINE を待たずにすぐ開く（LINEの中かどうかは裏で確かめる）
-        const inClient = () => { try { return liff.isInClient(); } catch (e) { return false; } };
-        liff.init({ liffId: LIFF_ID }).then(() => { if (inClient()) { inLine = true; onLine(); } }).catch(() => { });
-        // LINE のアプリの中でなければ、すぐアプリとして開く
-        if (!/Line\//i.test(navigator.userAgent)) { onApp(); }
-        return;
-      }
-      liff.init({ liffId: LIFF_ID }).then(() => {
-        if (liff.isInClient()) { inLine = true; onLine(); } else this.join();
-      }).catch(() => this.join());
+      // v4 2026-12-15：LINEをやめた（鶴岡 12/15）。LINEの中かどうかは確かめず、合言葉があればアプリとして開き、なければ招待コードの画面
+      if (sk()) { onApp(); return; }
+      this.join();
     },
     // ログアウト（12/9 鶴岡：アプリ・PCとも、目立たない設定から）。この端末の鍵を捨て、受付係にもこの端末を止めるよう伝える
     logout() {
