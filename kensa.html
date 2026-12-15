@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>検査</title>
 <!-- 検査の画面 v4 2026-12-15（本番前の未決への鶴岡の答え：app/kensa/検査アプリ_本番前の未決_20261215_v1.md）
-     3 始め方はANDPAD検査と同じ：案件一覧（探す）→案件の画面（検査の一覧・右上の「検査を追加」）→検査を選ぶ（防水検査（木造）／（鉄骨・ユニット））。構造は検査の名前で選ぶ（12/16）
+     3 始め方はANDPAD検査と同じ：案件一覧（探す）→案件の画面（検査の一覧・右上の「検査を追加」）→検査を選ぶ（防水検査（木造）／（鉄骨・ユニット））。検査グループ→検査シート（市村塾のマスタ。メーカー独自の行は採点しない）を選ぶ（12/16）
      1 電波なしでも開ける（sw.js） 2 左上の「←」で戻る。何も入れていない検査は戻ると消える（送らない） 4「検査おわり」のあとも「入力に戻す」で撮り直せる（報告書が出たら受け口が断る）
      6 看板の撮影者＝一般社団法人住まいと土地の総合相談センター（長い名前は字を小さくして収める） 8 その他の看板（IQ査定・気密測定・自由な文字） 10 写真に赤で手書き（元の写真も残す）
      検査の画面 v3 2026-12-15（12/15 鶴岡：判定は記録書の指摘に軽・重・対象外の印を付ける。合格は書かない。アプリの項目は「写真」と「対象外」の切り替えだけ。未検査で止めない。警告は対象外でない項目の写真0枚だけ。決まり：app/kensa/検査項目の判定_軽重対象外_決定_20261215_v3.md）
@@ -240,21 +240,43 @@ async function openCase(id) {
     + '<h2 style="margin:0 0 4px">' + esc(c.name) + '</h2><div class="sub" style="margin:0 0 10px">' + esc(c.kk || '') + '</div>'
     + '<div class="gh">検査の一覧</div>' + (L.length ? '<div class="grp">' + L.map(i => '<button class="row" onclick="openInsp(\'' + esc(i.key) + '\')"><div class="tx"><div class="t">' + esc(i.tpl || i.procName) + '</div><div class="s">' + esc(i.start.slice(5, 16)) + '</div></div><span class="chip ' + (i.st === 'おわり' ? 'done' : '') + '">' + (i.st === 'おわり' ? '検査おわり' : '入力中') + '</span><span class="chev"></span></button>').join('') + '</div>' : '<p class="sub" style="margin:6px 16px">まだありません。右上の「検査を追加」から始めます</p>');
 }
-const TPL = [['防水検査（木造）', '木造'], ['防水検査（鉄骨・ユニット）', '鉄骨・ユニット']];   // 防水の試作。工程を足すときはここに足す
-function pickTpl() {
-  if (!master) { msg('マスタがまだ届いていません。電波のよいところで開き直してください。'); return; }
-  openSheet('<h3>検査を選ぶ</h3><div class="grp" style="border:1px solid var(--line)">' + TPL.map(t => '<button class="row" onclick="closeSheet();startInsp(\'' + esc(curCase) + '\',\'' + t[1] + '\',\'' + t[0] + '\')"><div class="tx"><div class="t">' + t[0] + '</div></div><span class="chev"></span></button>').join('') + '</div>');
+// 3（12/16 鶴岡）：検査シートは市村塾があらかじめマスタで作る（積水ハウス（シャーウッド）・住友林業・木造在来など）。検査グループ→検査シートの順に選ぶ。
+// シートの行は共通の項目ID（採点する）か、メーカー独自（項目IDなし・採点しない：12/16 鶴岡）。受け口が master.sheets を返さないあいだは、構造で分けた仮のシート2つを使う
+function sheetsOf() {
+  if (master && master.sheets && master.sheets.length) return master.sheets;
+  const by = want => (master.items || []).filter(it => !it.struct || it.struct.split(/[,、]/).some(x => want.indexOf(x.trim()) >= 0)).sort((a, b) => a.order - b.order).map(it => ({ id: it.id, name: it.name, star: !!it.star }));
+  return [{ id: 'TMP-W', name: '防水検査（木造）', group: '新築現場インスペクションB', items: by(['在来', '枠組']) }, { id: 'TMP-S', name: '防水検査（鉄骨・ユニット）', group: '新築現場インスペクションB', items: by(['鉄骨', 'ユニット']) }];
 }
-function startInsp(id, s, tpl) {
-  const c = cases.find(x => x.id === id); if (!c || !s) return;
-  const want = s === '木造' ? ['在来', '枠組'] : ['鉄骨', 'ユニット'];
-  const items = (master.items || []).filter(it => !it.struct || it.struct.split(/[,、]/).some(x => want.indexOf(x.trim()) >= 0)).sort((a, b) => a.order - b.order)
-    .map(it => ({ id: it.id, name: it.name, check: it.check || '', star: !!it.star }));
+let tplGroup = '', tplQ = '';
+function pickTpl(g) {
+  if (!master) { msg('マスタがまだ届いていません。電波のよいところで開き直してください。'); return; }
+  tplGroup = g || ''; tplQ = '';
+  openSheet('<h3>' + (tplGroup ? esc(tplGroup) : '検査グループを選ぶ') + '</h3><input type="search" id="tq" placeholder="' + (tplGroup ? '検査シート名で探す' : 'グループ名・シート名で探す') + '" oninput="tplQ=this.value;drawTpl()"><div id="tl"></div>');
+  drawTpl();
+}
+function drawTpl() {
+  const S = sheetsOf(), q = tplQ.trim(), el = document.getElementById('tl'); if (!el) return;
+  const row = (t, on, sub) => '<button class="row" onclick="' + on + '"><div class="tx"><div class="t">' + esc(t) + '</div>' + (sub ? '<div class="s">' + esc(sub) + '</div>' : '') + '</div><span class="chev"></span></button>';
+  let html;
+  if (!tplGroup && !q) {
+    const G = [...new Set(S.map(x => x.group || 'その他'))];
+    html = G.map(g => row(g, 'pickTpl(\'' + esc(g).replace(/'/g, '') + '\')', S.filter(x => (x.group || 'その他') === g).length + 'シート')).join('');
+  } else {
+    const L = S.filter(x => (!tplGroup || (x.group || 'その他') === tplGroup) && (!q || (x.name + (x.group || '')).indexOf(q) >= 0));
+    html = L.map(x => row(x.name, 'closeSheet();startInsp(\'' + esc(curCase) + '\',\'' + esc(x.id) + '\')', tplGroup ? '' : x.group)).join('');
+  }
+  el.innerHTML = html ? '<div class="grp" style="border:1px solid var(--line)">' + html + '</div>' : '<p class="sub">見つかりません</p>';
+}
+function startInsp(id, sid) {
+  const c = cases.find(x => x.id === id), sh = sheetsOf().find(x => x.id === sid); if (!c || !sh) return;
+  const byId = {}; (master.items || []).forEach(it => byId[it.id] = it);
+  const items = sh.items.map((it, n) => it.id ? { id: it.id, name: it.name || (byId[it.id] || {}).name || it.id, star: it.star != null ? !!it.star : !!(byId[it.id] || {}).star }
+    : { id: 'X:' + sh.id + ':' + (n + 1), name: it.name, star: !!it.star, own: true });   // メーカー独自：写真と対象外だけ。採点しない
   const now = new Date();
   const key = 'AP-' + (me && me.pid || 'H00000') + '-' + String(now.getFullYear()).slice(2) + pad(now.getMonth() + 1) + pad(now.getDate()) + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
-  const insp = { key, anken: c.id, bk: c.bk || '', name: c.name, proc: 'BS', procName: '防水', struct: s, ver: master.ver, items,
+  const insp = { key, anken: c.id, bk: c.bk || '', name: c.name, proc: 'BS', procName: '防水', struct: '', sheet: sh.id, ver: master.ver, items,
     start: ymdhm(now), date: ymd(now), by: me && me.pid || '', byName: me && me.name || '', board: BOARD_NAME,
-    tpl: tpl || '', judge: {}, upd: {}, cmt: {}, grpN: 0, st: '入力中', draftAt: '', sentAll: false };
+    tpl: sh.name, judge: {}, upd: {}, cmt: {}, grpN: 0, st: '入力中', draftAt: '', sentAll: false };
   DB.put('insp', insp).then(() => { openInsp(key); });   // 何か入れるまでは送らない（戻ると消える）
 }
 const structOf = s => !s ? '' : /鉄骨|ユニット/.test(s) ? '鉄骨・ユニット' : /在来|枠組|木造/.test(s) ? '木造' : '';
@@ -286,7 +308,7 @@ function drawInsp() {
     else { const na = j === '該当なし';   // v3：左の丸は「対象外」の切り替えだけ（押すたびに 対象外⇔戻す、確認なし）
       jd = '<button class="jd ' + (na ? '該当なし' : '') + '" aria-label="' + (na ? '対象外をやめる' : '対象外にする') + '" onclick="toggleNA(' + i + ')"' + (done ? ' disabled' : '') + '>' + (na ? '－' : '') + '</button>';
       sub = na ? '対象外' : '写真：' + ph.length + '/1枚'; }
-    return '<div class="irow' + (r.sp ? ' sp' : '') + '">' + jd + '<div class="tx" onclick="openItem(' + i + ')"><div class="t">' + (r.sp ? '' : (i) + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + '</div><div class="s">' + sub + '</div></div>'
+    return '<div class="irow' + (r.sp ? ' sp' : '') + '">' + jd + '<div class="tx" onclick="openItem(' + i + ')"><div class="t">' + (r.sp ? '' : (i) + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + (r.own ? '<span class="sub">（独自）</span>' : '') + '</div><div class="s">' + sub + '</div></div>'
       + (done ? '' : '<button class="cam" aria-label="撮る" onclick="camOpen(' + i + ')">' + CAM_SVG + '</button>') + '</div>';
   };
   app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="backList()">' + BACK + '</button><span class="sp"></span>' + SHBTN() + '</div>'
@@ -328,7 +350,7 @@ function drawItem() {
         : '<p class="sub">まだ撮っていません</p>') + '</div>';
   }
   app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="openInsp(\'' + esc(cur.key) + '\')">' + BACK + '</button><span class="sp"></span>' + (r.id === '__S' ? '' : SHBTN()) + '</div>'
-    + '<h2>' + (r.sp ? '' : curIdx + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + '</h2><div class="sub" style="margin:0 0 10px">' + esc(cur.name) + '　防水</div>' + body;
+    + '<h2>' + (r.sp ? '' : curIdx + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + '</h2><div class="sub" style="margin:0 0 10px">' + esc(cur.name) + '　' + esc(cur.tpl || '防水') + '</div>' + body;
   ph.forEach(p => { if (p.src === 'アプリ撮影' && p.blob && p.ok == null) verify(p); });
 }
 function thumbs(L, done) {
@@ -609,10 +631,10 @@ const b64 = blob => new Promise((ok, ng) => { const r = new FileReader(); r.onlo
 function payload(i, P) {
   return {
     形式: 'zento-kensa/1', アプリ版: 'kensa v' + KN_VER, 送信日時: ymdhm(new Date()), 状態: i.st === 'おわり' ? '検査おわり' : '下書き',
-    検査: { 端末検査キー: i.key, ANDPAD案件ID: i.anken, 物件ID: i.bk, 案件名: i.name, 工程コード: i.proc, 検査名: i.tpl || '', 構造: i.struct, 依頼区分: '', 検査日: i.date, 開始日時: i.start, 終了日時: i.end || '', 検査員ID: i.by, 同行検査員ID: [], マスタ版: i.ver },
-    判定: i.items.map(it => ({ 項目ID: it.id, 版: i.ver, 判定: i.judge[it.id] === '該当なし' ? '該当なし' : '', 出どころ: 'アプリ', 入力者ID: (i.upd[it.id] || {}).by || '', 入力日時: (i.upd[it.id] || {}).at || '' })),
+    検査: { 端末検査キー: i.key, ANDPAD案件ID: i.anken, 物件ID: i.bk, 案件名: i.name, 工程コード: i.proc, 検査シートID: i.sheet || '', 検査シート名: i.tpl || '', 構造: i.struct, 依頼区分: '', 検査日: i.date, 開始日時: i.start, 終了日時: i.end || '', 検査員ID: i.by, 同行検査員ID: [], マスタ版: i.ver },
+    判定: i.items.map(it => ({ 項目ID: it.own ? '' : it.id, シートの行: it.own ? it.id : '', 独自の項目名: it.own ? it.name : '', 版: i.ver, 判定: i.judge[it.id] === '該当なし' ? '該当なし' : '', 出どころ: 'アプリ', 入力者ID: (i.upd[it.id] || {}).by || '', 入力日時: (i.upd[it.id] || {}).at || '' })),
     申し送り: i.items.filter(it => i.cmt[it.id]).map(it => ({ 項目ID: it.id, 内容: i.cmt[it.id] })),
-    写真: P.map(p => ({ 写真キー: p.pk, 種別: p.kind, 項目ID: p.item || '', 撮影のまとまり: p.grp || '', 撮影元: p.src, 撮影日時: p.at, 撮影者ID: p.by, ハッシュ: p.hash || '', 看板の文字: p.kind === 'その他' ? p.label || '' : '', 元の写真キー: p.orig || '', 受付: p.sent ? '済' : '' }))
+    写真: P.map(p => ({ 写真キー: p.pk, 種別: p.kind, 項目ID: /^X:/.test(p.item || '') ? '' : p.item || '', シートの行: /^X:/.test(p.item || '') ? p.item : '', 撮影のまとまり: p.grp || '', 撮影元: p.src, 撮影日時: p.at, 撮影者ID: p.by, ハッシュ: p.hash || '', 看板の文字: p.kind === 'その他' ? p.label || '' : '', 元の写真キー: p.orig || '', 受付: p.sent ? '済' : '' }))
   };
 }
 setInterval(() => { if (navigator.onLine) kick(); }, 120000);
@@ -629,7 +651,10 @@ function demoApi(b) {
   return new Promise(ok => setTimeout(() => {
     if (b.a === 'knInit') ok({ ok: true, me: { pid: 'H00001', name: '検査員A', board: '相談センター' }, cases: [
       { id: 'D-1001', name: 'B邸', kk: 'A社', struct: '在来' }, { id: 'D-1002', name: 'C邸', kk: 'A社', struct: '' }, { id: 'D-1003', name: 'D邸', kk: 'E社', struct: '鉄骨' }],
-      master: { ver: '30v9', items: DEMO_ITEMS.map((r, k) => ({ id: r[0], struct: r[1], name: r[2], check: r[3], star: r[4], order: k })) } });
+      master: { ver: '30v9', items: DEMO_ITEMS.map((r, k) => ({ id: r[0], struct: r[1], name: r[2], check: r[3], star: r[4], order: k })),
+        sheets: [{ id: 'SH-0001', name: '防水検査（木造在来）', group: '新築現場インスペクションB', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).map(r => ({ id: r[0] })) },
+          { id: 'SH-0002', name: '防水検査（シャーウッド）', group: '■積水ハウス', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(0, 12).map(r => ({ id: r[0] })).concat([{ id: '', name: '透湿ルーフィング（メーカー指定品）' }]) },
+          { id: 'SH-0003', name: '防水検査（鉄骨）', group: '■ダイワハウス 鉄骨', items: DEMO_ITEMS.filter(r => /鉄骨/.test(r[1])).map(r => ({ id: r[0] })) }] } });
     else ok({ ok: true, box: 'BX-DEMO' });
   }, 300));
 }
