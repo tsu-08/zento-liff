@@ -99,6 +99,15 @@ body.hig header.top h1{visibility:hidden}
 @media (prefers-color-scheme: dark){body.hig{background:#000}.abar,.shw .in{background:#1c1c1e}}
 body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr} body.apOnly .wrap{max-width:720px}
 @media (max-width:760px){nav.side{flex-direction:row;flex-wrap:wrap;position:static}nav.side .sub{padding-left:12px}nav.side hr{display:none}}
+.shg{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;align-items:start}@media (max-width:900px){.shg{grid-template-columns:1fr}}
+.shl .sg{font-size:12px;color:var(--muted);margin:12px 0 4px}.shl .si{all:unset;cursor:pointer;box-sizing:border-box;display:flex;justify-content:space-between;gap:8px;width:100%;padding:9px 10px;border-radius:6px;font-size:15px}.shl .si small{color:var(--muted);font-size:12px;white-space:nowrap}.shl .si.on{background:var(--accent-soft);font-weight:700}.shl .si.off{color:var(--muted)}.shl .si:hover{background:var(--accent-soft)}
+.sf{display:grid;grid-template-columns:90px 1fr 100px 1fr;gap:8px 10px;align-items:center;margin-bottom:12px}.sf label{font-size:13px;color:var(--muted)}.sf input,.sf select{width:100%;font-size:15px;padding:8px}
+@media (max-width:900px){.sf{grid-template-columns:90px 1fr}}
+table.st{min-width:860px}table.st td:nth-child(3){min-width:320px}table.st td{vertical-align:middle;font-size:15px}table.st .lb{width:100%;font-size:15px;border-color:transparent;background:transparent}table.st .lb:hover,table.st .lb:focus{border-color:var(--line);background:var(--panel)}
+table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.st tr.ov td{border-top:2px solid var(--accent)}table.st tr.dg{opacity:.4}
+.tag{font-size:12px;border-radius:10px;padding:2px 8px;background:var(--line);color:var(--muted);white-space:nowrap;font-family:var(--f-mono)}.tag.own{background:#fff3c4;color:#6b5200;font-family:var(--f-body)}
+.btn.x{color:var(--bad);border-color:transparent;background:transparent}.btn.big{font-size:16px;padding:10px 18px}
+.mtabs #tsheet{font-weight:700}
 </style>
 </head>
 <body>
@@ -127,7 +136,8 @@ body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
 // スマホ・iPad：承認する人は「承認」だけ（大きい文字・ボタン）。PC：報告書・集計・マスタ（修正履歴）・人。
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
-const ADM_VER = 6;   // v6：知らせ（admNews）・自分の報告書の一覧（全員）
+const ADM_VER = 7;   // v7：検査シートの設定（マスタ › 検査シート）
+const ADM_VER_6 = 6;   // v6：知らせ（admNews）・自分の報告書の一覧（全員）
 const ADM_VER_5 = 5;   // v5：スマホの承認をHIG寄せ（行のまとまり・下に固定のボタン・差し戻しのシート）
 const ADM_VER_4 = 4;   // v4：共通メニュー（app-nav.js）。画面は #appr #list #week #master #log #people で開く
 const ADM_VER_OLD = 3;   // v3：修正履歴・ANDPADの候補は後から読む（受付係 v52.16）。v2：前回の中身をすぐ出し、裏で新しくする（12/9 鶴岡「6〜7秒は遅い」）
@@ -137,6 +147,7 @@ let ME = { pid: '', name: '', adm: false, appr: false };
 const KID0 = (() => { const k = new URLSearchParams(location.search).get('kid') || ''; return /^KS-\d{6}-\d{2}$/.test(k) ? k : ''; })();
 // もとの api 名（apiList など）を受付係の a（admList など）に読み替えて送る。引数はもとの順のまま args で送る
 async function call(fn, ...args) {
+  if (DEMO) return demoCall(fn, args);
   const a = fn.replace(/^api/, 'adm');
   const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ liff: true, a: a, args: args }, ZAPP.cred())) });
   const d = await res.json();
@@ -166,18 +177,19 @@ const LOAD = {
   log: async () => await call('apiLog', ''),
   people: async () => await call('apiPeople'),
   week: async () => await call('apiWeekly'),
+  sheets: async () => normSheets(await call('apiSheets')),
   master: async () => { MS = await call('apiMasters'); MR = await call('apiMasterRows', MTAB); return { MS, MR }; }
 };
 const DRAW = {
   list: d => { LIST = d; (ME.adm && !narrow()) ? drawList() : drawMine(); }, news: d => drawNews(d), appr: d => { LIST = d; drawAppr(); }, detail: d => { CUR = d; drawDetail(); },
-  log: d => drawLog(d), people: d => drawPeople(d), week: d => drawWeek(d), master: d => { MS = d.MS; MR = d.MR; drawMaster(); }
+  log: d => drawLog(d), sheets: d => drawSheets(d), people: d => drawPeople(d), week: d => drawWeek(d), master: d => { MS = d.MS; MR = d.MR; drawMaster(); }
 };
 let GOSEQ = 0, LASTV = 'appr';
 async function go(v, kid){
   if (v !== 'detail') LASTV = v;
   if (!(v === 'appr' || v === 'news' || (v === 'list' && (!ME.adm || narrow())) || (v === 'detail' && (!ME.adm || narrow())))) document.body.classList.remove('hig');
   document.querySelectorAll('.abar').forEach(x => x.remove());
-  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? LASTV : v === 'log' ? 'master' : v); $('#ttl').textContent = { news: '知らせ', appr: '承認', list: '報告書', detail: LASTV === 'list' ? '報告書' : '承認', week: '集計', master: 'マスタ', log: '修正履歴', people: '人' }[v] || '全棟品質';
+  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? LASTV : (v === 'log' || v === 'sheets') ? 'master' : v); $('#ttl').textContent = { news: '知らせ', appr: '承認', list: '報告書', detail: LASTV === 'list' ? '報告書' : '承認', week: '集計', master: 'マスタ', sheets: '検査シート', log: '修正履歴', people: '人' }[v] || '全棟品質';
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v) ? 'page' : 'false'));
   const k = CK(v, kid), old = cget(k);
   let shown = '';
@@ -190,7 +202,7 @@ async function go(v, kid){
     if ((v === 'list' || v === 'appr') && ME.appr) ZNAV.badge('appr', d.rows.filter(r => r.sk === 'appr').length);
     if (seq !== GOSEQ) return;   // ほかの画面へ移った
     const busyNow = $('#dlg').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
-    if (JSON.stringify(d) !== shown && !(shown && busyNow)) DRAW[v](d);
+    if (JSON.stringify(d) !== shown && !(shown && busyNow) && !(v === 'sheets' && sdiff())) DRAW[v](d);
     if (v === 'appr') prefetch(d.rows.filter(r => r.sk === 'appr').slice(0, 3).map(r => r.kid));
   } catch (e) { toast(e.message || e); } finally { if (seq === GOSEQ) { busy(false); fresh(false); } }
 }
@@ -391,11 +403,12 @@ function drawMaster(){
   const vbar = ver ? '<div class="vbar"><b>30v' + v.cur + '</b><span class="small">使用中</span>' + (v.draft ? '　<b>30v' + v.draft + ' 案</b><span class="small">（' + v.edits + 'か所）</span><button class="btn pri" id="vact">この版を使い始める</button><button class="btn ic" id="vdrop" title="案を取り消す">↶</button>' : (v.prev ? '<button class="btn ic" id="vback" title="前の版（30v' + v.prev + '）に戻す">↶</button>' : '')) + '</div>' : '';
   const cols = MR.show.concat(MR.head.includes('状態') ? ['状態'] : (MR.head.includes('有効') && !MR.show.includes('有効') ? ['有効'] : []));
   const rows = MR.rows.filter(r => !MQ || Object.values(r).join(' ').includes(MQ));
-  $('#main').innerHTML = '<div class="mtabs">' + MS.tabs.map(t => '<button data-t="' + t + '" aria-pressed="' + (t === MTAB) + '">' + MNAME[t] + '</button>').join('') + '</div>' + vbar
+  $('#main').innerHTML = '<div class="mtabs">' + MS.tabs.map(t => '<button data-t="' + t + '" aria-pressed="' + (t === MTAB) + '">' + MNAME[t] + '</button>').join('') + '<button id="tsheet">検査シート</button></div>' + vbar
   + '<div class="panel"><div class="filters"><button class="btn ic" id="madd" title="足す" style="font-weight:700">＋</button><button class="btn ic" id="mexp" title="書き出す">⤓</button><button class="btn ic" id="mimp" title="まとめて取り込む">⤒</button><input id="mq" placeholder="🔍" value="' + esc(MQ) + '" style="width:200px"><button class="btn ic" id="rel" title="最新にする">⟳</button><span class="small">' + rows.length + '行</span></div>'
   + '<div class="tbl"><table><thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '<th></th></tr></thead><tbody>'
   + rows.map(r => '<tr>' + cols.map(c => '<td' + (c === MR.key[0] ? ' class="id"' : '') + '>' + esc(String(r[c] || '').slice(0, 80)) + '</td>').join('') + '<td style="white-space:nowrap"><button class="btn ic" data-me="' + esc(r._k) + '" title="直す">✎</button> <button class="btn ic" data-mo="' + esc(r._k) + '" title="廃止（消さない）">⊘</button></td></tr>').join('') + '</tbody></table></div></div>';
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { MQ = ''; loadM(b.dataset.t); });
+  $('#tsheet').onclick = () => go('sheets');
   $('#mq').oninput = e => { MQ = e.target.value; const p = e.target.selectionStart; drawMaster(); $('#mq').focus(); $('#mq').setSelectionRange(p, p); };
   $('#rel').onclick = () => go('master');
   const note = ver ? '<p class="small">評価項目・改善策は「案」に入り、「この版を使い始める」まで検査には使いません。</p>' : '<p class="small">すぐに反映します。</p>';
@@ -435,6 +448,137 @@ function drawLog(L){
     document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => ask('取り込みを元に戻す：' + b.dataset.u, '<p>足した行は「使わない」に、変えた値は取り込む前に戻します。戻したことも残ります。</p><textarea id="rsn" rows="2" placeholder="理由" required></textarea>', '元に戻す', 'rsn', async r => { await call('apiUndoImport', b.dataset.u, r); toast('元に戻しました'); go('log'); })); };
   fill(''); $('#lq').oninput = e => fill(e.target.value); $('#rel').onclick = () => go('log');
 }
+// v7（12/16）：検査シートの設定（管理 › マスタ › 検査シート）。市村塾がメーカー・工法ごとのシートを作る。
+// 採点は今の決まりのまま（シートで切り替えない）：共通の項目は点数に入る・独自の項目は特記と同じ扱いで入らない（17 No.73）。
+// 保存のたびにシートの版が上がり、次に始める検査から使う（始めた検査はそのときの中身のまま）。受付係 admSheets・admSheetSave。
+let SH = null, SCUR = '', SED = null, SQ = '', SOFF = false;
+const sheetById = id => SH.sheets.find(s => s.id === id);
+const itemById = id => SH.items.find(i => i.id === id);
+const sclone = s => JSON.parse(JSON.stringify(s));
+const sdiff = () => { if (!SED) return 0; const o = SED.id ? sheetById(SED.id) : null; if (!o) return 1; let n = 0;
+  ['name', 'group', 'process', 'company'].forEach(k => { if ((o[k] || '') !== (SED[k] || '')) n++; });
+  const ok = o.items.map(x => (x.itemId || '') + '|' + x.label), nk = SED.items.map(x => (x.itemId || '') + '|' + x.label);
+  if (ok.join('\n') !== nk.join('\n')) { const a = new Set(ok), b = new Set(nk); n += [...b].filter(x => !a.has(x)).length + [...a].filter(x => !b.has(x)).length; if (n === 0) n = 1; }
+  return n; };
+// 受付係の返事（admSheets：{sheets, items, processes}）を画面の形にそろえる。工程はコードで送り、名前で見せる
+function normSheets(d){
+  if (!d || !d.sheets) return d;
+  const P = d.processes || [], pn = c => (P.find(x => x.code === c) || {}).name || c;
+  return { processes: P.map(x => ({ code: x.code, name: x.name })),
+    items: (d.items || []).map(i => ({ id: i.itemId || i.id, name: i.name, proc: i.process || i.proc, light: i.minor != null ? i.minor : i.light, heavy: i.major != null ? i.major : i.heavy, star: !!i.star, retired: !!i.retired })),
+    sheets: d.sheets.map(s => ({ id: s.sheetId || s.id, name: s.name, group: s.group || '', process: s.process || '', procName: pn(s.process), company: s.company || '', ver: s.ver || 1, retired: !!s.retired,
+      items: (s.items || []).map(x => ({ itemId: x.itemId || '', label: x.label || '', own: !!x.own || !x.itemId, star: !!x.star })) })) };
+}
+function selSheet(id){ SCUR = id; const s = sheetById(id); SED = s ? sclone(s) : null; drawSheets(); }
+function drawSheets(d){
+  if (d) { SH = d; if (SCUR && !SED) { const s = sheetById(SCUR); SED = s ? sclone(s) : null; } }
+  if (!SED && !SCUR) { const f = SH.sheets.find(s => !s.retired); if (f) { SCUR = f.id; SED = sclone(f); } }
+  const shown = SH.sheets.filter(s => (SOFF || !s.retired) && (!SQ || (s.name + ' ' + (s.group || '')).includes(SQ)));
+  const groups = [...new Set(shown.map(s => s.group || ''))].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b, 'ja'));
+  const left = '<div class="panel shl"><div class="btns" style="margin-bottom:8px"><button class="btn pri" id="snew">＋ 新しいシート</button><button class="btn" id="scopy"' + (SED && SED.id ? '' : ' disabled') + '>コピーして作る</button></div>'
+    + '<input id="sq" placeholder="シート名・グループで探す" value="' + esc(SQ) + '" style="width:100%">'
+    + groups.map(g => '<div class="sg">' + (g ? esc(g) : 'グループなし') + '</div>' + shown.filter(s => (s.group || '') === g).map(s => '<button class="si' + (s.id === SCUR ? ' on' : '') + (s.retired ? ' off' : '') + '" data-s="' + esc(s.id) + '">' + esc(s.name) + (s.retired ? '（外した）' : '') + '<small>' + s.items.length + '項目</small></button>').join('')).join('')
+    + (shown.length ? '' : '<p class="small">シートがありません。</p>')
+    + '<label class="small" style="display:block;margin-top:10px"><input type="checkbox" id="soff"' + (SOFF ? ' checked' : '') + '> 外したシートも出す</label></div>';
+  $('#main').innerHTML = '<div class="mtabs"><button id="sback">← マスタの表</button></div><div class="shg">' + left + '<div class="panel">' + (SED ? editorHtml() : '<p>左でシートを選ぶか「＋ 新しいシート」を押してください。</p>') + '</div></div>';
+  $('#sback').onclick = () => go('master');
+  $('#sq').oninput = e => { SQ = e.target.value; const p = e.target.selectionStart; drawSheets(); $('#sq').focus(); $('#sq').setSelectionRange(p, p); };
+  $('#soff').onchange = e => { SOFF = e.target.checked; drawSheets(); };
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => selSheet(b.dataset.s));
+  $('#snew').onclick = () => { SCUR = ''; SED = { id: '', name: '', group: '', process: '', company: '', items: [] }; drawSheets(); $('#sn').focus(); };
+  $('#scopy').onclick = () => { if (!SED) return; const c = sclone(SED); c.id = ''; c.ver = 0; c.retired = false; c.name = c.name + '（コピー）'; SCUR = ''; SED = c; drawSheets(); const n = $('#sn'); n.focus(); n.select(); };
+  if (SED) bindEditor();
+}
+function editorHtml(){
+  const procs = (SH.processes && SH.processes.length ? SH.processes : [...new Set(SH.items.map(i => i.proc))].map(c => ({ code: c, name: c }))), grps = [...new Set(SH.sheets.map(s => s.group).filter(String))];
+  const n = sdiff(), o = SED.id ? sheetById(SED.id) : null;
+  const rows = SED.items.map((x, i) => { const it = x.itemId ? itemById(x.itemId) : null; const gone = it && it.retired;
+    return '<tr draggable="true" data-i="' + i + '"><td class="drag" title="つかんで順番を変える">⋮⋮</td><td>' + (i + 1) + '</td>'
+    + '<td><input class="lb" data-l="' + i + '" value="' + esc(x.label) + '" placeholder="' + (it ? esc(it.name) : '項目名') + '"></td>'
+    + '<td>' + (x.itemId ? '<span class="tag" title="' + esc(it ? it.name : '') + '">' + esc(x.itemId) + '</span>' + (gone ? ' <span class="small" style="color:var(--bad)">評価項目が廃止</span>' : '') : '<span class="tag own">独自</span>') + '</td>'
+    + '<td' + (x.itemId ? '' : ' class="small"') + '>' + (x.itemId ? '入る' : '入らない') + '</td>'
+    + '<td class="small">' + (it ? esc(it.light) + ' ／ ' + esc(it.heavy) : '―（特記と同じ扱い）') + '</td><td>' + (it && it.star ? '★' : '') + '</td>'
+    + '<td style="white-space:nowrap"><button class="btn ic" data-up="' + i + '" title="上へ"' + (i ? '' : ' disabled') + '>↑</button> <button class="btn ic" data-dn="' + i + '" title="下へ"' + (i < SED.items.length - 1 ? '' : ' disabled') + '>↓</button> <button class="btn x" data-x="' + i + '">外す</button></td></tr>'; }).join('');
+  return '<div class="sf"><label>シート名</label><input id="sn" value="' + esc(SED.name) + '" placeholder="例：防水検査（シャーウッド）">'
+    + '<label>検査グループ</label><input id="sgp" list="sgl" value="' + esc(SED.group) + '" placeholder="なし（グループに入れない）"><datalist id="sgl">' + grps.map(g => '<option value="' + esc(g) + '">').join('') + '</datalist>'
+    + '<label>工程</label><select id="spr"><option value="">選ぶ</option>' + procs.map(p => '<option value="' + esc(p.code) + '"' + (p.code === SED.process ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>'
+    + '<label>会社（任意）</label><input id="sco" value="' + esc(SED.company) + '" placeholder="なし（どの会社でも使う）"></div>'
+    + '<div class="tbl"><table class="st"><thead><tr><th></th><th>順</th><th>表示名（アプリ・記録書に出る名前）</th><th>もとの項目</th><th>点数</th><th>減点（軽／重）</th><th>★</th><th></th></tr></thead><tbody>'
+    + (rows || '<tr><td colspan="8" class="small">項目がありません。「＋ 共通の項目から足す」で足してください。</td></tr>') + '</tbody></table></div>'
+    + '<div class="btns" style="margin-top:12px;align-items:center"><button class="btn" id="sadd">＋ 共通の項目から足す</button><button class="btn" id="sown">＋ 独自の項目を足す</button><span style="flex:1"></span>'
+    + (o ? '<span class="small">版 ' + (o.ver || 1) + '</span>' : '') + '<span class="small" id="sdn">' + (n ? '変えた所 ' + n + 'つ' : '変えた所なし') + '</span>'
+    + (o && n ? '<button class="btn ic" id="sundo" title="変えた所を元に戻す">↶</button>' : '')
+    + '<button class="btn pri big" id="ssave"' + (n ? '' : ' disabled') + '>この中身で使い始める</button></div>'
+    + '<p class="small">共通の項目は点数に入り、減点値は評価項目の値です（ここでは変えません）。独自の項目は特記と同じ扱いで点数に入りません。外した項目はシートに出ません（点数は出した項目だけで100点から減点）。押すとシートの版が上がり、次に始める検査から使います。始めた検査は始めたときの中身のままです。</p>'
+    + (o && !o.retired ? '<p style="text-align:right;margin:0"><button class="btn x" id="soffs">このシートを外す（消さずに使わない）</button></p>' : '') + (o && o.retired ? '<p class="small" style="text-align:right">外したシートです。また使うときは「コピーして作る」で新しいシートにしてください。</p>' : '');
+}
+function bindEditor(){
+  const upd = () => { const n = sdiff(); $('#sdn').textContent = n ? '変えた所 ' + n + 'つ' : '変えた所なし'; $('#ssave').disabled = !n; };
+  $('#sn').oninput = e => { SED.name = e.target.value; upd(); };
+  $('#sgp').oninput = e => { SED.group = e.target.value.trim(); upd(); };
+  $('#spr').onchange = e => { SED.process = e.target.value; upd(); };
+  $('#sco').oninput = e => { SED.company = e.target.value.trim(); upd(); };
+  document.querySelectorAll('[data-l]').forEach(i => i.oninput = e => { SED.items[+i.dataset.l].label = e.target.value; upd(); });
+  const mv = (a, b) => { const it = SED.items.splice(a, 1)[0]; SED.items.splice(b, 0, it); drawSheets(); };
+  document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => mv(+b.dataset.up, +b.dataset.up - 1));
+  document.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => mv(+b.dataset.dn, +b.dataset.dn + 1));
+  document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const x = SED.items.splice(+b.dataset.x, 1)[0]; drawSheets(); toast('「' + (x.label || x.itemId) + '」を外しました（↶ で元に戻せます）'); });
+  let from = -1;
+  document.querySelectorAll('table.st tr[draggable]').forEach(tr => {
+    tr.ondragstart = e => { from = +tr.dataset.i; e.dataTransfer.effectAllowed = 'move'; tr.classList.add('dg'); };
+    tr.ondragover = e => { e.preventDefault(); tr.classList.add('ov'); };
+    tr.ondragleave = () => tr.classList.remove('ov');
+    tr.ondrop = e => { e.preventDefault(); const to = +tr.dataset.i; if (from >= 0 && from !== to) mv(from, to); };
+    tr.ondragend = () => tr.classList.remove('dg');
+  });
+  document.querySelectorAll('table.st input').forEach(i => { i.onmousedown = e => e.stopPropagation(); i.closest('tr').addEventListener('dragstart', e => { if (document.activeElement === i) e.preventDefault(); }); });
+  $('#sown').onclick = () => { SED.items.push({ itemId: '', label: '', own: true }); drawSheets(); const l = document.querySelectorAll('[data-l]'); l[l.length - 1].focus(); };
+  $('#sadd').onclick = () => {
+    const have = new Set(SED.items.map(x => x.itemId).filter(String));
+    const cand = SH.items.filter(i => !i.retired && !have.has(i.id) && (!SED.process || i.proc === SED.process));
+    ask('共通の項目から足す' + (SED.process ? '（' + SED.process + '）' : ''), '<input id="aq" placeholder="項目IDか名前で探す" style="width:100%;margin-bottom:8px"><div id="al" style="max-height:50vh;overflow:auto"></div><p class="small">選んだ項目は下に足します。順番はあとで変えられます。</p>', '足す', null, async () => {
+      const ids = [...document.querySelectorAll('[data-ai]:checked')].map(c => c.dataset.ai);
+      ids.forEach(id => SED.items.push({ itemId: id, label: itemById(id).name, own: false })); drawSheets(); if (ids.length) toast(ids.length + 'つ足しました');
+    });
+    const fill = q => { $('#al').innerHTML = cand.filter(i => !q || (i.id + ' ' + i.name).includes(q)).map(i => '<label style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-ai="' + esc(i.id) + '"><span class="id">' + esc(i.id) + '</span><span>' + esc(i.name) + (i.star ? ' ★' : '') + '</span></label>').join('') || '<p class="small">足せる項目はありません。</p>'; };
+    fill(''); $('#aq').oninput = e => fill(e.target.value);
+  };
+  if ($('#sundo')) $('#sundo').onclick = () => selSheet(SED.id);
+  $('#ssave').onclick = async () => {
+    const it = SED.items.map(x => ({ itemId: x.itemId || '', label: (x.label || '').trim() || (x.itemId && itemById(x.itemId) ? itemById(x.itemId).name : ''), own: !x.itemId, star: !x.itemId && !!x.star }));
+    if (!SED.name.trim()) { toast('シート名を入れてください'); $('#sn').focus(); return; }
+    if (!SED.process) { toast('工程を選んでください'); $('#spr').focus(); return; }
+    if (!it.length) { toast('項目がありません'); return; }
+    const blank = it.findIndex(x => !x.label); if (blank >= 0) { toast((blank + 1) + '番の項目名を入れてください'); document.querySelectorAll('[data-l]')[blank].focus(); return; }
+    busy(true);
+    try { const r = await call('apiSheetSave', { sheetId: SED.id || '', name: SED.name.trim(), group: SED.group || '', process: SED.process, company: SED.company || '', items: it });
+      SH = normSheets(await call('apiSheets')); cput(CK('sheets'), SH); SCUR = r.sheetId; SED = sclone(sheetById(r.sheetId)); drawSheets(); toast('版 ' + r.ver + ' で使い始めました。次に始める検査から使います');
+    } catch (e) { toast(e.message || e); } finally { busy(false); }
+  };
+  if ($('#soffs')) $('#soffs').onclick = async () => { const o = sheetById(SED.id); busy(true);
+    try { await call('apiSheetSave', { sheetId: o.id, retire: true }); SH = normSheets(await call('apiSheets')); cput(CK('sheets'), SH); SED = sclone(sheetById(o.id)); drawSheets(); toast('外しました。アプリの「検査を追加」に出なくなります'); }
+    catch (e) { toast(e.message || e); } finally { busy(false); } };
+}
+// ?demo=1：受付係なしで画面を確かめる（中身は見本）
+const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+const DEMO_D = (() => { const P = '防水（BS）', N = ['防水紙仕様','通気経路の確認（バルコニー下含）','ステープル施工状況','防水紙重ね幅','防水紙のしわたるみ','開口部まわりの先張り','サッシまわりの防水テープ','配管貫通部の処理','バルコニー防水立上り','笠木下の防水','換気フードまわり','入隅・出隅の処理','土台水切り','軒天との取り合い','屋根との取り合い','破れ・穴の補修','外壁下地の通気','鞍掛シート施工状況'];
+  const items = N.map((n, i) => ({ id: '防水-' + String(i + 1).padStart(2, '0'), name: n, proc: P, light: i % 3 === 2 ? 3 : 5, heavy: i % 3 === 2 ? 5 : 10, star: [0, 1, 3, 4].includes(i), retired: false }));
+  items.push({ id: '防水-82', name: '透湿防水シートの品番', proc: P, light: 3, heavy: 5, star: false, retired: false }, { id: '上棟-01', name: 'アンカーボルト', proc: '上棟', light: 5, heavy: 10, star: true, retired: false });
+  const mk = (id, name, group, ids, own, company) => ({ id, name, group, process: P, company: company || '', ver: 1, retired: false, items: ids.map(x => ({ itemId: x, label: items.find(i => i.id === x).name, own: false })).concat((own || []).map(l => ({ itemId: '', label: l, own: true }))) });
+  const all = items.filter(i => i.proc === P).map(i => i.id);
+  return { items, sheets: [mk('SH-0001', '防水検査B', '新築現場インスペクションB', all), mk('SH-0002', '防水検査（鉄骨・ユニット）', '新築現場インスペクションB', all.slice(0, 9)), mk('SH-0003', '防水検査（シャーウッド）', '■積水ハウス', all.slice(0, 15), ['透湿ルーフィング（メーカー指定品）', '雨樋下地の確認']), mk('SH-0004', '防水検査（A工務店）', '', all.slice(0, 12), [], 'A工務店')] }; })();
+async function demoCall(fn, a){
+  await new Promise(r => setTimeout(r, 200));
+  if (fn === 'apiMe') return { pid: 'H00001', name: '見本', adm: true, appr: false };
+  if (fn === 'apiSheets') return { processes: [{ code: '防水（BS）', name: '防水（BS）' }, { code: '上棟', name: '上棟' }], items: DEMO_D.items.map(i => ({ itemId: i.id, name: i.name, process: i.proc, minor: i.light, major: i.heavy, star: i.star, retired: i.retired })), sheets: DEMO_D.sheets.map(s => ({ sheetId: s.id, name: s.name, group: s.group, process: s.process, company: s.company, ver: s.ver, retired: s.retired, items: s.items })) };
+  if (fn === 'apiSheetSave') { const s = a[0]; let o = s.sheetId ? DEMO_D.sheets.find(x => x.id === s.sheetId) : null;
+    if (s.retire) { o.retired = true; return { sheetId: o.id, ver: o.ver }; }
+    if (!o) { o = { id: 'SH-' + String(DEMO_D.sheets.length + 1).padStart(4, '0'), ver: 0, retired: false }; DEMO_D.sheets.push(o); }
+    Object.assign(o, { name: s.name, group: s.group, process: s.process, company: s.company, items: s.items, ver: o.ver + 1 }); return { sheetId: o.id, ver: o.ver }; }
+  if (fn === 'apiMasters') return { tabs: ['M_評価項目'], ver: { cur: 11 } };
+  if (fn === 'apiMasterRows') return { head: ['項目ID', '項目名'], show: ['項目ID', '項目名'], key: ['項目ID'], ver: { cur: 11 }, rows: DEMO_D.items.map(i => ({ _k: i.id, 項目ID: i.id, 項目名: i.name })) };
+  throw new Error('見本では使えません');
+}
 $('#dlgf').addEventListener('submit', e => { const s = e.submitter; if (s && s.value === 'ok') { const t = $('#rsn'); if (t && t.required && !t.value.trim()) { e.preventDefault(); t.focus(); } } });
 $('#gear').onclick = () => ask('設定', '<p>この端末からログアウトします。もう一度使うときは、管理者から新しい招待コードをもらいます。</p>', 'ログアウト', null, async () => ZAPP.logout());
 async function boot(){
@@ -448,12 +592,12 @@ async function boot(){
   document.querySelectorAll('#nav [data-r]').forEach(b => { if (b.dataset.r === 'adm' && !ME.adm) b.remove(); if (b.dataset.r === 'appr' && !ME.appr) b.remove(); });
   if (!ME.adm) document.body.classList.add('apOnly');
   document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.v));
-  const H = ['appr', 'list', 'news', 'week', 'master', 'log', 'people'];
+  const H = ['appr', 'list', 'news', 'week', 'master', 'sheets', 'log', 'people'];
   const byHash = () => { const h = location.hash.slice(1); return H.includes(h) && (h === 'appr' ? ME.appr : (h === 'list' || h === 'news') ? true : ME.adm) ? h : ''; };
   window.addEventListener('hashchange', () => { const h = byHash(); if (h) go(h); });
   if (KID0) go('detail', KID0); else go(byHash() || (ME.adm && !matchMedia('(max-width:760px)').matches ? 'list' : (ME.appr ? 'appr' : 'news')));
 }
-ZAPP.start(() => { if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; } boot(); }, () => boot());
+if (DEMO) boot(); else ZAPP.start(() => { if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; } boot(); }, () => boot());
 </script>
 </body>
 </html>
