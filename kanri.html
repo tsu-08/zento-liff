@@ -464,7 +464,7 @@ const sdiff = () => { if (!SED) return 0; const o = SED.id ? sheetById(SED.id) :
 function normSheets(d){
   if (!d || !d.sheets) return d;
   const P = d.processes || [], pn = c => (P.find(x => x.code === c) || {}).name || c;
-  return { processes: P.map(x => ({ code: x.code, name: x.name })),
+  return { processes: P.map(x => ({ code: x.code, name: x.name })), companies: (d.companies || []).map(c => ({ id: c.id, name: c.name })),
     items: (d.items || []).map(i => ({ id: i.itemId || i.id, name: i.name, proc: i.process || i.proc, light: i.minor != null ? i.minor : i.light, heavy: i.major != null ? i.major : i.heavy, star: !!i.star, retired: !!i.retired })),
     sheets: d.sheets.map(s => ({ id: s.sheetId || s.id, name: s.name, group: s.group || '', process: s.process || '', procName: pn(s.process), company: s.company || '', ver: s.ver || 1, retired: !!s.retired,
       items: (s.items || []).map(x => ({ itemId: x.itemId || '', label: x.label || '', own: !!x.own || !x.itemId, star: !!x.star })) })) };
@@ -502,7 +502,7 @@ function editorHtml(){
   return '<div class="sf"><label>シート名</label><input id="sn" value="' + esc(SED.name) + '" placeholder="例：防水検査（シャーウッド）">'
     + '<label>検査グループ</label><input id="sgp" list="sgl" value="' + esc(SED.group) + '" placeholder="なし（グループに入れない）"><datalist id="sgl">' + grps.map(g => '<option value="' + esc(g) + '">').join('') + '</datalist>'
     + '<label>工程</label><select id="spr"><option value="">選ぶ</option>' + procs.map(p => '<option value="' + esc(p.code) + '"' + (p.code === SED.process ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>'
-    + '<label>会社（任意）</label><input id="sco" value="' + esc(SED.company) + '" placeholder="なし（どの会社でも使う）"></div>'
+    + '<label>会社（任意）</label><select id="sco"><option value="">なし（どの会社でも使う）</option>' + (SH.companies || []).map(c => '<option value="' + esc(c.id) + '"' + (c.id === SED.company ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + (SED.company && !(SH.companies || []).some(c => c.id === SED.company) ? '<option value="' + esc(SED.company) + '" selected>' + esc(SED.company) + '（一覧にない）</option>' : '') + '</select></div>'
     + '<div class="tbl"><table class="st"><thead><tr><th></th><th>順</th><th>表示名（アプリ・記録書に出る名前）</th><th>もとの項目</th><th>点数</th><th>減点（軽／重）</th><th>★</th><th></th></tr></thead><tbody>'
     + (rows || '<tr><td colspan="8" class="small">項目がありません。「＋ 共通の項目から足す」で足してください。</td></tr>') + '</tbody></table></div>'
     + '<div class="btns" style="margin-top:12px;align-items:center"><button class="btn" id="sadd">＋ 共通の項目から足す</button><button class="btn" id="sown">＋ 独自の項目を足す</button><span style="flex:1"></span>'
@@ -517,7 +517,7 @@ function bindEditor(){
   $('#sn').oninput = e => { SED.name = e.target.value; upd(); };
   $('#sgp').oninput = e => { SED.group = e.target.value.trim(); upd(); };
   $('#spr').onchange = e => { SED.process = e.target.value; upd(); };
-  $('#sco').oninput = e => { SED.company = e.target.value.trim(); upd(); };
+  $('#sco').onchange = e => { SED.company = e.target.value; upd(); };
   document.querySelectorAll('[data-l]').forEach(i => i.oninput = e => { SED.items[+i.dataset.l].label = e.target.value; upd(); });
   const mv = (a, b) => { const it = SED.items.splice(a, 1)[0]; SED.items.splice(b, 0, it); drawSheets(); };
   document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => mv(+b.dataset.up, +b.dataset.up - 1));
@@ -566,11 +566,11 @@ const DEMO_D = (() => { const P = '防水（BS）', N = ['防水紙仕様','通�
   items.push({ id: '防水-82', name: '透湿防水シートの品番', proc: P, light: 3, heavy: 5, star: false, retired: false }, { id: '上棟-01', name: 'アンカーボルト', proc: '上棟', light: 5, heavy: 10, star: true, retired: false });
   const mk = (id, name, group, ids, own, company) => ({ id, name, group, process: P, company: company || '', ver: 1, retired: false, items: ids.map(x => ({ itemId: x, label: items.find(i => i.id === x).name, own: false })).concat((own || []).map(l => ({ itemId: '', label: l, own: true }))) });
   const all = items.filter(i => i.proc === P).map(i => i.id);
-  return { items, sheets: [mk('SH-0001', '防水検査B', '新築現場インスペクションB', all), mk('SH-0002', '防水検査（鉄骨・ユニット）', '新築現場インスペクションB', all.slice(0, 9)), mk('SH-0003', '防水検査（シャーウッド）', '■積水ハウス', all.slice(0, 15), ['透湿ルーフィング（メーカー指定品）', '雨樋下地の確認']), mk('SH-0004', '防水検査（A工務店）', '', all.slice(0, 12), [], 'A工務店')] }; })();
+  return { items, sheets: [mk('SH-0001', '防水検査B', '新築現場インスペクションB', all), mk('SH-0002', '防水検査（鉄骨・ユニット）', '新築現場インスペクションB', all.slice(0, 9)), mk('SH-0003', '防水検査（シャーウッド）', '■積水ハウス', all.slice(0, 15), ['透湿ルーフィング（メーカー指定品）', '雨樋下地の確認']), mk('SH-0004', '防水検査（A工務店）', '', all.slice(0, 12), [], 'C00001')] }; })();
 async function demoCall(fn, a){
   await new Promise(r => setTimeout(r, 200));
   if (fn === 'apiMe') return { pid: 'H00001', name: '見本', adm: true, appr: false };
-  if (fn === 'apiSheets') return { processes: [{ code: '防水（BS）', name: '防水（BS）' }, { code: '上棟', name: '上棟' }], items: DEMO_D.items.map(i => ({ itemId: i.id, name: i.name, process: i.proc, minor: i.light, major: i.heavy, star: i.star, retired: i.retired })), sheets: DEMO_D.sheets.map(s => ({ sheetId: s.id, name: s.name, group: s.group, process: s.process, company: s.company, ver: s.ver, retired: s.retired, items: s.items })) };
+  if (fn === 'apiSheets') return { companies: [{ id: 'C00001', name: 'A工務店' }, { id: 'C00002', name: 'B工務店' }], processes: [{ code: '防水（BS）', name: '防水（BS）' }, { code: '上棟', name: '上棟' }], items: DEMO_D.items.map(i => ({ itemId: i.id, name: i.name, process: i.proc, minor: i.light, major: i.heavy, star: i.star, retired: i.retired })), sheets: DEMO_D.sheets.map(s => ({ sheetId: s.id, name: s.name, group: s.group, process: s.process, company: s.company, ver: s.ver, retired: s.retired, items: s.items })) };
   if (fn === 'apiSheetSave') { const s = a[0]; let o = s.sheetId ? DEMO_D.sheets.find(x => x.id === s.sheetId) : null;
     if (s.retire) { o.retired = true; return { sheetId: o.id, ver: o.ver }; }
     if (!o) { o = { id: 'SH-' + String(DEMO_D.sheets.length + 1).padStart(4, '0'), ver: 0, retired: false }; DEMO_D.sheets.push(o); }
