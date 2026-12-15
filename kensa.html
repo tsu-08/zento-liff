@@ -12,14 +12,13 @@
      ・案件は検査員が案件一覧から選んで始める ・最後は「検査おわり」（承認は今の報告書作成→承認の1回）
      ・指摘は写真をためるだけ（記録書が入ったら今のAI振り分け＋報告書作成で手直し） ・合否の正は記録書、アプリの合否は参考
      ・入力と写真は端末に即保存し、つながっている間は裏で送る（写真が先・検査データが最後）。?demo=1 で受け口なしの見本 -->
-<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="全棟品質">
 <meta name="theme-color" content="#1f7a6d">
 <link rel="apple-touch-icon" href="icon-180.png">
-<script src="app-auth.js?v=3"></script>
+<script src="app-auth.js?v=4"></script>
 <script src="app-nav.js?v=3"></script>
 <style>
   :root { --bg:#f2f2f7; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --ok:#2e7d32; --ng:#c62828; --blue:#1a73e8; }
@@ -562,7 +561,7 @@ const DEMO_ITEMS = [
 // ===== 始め方 =====
 function boot() { drawList(); init(); kick(); }
 if (DEMO) { try { if (!localStorage.getItem('adm_me')) localStorage.setItem('adm_me', JSON.stringify({ adm: true, appr: true })); } catch (e) { } boot(); }
-else ZAPP.start(() => { if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; } boot(); }, () => boot());
+else ZAPP.start(() => boot(), () => boot());   // app-auth v4：LINEは使わない（合言葉があれば開く・なければ招待コード）
 </script>
 </body>
 </html>
