@@ -152,7 +152,7 @@
 <div id="penv"><canvas id="pcv"></canvas><div class="prail"><button class="pb" onclick="penClose()">やめる</button><button class="pb" onclick="penUndo()">1つ戻す</button><button class="pb ps" onclick="penSave()">保存</button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 8;
+const KN_VER = 9;
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
@@ -252,9 +252,10 @@ async function openCase(id) {
   const c = cases.find(x => x.id === id); if (!c) return;
   view = 'case'; curCase = id; cur = null; document.title = c.name; window.scrollTo(0, 0);
   const L = (await DB.all('insp')).filter(i => i.anken === id).sort((a, b) => b.start.localeCompare(a.start));
-  app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="drawList()">' + BACK + '</button><span class="sp"></span><button class="shbtn" style="background:var(--acc)" onclick="pickTpl()">＋ 検査を追加</button></div>'
+  app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="drawList()">' + BACK + '</button><span class="sp"></span></div>'
     + '<h2 style="margin:0 0 4px">' + esc(c.name) + '</h2><div class="sub" style="margin:0 0 10px">' + esc(c.kk || '') + '</div>'
-    + '<div class="gh">検査の一覧</div>' + (L.length ? '<div class="grp">' + L.map(i => '<button class="row" onclick="openInsp(\'' + esc(i.key) + '\')"><div class="tx"><div class="t">' + esc(i.tpl || i.procName) + '</div><div class="s">' + esc(i.start.slice(5, 16)) + '</div></div><span class="chip ' + (i.st === 'おわり' ? 'done' : '') + '">' + (i.st === 'おわり' ? '検査おわり' : '入力中') + '</span><span class="chev"></span></button>').join('') + '</div>' : '<p class="sub" style="margin:6px 16px">まだありません。右上の「検査を追加」から始めます</p>');
+    + '<div class="nav2" style="margin:0 0 14px"><button class="btn p" style="min-height:56px;font-size:18px" onclick="pickTpl()">＋ 検査を追加</button><button class="btn" style="min-height:56px;font-size:18px" onclick="pickGroup()">＋ 検査グループを追加</button></div>'
+    + '<div class="gh">検査の一覧</div>' + (L.length ? '<div class="grp">' + L.map(i => '<button class="row" onclick="openInsp(\'' + esc(i.key) + '\')"><div class="tx"><div class="t">' + esc(i.tpl || i.procName) + '</div><div class="s">' + (i.group ? esc(i.group) + '・' : '') + esc(i.start.slice(5, 16)) + '</div></div><span class="chip ' + (i.st === 'おわり' ? 'done' : '') + '">' + (i.st === 'おわり' ? '検査おわり' : '入力中') + '</span><span class="chev"></span></button>').join('') + '</div>' : '<p class="sub" style="margin:6px 16px">まだありません。上の「検査を追加」か「検査グループを追加」から始めます</p>');
 }
 // 3（12/16 鶴岡）：検査シートは市村塾があらかじめマスタで作る（積水ハウス（シャーウッド）・住友林業・木造在来など）。検査グループ→検査シートの順に選ぶ。
 // シートの行は共通の項目ID（採点する）か、メーカー独自（項目IDなし・採点しない：12/16 鶴岡）。受け口が master.sheets を返さないあいだは、構造で分けた仮のシート2つを使う
@@ -267,34 +268,42 @@ let tplGroup = '', tplQ = '';
 function pickTpl(g) {
   if (!master) { msg('マスタがまだ届いていません。電波のよいところで開き直してください。'); return; }
   tplGroup = g || ''; tplQ = '';
-  openSheet('<h3>' + (tplGroup ? esc(tplGroup) : '検査を選ぶ') + '</h3><input type="search" id="tq" placeholder="' + (tplGroup ? '検査シート名で探す' : 'グループ名・シート名で探す') + '" oninput="tplQ=this.value;drawTpl()"><div id="tl"></div>');
+  openSheet('<h3>' + (tplGroup === '*G' ? '検査グループを追加' : '検査を追加') + '</h3><input type="search" id="tq" placeholder="' + (tplGroup === '*G' ? 'グループ名で探す' : '検査シート名で探す') + '" oninput="tplQ=this.value;drawTpl()"><div id="tl"></div>');
   drawTpl();
+}
+function pickGroup() { pickTpl('*G'); }
+async function addGroup(g) {   // グループのシートを全部、入力中の検査として足す（開かずに案件の画面へ。7日さわらなければ端末から消える）
+  const S = sheetsOf().filter(x => x.group === g);
+  for (let n = 0; n < S.length; n++) { const it = makeInsp(curCase, S[n].id, n + 1); if (it) { it.group = g; it.keep = true; await DB.put('insp', it); } }
+  toast(g + '：' + S.length + 'つの検査を足しました'); openCase(curCase);
 }
 function drawTpl() {
   const S = sheetsOf(), q = tplQ.trim(), el = document.getElementById('tl'); if (!el) return;
   const row = (t, on, sub) => '<button class="row" onclick="' + on + '"><div class="tx"><div class="t">' + esc(t) + '</div>' + (sub ? '<div class="s">' + esc(sub) + '</div>' : '') + '</div><span class="chev"></span></button>';
   let html;
-  const sheetRow = x => row(x.name, 'closeSheet();startInsp(\'' + esc(curCase) + '\',\'' + esc(x.id) + '\')', tplGroup ? '' : x.group);
-  if (!tplGroup && !q) {   // 検査グループは任意（12/16 鶴岡）：グループのあるシートは束ねて、ないシートはそのまま並べる
-    const G = [...new Set(S.filter(x => x.group).map(x => x.group))];
-    html = G.map(g => row(g, 'pickTpl(\'' + esc(g).replace(/'/g, '') + '\')', S.filter(x => x.group === g).length + 'シート')).join('') + S.filter(x => !x.group).map(sheetRow).join('');
-  } else {
-    const L = S.filter(x => (!tplGroup || x.group === tplGroup) && (!q || (x.name + (x.group || '')).indexOf(q) >= 0));
+  const sheetRow = x => row(x.name, 'closeSheet();startInsp(\'' + esc(curCase) + '\',\'' + esc(x.id) + '\')', x.group || '');
+  if (tplGroup === '*G') {   // 検査グループを追加：グループを選ぶと、そのグループのシートを全部まとめて追加する
+    const G = [...new Set(S.filter(x => x.group).map(x => x.group))].filter(g => !q || g.indexOf(q) >= 0);
+    html = G.map(g => row(g, 'closeSheet();addGroup(\'' + esc(g).replace(/'/g, '') + '\')', S.filter(x => x.group === g).map(x => x.name).join('・'))).join('');
+  } else {   // 検査を追加：シートを1つ選ぶ（12/16 鶴岡：グループの追加とは分ける）
+    const L = S.filter(x => !q || (x.name + (x.group || '')).indexOf(q) >= 0);
     html = L.map(sheetRow).join('');
   }
   el.innerHTML = html ? '<div class="grp" style="border:1px solid var(--line)">' + html + '</div>' : '<p class="sub">見つかりません</p>';
 }
-function startInsp(id, sid) {
-  const c = cases.find(x => x.id === id), sh = sheetsOf().find(x => x.id === sid); if (!c || !sh) return;
+function startInsp(id, sid) { const insp = makeInsp(id, sid); if (insp) DB.put('insp', insp).then(() => { openInsp(insp.key); }); }   // 何か入れるまでは送らない（戻ると消える）
+let KEYT = 0;
+function makeInsp(id, sid, n) {
+  const c = cases.find(x => x.id === id), sh = sheetsOf().find(x => x.id === sid); if (!c || !sh) return null;
   const byId = {}; (master.items || []).forEach(it => byId[it.id] = it);
   const items = sh.items.map((it, n) => it.id ? { id: it.id, name: it.name || (byId[it.id] || {}).name || it.id, star: it.star != null ? !!it.star : !!(byId[it.id] || {}).star, check: it.check || (byId[it.id] || {}).check || '', shoot: it.shoot || (byId[it.id] || {}).shoot || '' }
     : { id: 'X:' + sh.id + ':' + (n + 1), name: it.name, star: !!it.star, own: true });   // メーカー独自：写真と対象外だけ。採点しない
-  const now = new Date();
+  KEYT = Math.max(Math.floor(Date.now() / 1000) * 1000, KEYT + 1000); const now = new Date(KEYT);   // 続けて足しても検査の番号が重ならないよう1秒ずつずらす
   const key = 'AP-' + (me && me.pid || 'H00000') + '-' + String(now.getFullYear()).slice(2) + pad(now.getMonth() + 1) + pad(now.getDate()) + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
-  const insp = { key, anken: c.id, bk: c.bk || '', name: c.name, proc: 'BS', procName: '防水', struct: '', sheet: sh.id, ver: master.ver, items,
+  const insp = { key, anken: c.id, bk: c.bk || '', name: c.name, proc: 'BS', procName: '防水', struct: '', sheet: sh.id, group: sh.group || '', ver: master.ver, items,
     start: ymdhm(now), date: ymd(now), by: me && me.pid || '', byName: me && me.name || '', board: BOARD_NAME,
     tpl: sh.name, judge: {}, upd: {}, cmt: {}, grpN: 0, st: '入力中', draftAt: '', sentAll: false };
-  DB.put('insp', insp).then(() => { openInsp(key); });   // 何か入れるまでは送らない（戻ると消える）
+  return insp;
 }
 const structOf = s => !s ? '' : /鉄骨|ユニット/.test(s) ? '鉄骨・ユニット' : /在来|枠組|木造/.test(s) ? '木造' : '';
 
@@ -310,7 +319,7 @@ function rowsOf() {   // 全景（表紙）→ 項目 → その他（看板の�
 }
 const phOfItem = id => curPh.filter(p => !p.hidBy && (id === '__Z' ? p.kind === '全景' : id === '__S' ? (p.kind === '指摘' || p.kind === '是正完了') : id === '__O' ? p.kind === 'その他' : id === '__R' ? p.kind === '参考' : p.item === id && p.kind === '項目写真'));
 async function backList() {   // 2：何も入れていない検査（写真なし・対象外なし・まだ送っていない）は戻ると消える
-  if (cur && cur.st !== 'おわり' && !cur.draftAt && !curPh.length && !Object.keys(cur.judge).length && !(await DB.phOf(cur.key)).length) { await DB.del('insp', cur.key); toast('何も入れていないので、この検査は消しました'); }
+  if (cur && !cur.keep && cur.st !== 'おわり' && !cur.draftAt && !curPh.length && !Object.keys(cur.judge).length && !(await DB.phOf(cur.key)).length) { await DB.del('insp', cur.key); toast('何も入れていないので、この検査は消しました'); }
   cur && cases.some(c => c.id === cur.anken) ? openCase(cur.anken) : drawList();
 }
 function drawInsp() {
@@ -715,6 +724,7 @@ function demoApi(b) {
       master: { ver: '30v9', items: DEMO_ITEMS.map((r, k) => ({ id: r[0], struct: r[1], name: r[2], check: r[3], star: r[4], order: k, shoot: k === 0 ? '防水紙の品番の印字が読めるように寄って撮る' : '' })),
         sheets: [{ id: 'SH-0001', name: '防水検査（木造在来）', group: '新築現場インスペクションB', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).map(r => ({ id: r[0] })) },
           { id: 'SH-0002', name: '防水検査（シャーウッド）', group: '■積水ハウス', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(0, 12).map(r => ({ id: r[0] })).concat([{ id: '', name: '透湿ルーフィング（メーカー指定品）' }]) },
+          { id: 'SH-0005', name: 'バルコニー防水検査', group: '新築現場インスペクションB', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(8, 14).map(r => ({ id: r[0] })) },
           { id: 'SH-0004', name: '防水検査（木造在来・簡易）', group: '', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(0, 8).map(r => ({ id: r[0] })) },
           { id: 'SH-0003', name: '防水検査（鉄骨）', group: '■ダイワハウス 鉄骨', items: DEMO_ITEMS.filter(r => /鉄骨/.test(r[1])).map(r => ({ id: r[0] })) }] } });
     else ok({ ok: true, box: 'BX-DEMO' });
