@@ -145,6 +145,11 @@ const KN_VER = 4;
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+// 見本だけ：本番前の未決5（長い項目名の折り返し）を見比べる。A＝「写真：0/1枚」のまま／B＝「0/1枚」だけ
+let WB = false; try { WB = DEMO && localStorage.getItem('kn_wrapB') === '1'; } catch (e) { }
+const PHT = () => WB ? '' : '写真：';
+function setWB(b){ WB = b; try { localStorage.setItem('kn_wrapB', b ? '1' : ''); } catch (e) { } drawInsp(); }
+const WBBAR = () => DEMO ? '<div class="sub" style="margin:4px 16px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">見本だけ：下の行の書き方<button class="tb" style="border:1px solid #ccc;border-radius:16px;padding:4px 12px;' + (WB ? '' : 'background:#1f5f4a;color:#fff') + '" onclick="setWB(false)">A 写真：0/1枚</button><button class="tb" style="border:1px solid #ccc;border-radius:16px;padding:4px 12px;' + (WB ? 'background:#1f5f4a;color:#fff' : '') + '" onclick="setWB(true)">B 0/1枚</button></div>' : '';
 const app = document.getElementById('app'), sheetEl = document.getElementById('sheet');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const J = { ok: '合格', ng: '不合格', na: '該当なし' };
@@ -303,19 +308,19 @@ function drawInsp() {
   const row = (r, i) => {
     const ph = phOfItem(r.id), j = cur.judge[r.id] || '';
     let jd, sub;
-    if (r.id === '__Z') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '/1枚'; }
-    else if (r.id === '__O') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '枚'; }
-    else if (r.id === '__S') { const g = new Set(ph.filter(p => p.kind === '指摘').map(p => p.grp)); jd = '<span class="jd none ' + (g.size ? '不合格' : '') + '" aria-hidden="true">' + (g.size ? '✕' : '') + '</span>'; sub = '指摘：' + g.size + '件　写真：' + ph.length + '枚'; }
+    if (r.id === '__Z') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = PHT() + ph.length + '/1枚'; }
+    else if (r.id === '__O') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = PHT() + ph.length + '枚'; }
+    else if (r.id === '__S') { const g = new Set(ph.filter(p => p.kind === '指摘').map(p => p.grp)); jd = '<span class="jd none ' + (g.size ? '不合格' : '') + '" aria-hidden="true">' + (g.size ? '✕' : '') + '</span>'; sub = '指摘：' + g.size + '件　' + PHT() + ph.length + '枚'; }
     else { const na = j === '該当なし';   // v3：左の丸は「対象外」の切り替えだけ（押すたびに 対象外⇔戻す、確認なし）
       jd = '<button class="jd ' + (na ? '該当なし' : '') + '" aria-label="' + (na ? '対象外をやめる' : '対象外にする') + '" onclick="toggleNA(' + i + ')"' + (done ? ' disabled' : '') + '>' + (na ? '－' : '') + '</button>';
-      sub = na ? '対象外' : '写真：' + ph.length + '/1枚'; }
+      sub = na ? '対象外' : PHT() + ph.length + '/1枚'; }
     return '<div class="irow' + (r.sp ? ' sp' : '') + '">' + jd + '<div class="tx" onclick="openItem(' + i + ')"><div class="t">' + (r.sp ? '' : (i) + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + (r.own ? '<span class="sub">（独自）</span>' : '') + '</div><div class="s">' + sub + '</div></div>'
       + (done ? '' : '<button class="cam" aria-label="撮る" onclick="camOpen(' + i + ')">' + CAM_SVG + '</button>') + '</div>';
   };
   app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="backList()">' + BACK + '</button><span class="sp"></span>' + SHBTN() + '</div>'
     + '<h2 style="margin:0 0 10px">' + esc(cur.name) + '<div class="sub">' + esc(cur.tpl || '防水') + '</div></h2>'
     + '<div class="syncbar"><span>' + (cur.draftAt ? '最後に送った時刻 ' + esc(cur.draftAt.slice(11)) : 'まだ送っていません') + '</span><span class="sp"></span>' + (un ? '<span class="chip wait">未送信 ' + un + '枚</span>' : cur.draftAt && cur.savedRev === (cur.rev || 0) ? '<span class="chip done">送信済み</span>' : (cur.rev ? '<span class="chip wait">送信待ち</span>' : '')) + '</div>'
-    + '<div class="grp">' + rowsOf().map(row).join('') + '</div>'
+    + WBBAR() + '<div class="grp">' + rowsOf().map(row).join('') + '</div>'
     + (done ? '<p class="hint">検査おわり ' + esc(cur.end || '') + '。記録書は取り込みで同じ案件に入れてください。</p>'
         + (cur.locked ? '<p class="hint">報告書が出たので、もう直せません</p>' : '<button class="big sec" onclick="reopen()">入力に戻す（撮り直す）</button><p class="hint">報告書が出るまでは、戻して撮り直せます</p>')
       : '<button class="big" id="fin" onclick="finish()">検査おわり</button><p class="hint">左の丸を押すと対象外。押すと送ります。記録書は取り込みで同じ案件に入れてください</p>');
