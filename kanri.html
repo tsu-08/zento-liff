@@ -405,12 +405,12 @@ function drawMaster(){
   const vbar = ver ? '<div class="vbar"><b>30v' + v.cur + '</b><span class="small">使用中</span>' + (v.draft ? '　<b>30v' + v.draft + ' 案</b><span class="small">（' + v.edits + 'か所）</span><button class="btn pri" id="vact">この版を使い始める</button><button class="btn ic" id="vdrop" title="案を取り消す">↶</button>' : (v.prev ? '<button class="btn ic" id="vback" title="前の版（30v' + v.prev + '）に戻す">↶</button>' : '')) + '</div>' : '';
   const cols = MR.show.concat(MR.head.includes('状態') ? ['状態'] : (MR.head.includes('有効') && !MR.show.includes('有効') ? ['有効'] : []));
   const rows = MR.rows.filter(r => !MQ || Object.values(r).join(' ').includes(MQ));
-  $('#main').innerHTML = '<div class="mtabs">' + MS.tabs.map(t => '<button data-t="' + t + '" aria-pressed="' + (t === MTAB) + '">' + MNAME[t] + '</button>').join('') + '<button id="tsheet">検査シート</button></div>' + vbar
+  $('#main').innerHTML = '<div class="mtabs">' + MS.tabs.map(t => '<button data-t="' + t + '" aria-pressed="' + (t === MTAB) + '">' + MNAME[t] + '</button>').join('') + (DEMO ? '<button id="tsheet">検査シート</button>' : '') + '</div>' + vbar
   + '<div class="panel"><div class="filters"><button class="btn ic" id="madd" title="足す" style="font-weight:700">＋</button><button class="btn ic" id="mexp" title="書き出す">⤓</button><button class="btn ic" id="mimp" title="まとめて取り込む">⤒</button><input id="mq" placeholder="🔍" value="' + esc(MQ) + '" style="width:200px"><button class="btn ic" id="rel" title="最新にする">⟳</button><span class="small">' + rows.length + '行</span></div>'
   + '<div class="tbl"><table><thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '<th></th></tr></thead><tbody>'
   + rows.map(r => '<tr>' + cols.map(c => '<td' + (c === MR.key[0] ? ' class="id"' : '') + '>' + esc(String(r[c] || '').slice(0, 80)) + '</td>').join('') + '<td style="white-space:nowrap"><button class="btn ic" data-me="' + esc(r._k) + '" title="直す">✎</button> <button class="btn ic" data-mo="' + esc(r._k) + '" title="廃止（消さない）">⊘</button></td></tr>').join('') + '</tbody></table></div></div>';
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { MQ = ''; loadM(b.dataset.t); });
-  $('#tsheet').onclick = () => go('sheets');
+  if ($('#tsheet')) $('#tsheet').onclick = () => go('sheets');   // 本番では隠す（12/16 作り直し待ち）
   $('#mq').oninput = e => { MQ = e.target.value; const p = e.target.selectionStart; drawMaster(); $('#mq').focus(); $('#mq').setSelectionRange(p, p); };
   $('#rel').onclick = () => go('master');
   const note = ver ? '<p class="small">評価項目・改善策は「案」に入り、「この版を使い始める」まで検査には使いません。</p>' : '<p class="small">すぐに反映します。</p>';
