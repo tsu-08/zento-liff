@@ -108,13 +108,15 @@
   #penv .ps { background:#c62828; color:#fff; }
   #camv .stage { position:absolute; left:0; right:0; top:0; bottom:150px; overflow:hidden; touch-action:none; }
   #camv video { width:100%; height:100%; object-fit:contain; background:#000; }
-  #camv .ttl { position:absolute; left:16px; top:calc(10px + env(safe-area-inset-top)); font-size:20px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.8); z-index:3; max-width:60%; }
-  #camv .cls { position:absolute; right:12px; top:calc(6px + env(safe-area-inset-top)); width:52px; height:52px; border-radius:50%; border:0; background:rgba(0,0,0,.5); color:#fff; font-size:26px; z-index:3; }
+  #camv .ctop { position:absolute; left:10px; right:10px; top:calc(8px + env(safe-area-inset-top)); display:flex; align-items:center; gap:8px; z-index:3; }
+  #camv .ttl { flex:1; min-width:0; font-size:19px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.8); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #camv .ci { flex:none; width:52px; height:52px; border-radius:50%; border:0; background:rgba(0,0,0,.55); color:#fff; display:flex; align-items:center; justify-content:center; flex-direction:column; font:inherit; font-size:11px; line-height:1.1; padding:0; cursor:pointer; }
+  #camv .ci.off { color:#888; }
+  #camv .ci.big { width:60px; height:60px; background:rgba(255,255,255,.18); }
   #camv .rail { position:absolute; left:0; right:0; bottom:0; height:150px; display:flex; align-items:center; justify-content:space-between; padding:0 28px calc(env(safe-area-inset-bottom)); }
   #camv .cnt { font-size:22px; font-weight:700; min-width:80px; }
   #camv .sh { width:84px; height:84px; border-radius:50%; border:5px solid #ddd; background:#fff; padding:0; }
   #camv .sh:active { transform:scale(.94); background:#ddd; }
-  #camv .gear { width:60px; height:60px; border-radius:50%; border:0; background:#fff; color:#222; font-size:28px; }
   #board { position:absolute; z-index:2; touch-action:none; }
   #board canvas { display:block; width:100%; height:auto; }
   #board .hd { position:absolute; left:-14px; top:-14px; width:28px; height:28px; border-radius:50%; background:#fff; border:2px solid #1f7a6d; }
@@ -123,7 +125,7 @@
   @media (orientation: landscape) and (max-height:600px) {
     #camv .stage { right:120px; bottom:0; }
     #camv .rail { left:auto; top:0; width:120px; height:auto; flex-direction:column-reverse; justify-content:space-around; padding:12px 0; }
-    #camv .cls { right:132px; }
+    #camv .ctop { right:130px; }
   }
 </style>
 </head>
@@ -133,23 +135,19 @@
 <div id="toast" class="toast"></div>
 <div id="camv">
   <div class="stage" id="stage"><video id="vid" playsinline muted autoplay></video><div id="board"><canvas id="bcv"></canvas><span class="hd" id="bhd"></span></div></div>
-  <div class="ttl" id="camt"></div><button class="cls" onclick="camClose()" aria-label="閉じる">✕</button>
-  <div class="rail"><span class="cnt" id="camc"></span><button class="sh" id="shut" aria-label="撮る" onclick="shoot()"></button><button class="gear" onclick="camSettings()" aria-label="設定">⚙︎</button></div>
+  <div class="ctop"><button class="ci" onclick="camClose()" aria-label="閉じる"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="ttl" id="camt"></div>
+    <button class="ci" id="cbd" onclick="bdToggle()" aria-label="看板"></button><button class="ci" id="cal" onclick="bdAlpha()" aria-label="看板の透け方"></button></div>
+  <div class="rail"><span class="cnt" id="camc"></span><button class="sh" id="shut" aria-label="撮る" onclick="shoot()"></button><button class="ci big" onclick="bdFlip()" aria-label="前面と背面を切り替える"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><path d="M8.5 13a3.5 3.5 0 0 1 6-2.4M15.5 13a3.5 3.5 0 0 1-6 2.4"/><path d="M14.5 8.5v2.2h-2.2M9.5 17.5v-2.2h2.2"/></svg></button></div>
   <div class="flash" id="flash"></div>
   <input id="camfile" type="file" accept="image/*" capture="environment" style="display:none" onchange="fallbackShot(this)">
 </div>
 <div id="penv"><canvas id="pcv"></canvas><div class="prail"><button class="pb" onclick="penClose()">やめる</button><button class="pb" onclick="penUndo()">1つ戻す</button><button class="pb ps" onclick="penSave()">保存</button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 4;
+const KN_VER = 5;
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
-// 見本だけ：本番前の未決5（長い項目名の折り返し）を見比べる。A＝「写真：0/1枚」のまま／B＝「0/1枚」だけ
-let WB = false; try { WB = DEMO && localStorage.getItem('kn_wrapB') === '1'; } catch (e) { }
-const PHT = () => WB ? '' : '写真：';
-function setWB(b){ WB = b; try { localStorage.setItem('kn_wrapB', b ? '1' : ''); } catch (e) { } drawInsp(); }
-const WBBAR = () => DEMO ? '<div class="sub" style="margin:4px 16px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">見本だけ：下の行の書き方<button class="tb" style="border:1px solid #ccc;border-radius:16px;padding:4px 12px;' + (WB ? '' : 'background:#1f5f4a;color:#fff') + '" onclick="setWB(false)">A 写真：0/1枚</button><button class="tb" style="border:1px solid #ccc;border-radius:16px;padding:4px 12px;' + (WB ? 'background:#1f5f4a;color:#fff' : '') + '" onclick="setWB(true)">B 0/1枚</button></div>' : '';
 const app = document.getElementById('app'), sheetEl = document.getElementById('sheet');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const J = { ok: '合格', ng: '不合格', na: '該当なし' };
@@ -219,7 +217,7 @@ async function drawList() {
     + '<h1 class="large">検査</h1><div class="sub" style="margin:0 4px 12px">' + mst + (DEMO ? '　<b>見本（送りません）</b>' : '') + '</div>'
     + (act.length ? '<div class="gh">入力中・送信待ち</div><div class="grp">' + act.map(row).join('') + '</div>' : '')
     + '<div class="gh">案件（選ぶと検査を追加できます）</div><input type="search" id="cq" placeholder="案件名で探す" value="' + esc(caseQ) + '" oninput="caseQ=this.value;drawCases()"><div id="cl"></div>'
-    + (done.length ? '<div class="gh">受付完了（7日で消えます）</div><div class="grp">' + done.map(row).join('') + '</div>' : '')
+    + (done.length ? '<div class="gh">送り終わった検査（この端末の一覧から7日で消えます。会社のデータは消えません）</div><div class="grp">' + done.map(row).join('') + '</div>' : '')
     + (ph.length ? '<div class="sub" style="margin:10px 16px">端末の中：まだ送っていない写真 ' + ph.length + '枚・約' + Math.max(1, Math.round(ph.reduce((a, x) => a + (x.size || 0), 0) / 1048576)) + 'MB</div>' : '');
   drawCases();
 }
@@ -308,22 +306,35 @@ function drawInsp() {
   const row = (r, i) => {
     const ph = phOfItem(r.id), j = cur.judge[r.id] || '';
     let jd, sub;
-    if (r.id === '__Z') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = PHT() + ph.length + '/1枚'; }
-    else if (r.id === '__O') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = PHT() + ph.length + '枚'; }
-    else if (r.id === '__S') { const g = new Set(ph.filter(p => p.kind === '指摘').map(p => p.grp)); jd = '<span class="jd none ' + (g.size ? '不合格' : '') + '" aria-hidden="true">' + (g.size ? '✕' : '') + '</span>'; sub = '指摘：' + g.size + '件　' + PHT() + ph.length + '枚'; }
-    else { const na = j === '該当なし';   // v3：左の丸は「対象外」の切り替えだけ（押すたびに 対象外⇔戻す、確認なし）
-      jd = '<button class="jd ' + (na ? '該当なし' : '') + '" aria-label="' + (na ? '対象外をやめる' : '対象外にする') + '" onclick="toggleNA(' + i + ')"' + (done ? ' disabled' : '') + '>' + (na ? '－' : '') + '</button>';
-      sub = na ? '対象外' : PHT() + ph.length + '/1枚'; }
+    if (r.id === '__Z') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '/1枚'; }
+    else if (r.id === '__O') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '枚'; }
+    else if (r.id === '__S') { const g = new Set(ph.filter(p => p.kind === '指摘').map(p => p.grp)); jd = '<span class="jd none ' + (g.size ? '不合格' : '') + '" aria-hidden="true">' + (g.size ? '✕' : '') + '</span>'; sub = '指摘：' + g.size + '件　' + '写真：' + ph.length + '枚'; }
+    else { const na = j === '該当なし';   // v5（12/16 鶴岡）：左の丸で 合格・不合格・対象外 を選ぶ（引き継ぎの見本どおり）。アプリの判定は参考、採点は記録書
+      jd = '<button class="jd ' + j + '" aria-label="判定：' + (JNAME[j] || '未検査') + '" onclick="judgeSheet(' + i + ')"' + (done ? ' disabled' : '') + '>' + (JMARK[j] || '') + '</button>';
+      sub = na ? '対象外' : '写真：' + ph.length + '/1枚　判定：' + (JNAME[j] || '未検査'); }
     return '<div class="irow' + (r.sp ? ' sp' : '') + '">' + jd + '<div class="tx" onclick="openItem(' + i + ')"><div class="t">' + (r.sp ? '' : (i) + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + (r.own ? '<span class="sub">（独自）</span>' : '') + '</div><div class="s">' + sub + '</div></div>'
       + (done ? '' : '<button class="cam" aria-label="撮る" onclick="camOpen(' + i + ')">' + CAM_SVG + '</button>') + '</div>';
   };
   app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="backList()">' + BACK + '</button><span class="sp"></span>' + SHBTN() + '</div>'
     + '<h2 style="margin:0 0 10px">' + esc(cur.name) + '<div class="sub">' + esc(cur.tpl || '防水') + '</div></h2>'
-    + '<div class="syncbar"><span>' + (cur.draftAt ? '最後に送った時刻 ' + esc(cur.draftAt.slice(11)) : 'まだ送っていません') + '</span><span class="sp"></span>' + (un ? '<span class="chip wait">未送信 ' + un + '枚</span>' : cur.draftAt && cur.savedRev === (cur.rev || 0) ? '<span class="chip done">送信済み</span>' : (cur.rev ? '<span class="chip wait">送信待ち</span>' : '')) + '</div>'
-    + WBBAR() + '<div class="grp">' + rowsOf().map(row).join('') + '</div>'
+    + '<div class="syncbar"><span>下書きの自動送信<br>' + (cur.draftAt ? '下書き送信済み ' + esc(cur.draftAt.slice(11)) : 'まだ送っていません（電波があれば自動で送ります）') + '</span><span class="sp"></span>' + (un ? '<span class="chip wait">未送信 ' + un + '枚</span>' : cur.draftAt && cur.savedRev === (cur.rev || 0) ? '<span class="chip done">送信済み</span>' : (cur.rev ? '<span class="chip wait">送信待ち</span>' : '')) + '</div>'
+    + '<div class="grp">' + rowsOf().map(row).join('') + '</div>'
     + (done ? '<p class="hint">検査おわり ' + esc(cur.end || '') + '。記録書は取り込みで同じ案件に入れてください。</p>'
         + (cur.locked ? '<p class="hint">報告書が出たので、もう直せません</p>' : '<button class="big sec" onclick="reopen()">入力に戻す（撮り直す）</button><p class="hint">報告書が出るまでは、戻して撮り直せます</p>')
-      : '<button class="big" id="fin" onclick="finish()">検査おわり</button><p class="hint">左の丸を押すと対象外。押すと送ります。記録書は取り込みで同じ案件に入れてください</p>');
+      : '<button class="big" id="fin" onclick="finish()">検査おわり</button><p class="hint">左の丸で判定（合格・不合格・対象外）。押すと送ります。記録書は取り込みで同じ案件に入れてください</p>');
+}
+const JNAME = { 合格: '合格', 不合格: '不合格', 該当なし: '対象外' };
+function judgeSheet(i) {   // 3つから選ぶ（確認なし。同じものを押すと未検査に戻す）
+  const it = rowsOf()[i], j = cur.judge[it.id] || '';
+  openSheet('<h3>' + i + '. ' + esc(it.name) + '</h3><div class="jsel">' + ['合格', '不合格', '該当なし'].map(k => '<button class="' + (j === k ? 'on ' + k : '') + '" onclick="closeSheet();setJudge(' + i + ',\'' + k + '\')">' + JNAME[k] + '</button>').join('') + '</div>'
+    + (j ? '<button class="big sec" style="margin-top:10px" onclick="closeSheet();setJudge(' + i + ',\'\')">未検査に戻す</button>' : ''));
+}
+async function setJudge(i, k) {
+  const it = rowsOf()[i];
+  if (k) cur.judge[it.id] = k; else delete cur.judge[it.id];
+  cur.upd[it.id] = { by: cur.by, at: ymdhm(new Date()) };
+  await DB.put('insp', cur); dirty(cur.key);
+  if (view === 'item') drawItem(); else drawInsp();
 }
 async function toggleNA(i) {   // 対象外 ⇔ 戻す（合格・不合格はアプリでは付けない：12/15）
   const it = rowsOf()[i];
@@ -339,7 +350,7 @@ function drawItem() {
   const r = rowsOf()[curIdx], ph = phOfItem(r.id), done = cur.st === 'おわり', j = cur.judge[r.id] || '';
   let body = '';
   if (!r.sp) {
-    body += (done ? '' : '<button class="big sec" style="margin:0 0 10px" onclick="toggleNA(' + curIdx + ')">' + (j === '該当なし' ? '対象外をやめる' : '対象外にする') + '</button>')
+    body += (done ? '<p class="sub">判定：' + (JNAME[j] || '未検査') + '</p>' : '<div class="jsel" style="margin:0 0 10px">' + ['合格', '不合格', '該当なし'].map(k => '<button class="' + (j === k ? 'on ' + k : '') + '" onclick="setJudge(' + curIdx + ',\'' + (j === k ? '' : k) + '\')">' + JNAME[k] + '</button>').join('') + '</div>')
       + '<div class="card"><h3>写真 ' + ph.length + '/1枚' + (j === '該当なし' ? '（対象外：報告書には出ません）' : '') + '</h3>' + thumbs(ph, done)
       + (done ? '' : '<div class="nav2" style="margin-top:12px"><button class="btn p" onclick="camOpen(' + curIdx + ')">撮影</button><button class="btn" onclick="libPick(' + curIdx + ')">ライブラリから追加</button></div>') + '</div>';
   } else if (r.id === '__O') {
@@ -448,7 +459,8 @@ async function penSave() {
 
 // ===== 撮影（12/10 仕様 7章：プレビュー・看板・シャッター・設定だけ。撮ったら確認なしで次が撮れる。1回5枚まで） =====
 const BD_DEF = { on: true, alpha: 0.6, x: null, y: null, w: 0.34, face: 'environment' };
-let bd = Object.assign({}, BD_DEF, LS.get('board') || {}), cam = null;
+const BD_SAVED = LS.get('board') || {};
+let bd = Object.assign({}, BD_DEF, { on: BD_SAVED.on !== undefined ? BD_SAVED.on : BD_DEF.on, alpha: BD_SAVED.alpha || BD_DEF.alpha, face: BD_SAVED.face || BD_DEF.face }), cam = null;
 const OTHER = ['IQ査定', '気密測定'];   // 8：その他の看板の候補（ほかは自由に書く）
 function camOpen(i, grp, other) {
   if (cur.st === 'おわり') return;
@@ -461,11 +473,13 @@ function camOpen(i, grp, other) {
   }
   let kind = r.id === '__Z' ? '全景' : r.id === '__S' ? (grp ? '是正完了' : '指摘') : r.id === '__O' ? 'その他' : '項目写真';
   if (kind === '指摘') { cur.grpN = (cur.grpN || 0) + 1; DB.put('insp', cur); grp = cur.grpN; }
-  const label = kind === '指摘' ? '指摘' : kind === '是正完了' ? '是正完了' : kind === '全景' ? '現場全景' : kind === 'その他' ? other : r.name;
+  // 12/16 鶴岡：看板に項目名は入れない。その他で文字を選んだとき（IQ査定など）と、指摘で是正完了を選んだときだけ出す
+  const label = kind === 'その他' ? other : kind === '是正完了' ? '是正完了' : '';
+  bd.x = null; bd.y = null; bd.w = BD_DEF.w;   // 看板の位置と大きさは開くたびに右下・元の大きさ
   cam = { i, item: r.sp ? '' : r.id, kind, grp: grp || 0, label, n: 0, base: phOfItem(r.id).length, stream: null, back: view };
   document.getElementById('camt').textContent = (r.sp ? '' : i + '. ') + (kind === '是正完了' ? '指摘：是正完了' : kind === 'その他' ? 'その他：' + other : r.name);
   document.getElementById('camv').classList.add('on');
-  camCount(); camStart();
+  camCount(); camIcons(); camStart();
 }
 async function camStart() {
   const v = document.getElementById('vid');
@@ -486,8 +500,8 @@ function camClose() {
 function camCount() { const c = document.getElementById('camc'); const n = cam.base + cam.n; c.textContent = cam.kind === '項目写真' || cam.kind === '全景' ? n + '/1枚' : '今回 ' + cam.n + '/5枚'; }
 // 看板：工事名・撮影者・撮影日（西暦：12/10 鶴岡）＋大きな文字。焼き込みと画面の表示は同じ絵
 function drawBoardTo(cv, wpx) {
-  const h = Math.round(wpx * 0.78), x = cv.getContext('2d'); cv.width = wpx; cv.height = h;
-  const lw = Math.max(1, wpx / 140), c1 = wpx * 0.3, rh = h * 0.2, fs = rh * 0.5;
+  const h = Math.round(wpx * BR()), x = cv.getContext('2d'); cv.width = wpx; cv.height = h;
+  const lw = Math.max(1, wpx / 140), c1 = wpx * 0.3, rh = wpx * 0.78 * 0.2, fs = rh * 0.5;
   x.globalAlpha = 1; x.fillStyle = 'rgba(240,242,240,1)'; x.fillRect(0, 0, wpx, h);
   x.strokeStyle = '#111'; x.lineWidth = lw * 2; x.strokeRect(lw, lw, wpx - lw * 2, h - lw * 2); x.lineWidth = lw;
   const d = new Date(), date = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
@@ -501,9 +515,11 @@ function drawBoardTo(cv, wpx) {
       x.fillText(t.slice(0, k2), c1 + wpx * 0.03, y + rh * 0.3); x.fillText(fit(x, t.slice(k2), vw), c1 + wpx * 0.03, y + rh * 0.72);
     } });
   x.beginPath(); x.moveTo(c1, 0); x.lineTo(c1, rh * 3); x.stroke();
+  if (!cam.label) return;   // 項目名は入れない（12/16）
   let big = rh * 1.1; x.font = '700 ' + big + 'px sans-serif'; while (x.measureText(cam.label).width > wpx * 0.92 && big > fs * 0.9) { big *= 0.92; x.font = '700 ' + big + 'px sans-serif'; }
   x.textAlign = 'center'; x.fillText(fit(x, cam.label, wpx * 0.94), wpx / 2, rh * 3 + (h - rh * 3) / 2); x.textAlign = 'left';
 }
+const BR = () => cam && cam.label ? 0.78 : 0.468;   // 看板の縦横比（大きな文字がないときは3行だけ）
 function fit(x, s, w) { s = String(s || ''); if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; }
 function vidRect() {   // 映像が実際に映っている所（object-fit:contain）
   const st = document.getElementById('stage').getBoundingClientRect(), v = document.getElementById('vid');
@@ -513,7 +529,7 @@ function vidRect() {   // 映像が実際に映っている所（object-fit:cont
 function placeBoard() {
   const b = document.getElementById('board'); if (!cam) return;
   b.style.display = bd.on ? 'block' : 'none'; if (!bd.on) return;
-  const R = vidRect(), w = R.w * bd.w, h = w * 0.78;
+  const R = vidRect(), w = R.w * bd.w, h = w * BR();
   const bx = bd.x == null ? 1 - bd.w - 0.02 : bd.x, by = bd.y == null ? 1 - h / R.h - 0.03 : bd.y;
   b.style.left = (R.x + bx * R.w) + 'px'; b.style.top = (R.y + by * R.h) + 'px'; b.style.width = w + 'px'; b.style.opacity = bd.alpha;
   drawBoardTo(document.getElementById('bcv'), Math.round(w * (window.devicePixelRatio || 1)));
@@ -524,19 +540,22 @@ window.addEventListener('resize', () => { if (cam) placeBoard(); });
   const cur0 = () => { const R = vidRect(), r = b.getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect(); return { R, x: (r.left - st.left - R.x) / R.w, y: (r.top - st.top - R.y) / R.h, w: r.width / R.w }; };
   b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); const c = cur0(); m = { rs: e.target === hd, sx: e.clientX, sy: e.clientY, c }; });
   b.addEventListener('pointermove', e => { if (!m) return; const R = m.c.R, dx = (e.clientX - m.sx) / R.w, dy = (e.clientY - m.sy) / R.h;
-    if (m.rs) { const w = Math.min(0.9, Math.max(0.15, m.c.w - dx)); bd.w = w; bd.x = Math.min(1 - 0.02, m.c.x + (m.c.w - w)); bd.y = m.c.y + (m.c.w - w) * R.w * 0.78 / R.h; }
-    else { bd.x = Math.min(1 - m.c.w, Math.max(0, m.c.x + dx)); bd.y = Math.min(1 - m.c.w * R.w * 0.78 / R.h, Math.max(0, m.c.y + dy)); }
+    if (m.rs) { const w = Math.min(0.9, Math.max(0.15, m.c.w - dx)); bd.w = w; bd.x = Math.min(1 - 0.02, m.c.x + (m.c.w - w)); bd.y = m.c.y + (m.c.w - w) * R.w * BR() / R.h; }
+    else { bd.x = Math.min(1 - m.c.w, Math.max(0, m.c.x + dx)); bd.y = Math.min(1 - m.c.w * R.w * BR() / R.h, Math.max(0, m.c.y + dy)); }
     placeBoard(); });
-  b.addEventListener('pointerup', () => { if (m) { LS.set('board', bd); m = null; } });
+  b.addEventListener('pointerup', () => { m = null; });   // 位置と大きさは覚えない（開き直すと右下に戻る）
 })();
-function camSettings() {
-  const al = [['透過なし', 1], ['半透明', 0.6], ['透明', 0.35]];
-  openSheet('<h3>撮影の設定</h3><div class="jbig">'
-    + '<button onclick="bd.on=!bd.on;LS.set(\'board\',bd);placeBoard();camSettings()">看板：' + (bd.on ? 'ON' : 'OFF') + '</button>'
-    + '<div class="jsel">' + al.map(a => '<button class="' + (bd.alpha === a[1] ? 'on 合格' : '') + '" onclick="bd.alpha=' + a[1] + ';LS.set(\'board\',bd);placeBoard();camSettings()">' + a[0] + '</button>').join('') + '</div>'
-    + '<button onclick="bd.x=null;bd.y=null;bd.w=' + BD_DEF.w + ';LS.set(\'board\',bd);placeBoard();closeSheet()">看板を右下・元の大きさに戻す</button>'
-    + '<button onclick="bd.face=bd.face===\'environment\'?\'user\':\'environment\';LS.set(\'board\',bd);closeSheet();camStart()">前面／背面を切り替える</button></div>');
+const BD_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="12" rx="1"/><path d="M3 9h18M3 13h18M9 5v8M8 17v3M16 17v3"/></svg>';
+function camIcons() {   // 看板のON／OFFと透け方はアイコン（押すたびに切り替え、端末に覚える）
+  const b = document.getElementById('cbd'), a = document.getElementById('cal'); if (!b) return;
+  b.innerHTML = BD_SVG + (bd.on ? '' : '<span>OFF</span>'); b.classList.toggle('off', !bd.on); b.setAttribute('aria-label', '看板 ' + (bd.on ? 'ON' : 'OFF'));
+  const al = { 1: '濃く', 0.6: '半透明', 0.35: '薄く' }[bd.alpha] || '半透明';
+  a.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" opacity="' + bd.alpha + '"/></svg><span>' + al + '</span>';
+  a.style.display = bd.on ? '' : 'none';
 }
+function bdToggle() { bd.on = !bd.on; LS.set('board', { on: bd.on, alpha: bd.alpha, face: bd.face }); camIcons(); placeBoard(); }
+function bdAlpha() { const L = [0.6, 0.35, 1]; bd.alpha = L[(L.indexOf(bd.alpha) + 1) % L.length]; LS.set('board', { on: bd.on, alpha: bd.alpha, face: bd.face }); camIcons(); placeBoard(); }
+function bdFlip() { bd.face = bd.face === 'environment' ? 'user' : 'environment'; LS.set('board', { on: bd.on, alpha: bd.alpha, face: bd.face }); camStart(); }
 async function shoot() {
   if (!cam) return;
   if (!cam.live) { document.getElementById('camfile').click(); return; }
@@ -555,7 +574,7 @@ function burn(src, sw, sh) {   // 長辺1600pxのJPEG（位置情報は付かな
   const r = Math.min(1, 1600 / Math.max(sw, sh)), w = Math.round(sw * r), h = Math.round(sh * r);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(src, 0, 0, w, h);
   if (bd.on) {
-    const bw = Math.round(w * bd.w), bh = Math.round(bw * 0.78), bx = bd.x == null ? w * (1 - bd.w - 0.02) : bd.x * w, by = bd.y == null ? h - bh - h * 0.03 : bd.y * h;
+    const bw = Math.round(w * bd.w), bh = Math.round(bw * BR()), bx = bd.x == null ? w * (1 - bd.w - 0.02) : bd.x * w, by = bd.y == null ? h - bh - h * 0.03 : bd.y * h;
     const bc = document.createElement('canvas'); drawBoardTo(bc, bw); x.globalAlpha = bd.alpha; x.drawImage(bc, bx, by); x.globalAlpha = 1;
   }
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8));
@@ -638,7 +657,7 @@ function payload(i, P) {
   return {
     形式: 'zento-kensa/1', アプリ版: 'kensa v' + KN_VER, 送信日時: ymdhm(new Date()), 状態: i.st === 'おわり' ? '検査おわり' : '下書き',
     検査: { 端末検査キー: i.key, ANDPAD案件ID: i.anken, 物件ID: i.bk, 案件名: i.name, 工程コード: i.proc, 検査シートID: i.sheet || '', 検査シート名: i.tpl || '', 構造: i.struct, 依頼区分: '', 検査日: i.date, 開始日時: i.start, 終了日時: i.end || '', 検査員ID: i.by, 同行検査員ID: [], マスタ版: i.ver },
-    判定: i.items.map(it => ({ 項目ID: it.own ? '' : it.id, シートの行: it.own ? it.id : '', 独自の項目名: it.own ? it.name : '', 版: i.ver, 判定: i.judge[it.id] === '該当なし' ? '該当なし' : '', 出どころ: 'アプリ', 入力者ID: (i.upd[it.id] || {}).by || '', 入力日時: (i.upd[it.id] || {}).at || '' })),
+    判定: i.items.map(it => ({ 項目ID: it.own ? '' : it.id, シートの行: it.own ? it.id : '', 独自の項目名: it.own ? it.name : '', 版: i.ver, 判定: ['合格', '不合格', '該当なし'].indexOf(i.judge[it.id]) >= 0 ? i.judge[it.id] : '', 出どころ: 'アプリ', 入力者ID: (i.upd[it.id] || {}).by || '', 入力日時: (i.upd[it.id] || {}).at || '' })),
     申し送り: i.items.filter(it => i.cmt[it.id]).map(it => ({ 項目ID: it.id, 内容: i.cmt[it.id] })),
     写真: P.map(p => ({ 写真キー: p.pk, 種別: p.kind, 項目ID: /^X:/.test(p.item || '') ? '' : p.item || '', シートの行: /^X:/.test(p.item || '') ? p.item : '', 撮影のまとまり: p.grp || '', 撮影元: p.src, 撮影日時: p.at, 撮影者ID: p.by, ハッシュ: p.hash || '', 看板の文字: p.kind === 'その他' ? p.label || '' : '', 元の写真キー: p.orig || '', 受付: p.sent ? '済' : '' }))
   };
