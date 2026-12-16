@@ -152,7 +152,7 @@
 <div id="penv"><canvas id="pcv"></canvas><div class="prail"><button class="pb" onclick="penClose()">やめる</button><button class="pb" onclick="penUndo()">1つ戻す</button><button class="pb ps" onclick="penSave()">保存</button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 9;
+const KN_VER = 10;
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
@@ -506,7 +506,7 @@ function camOpen(i, grp, other) {
   let kind = r.id === '__Z' ? '全景' : r.id === '__S' ? (grp ? '是正完了' : '指摘') : r.id === '__O' ? 'その他' : r.id === '__R' ? '参考' : '項目写真';
   if (kind === '指摘') { cur.grpN = (cur.grpN || 0) + 1; DB.put('insp', cur); grp = cur.grpN; }
   // 12/16 鶴岡：看板に項目名は入れない。その他で文字を選んだとき（IQ査定など）と、指摘で是正完了を選んだときだけ出す
-  const label = kind === '是正完了' ? '是正完了' : (other || '');   // その他・参考も空欄で始め、看板の欄を押して文字を選ぶ・書く   // 大きな欄は空欄で残し、押すと書ける
+  const label = kind === '指摘' ? '指摘' : kind === '是正完了' ? '是正完了' : (other || '');   // 12/16 鶴岡：指摘は最初から「指摘」   // その他・参考も空欄で始め、看板の欄を押して文字を選ぶ・書く   // 大きな欄は空欄で残し、押すと書ける
   bd.x = null; bd.y = null; bd.w = BD_DEF.w;   // 看板の位置と大きさは開くたびに右下・元の大きさ
   cam = { i, item: r.sp ? '' : r.id, kind, grp: grp || 0, label, n: 0, base: phOfItem(r.id).length, stream: null, back: view };
   document.getElementById('camt').textContent = (r.sp ? '' : i + '. ') + (kind === '是正完了' ? '指摘：是正完了' : kind === 'その他' ? 'その他' : r.name);
@@ -593,7 +593,7 @@ function camIcons() {   // 看板のON／OFFと透け方はアイコン（押す
   a.style.display = bd.on ? '' : 'none';
 }
 function bdEdit() {   // 看板の大きな欄の文字（この撮影の間だけ。写真に焼き込み、看板の文字として送る）
-  const used = [...new Set(curPh.filter(p => p.label).map(p => p.label))].filter(l => OTHER.indexOf(l) < 0 && l !== '是正完了');
+  const used = [...new Set(curPh.filter(p => p.label).map(p => p.label))].filter(l => OTHER.indexOf(l) < 0 && l !== '是正完了' && l !== '指摘');
   openSheet('<h3>看板の文字</h3><div class="jbig">' + OTHER.concat(used).map(l => '<button onclick="cam.label=\'' + esc(l).replace(/'/g, '') + '\';closeSheet();placeBoard()">' + esc(l) + '</button>').join('') + '</div>'
     + '<input type="search" id="bdl" value="' + esc(cam.label || '') + '" placeholder="ほかの文字を書く（空欄でもよい）" style="font-size:20px;margin-top:12px"><button class="big" onclick="cam.label=(document.getElementById(\'bdl\').value||\'\').trim();closeSheet();placeBoard()">この文字にする</button>');
   }
