@@ -52,6 +52,8 @@
   /* 検査詳細の行：左に判定の丸・右にカメラ */
   .irow { display:flex; align-items:center; gap:10px; padding:10px 10px 10px 12px; min-height:76px; position:relative; }
   .irow.sp { background:rgba(118,118,128,.06); }
+  .rdet { padding:4px 14px 14px 72px; background:rgba(31,122,109,.05); }
+  .rdet .k { font-size:14px; color:var(--sub); margin-top:8px; } .rdet .v { font-size:17px; line-height:1.5; white-space:pre-wrap; }
   .jd { all:unset; cursor:pointer; flex:none; width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; border:3px solid #b9c0bd; color:#8a938f; background:var(--card); }
   .jd.合格 { background:var(--ok); border-color:var(--ok); color:#fff; }
   .jd.不合格 { border-color:var(--ng); color:var(--ng); }
@@ -150,7 +152,7 @@
 <div id="penv"><canvas id="pcv"></canvas><div class="prail"><button class="pb" onclick="penClose()">やめる</button><button class="pb" onclick="penUndo()">1つ戻す</button><button class="pb ps" onclick="penSave()">保存</button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 7;
+const KN_VER = 8;
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
@@ -211,8 +213,12 @@ window.addEventListener('online', () => { if (!initOk) init(); kick(); });
 // ===== 一覧（今日の検査と送信） =====
 async function drawList() {
   view = 'list'; cur = null; document.title = '検査';
-  const L = (await DB.all('insp')).sort((a, b) => b.start.localeCompare(a.start));
+  let L = (await DB.all('insp')).sort((a, b) => b.start.localeCompare(a.start));
   const phs = await DB.all('ph');
+  // 12/16 鶴岡：入力中・送信待ちのまま7日たったもの（最後に触ってから）はテストなどとして端末から消す
+  const old = Date.now() - 7 * 864e5, tm = t => new Date(String(t || '').replace(/\//g, '-').replace(' ', 'T')).getTime() || 0;
+  for (const i of L.filter(i => !i.sentAll)) { const last = Math.max(tm(i.start), tm(i.end), ...Object.values(i.upd || {}).map(u => tm(u.at)), ...phs.filter(p => p.key === i.key).map(p => tm(p.at)));
+    if (last && last < old) { for (const p of phs.filter(p => p.key === i.key)) await DB.del('ph', p.pk); await DB.del('insp', i.key); L = L.filter(x => x.key !== i.key); } }
   const st = i => { const p = phs.filter(x => x.key === i.key && !x.gone); const un = p.filter(x => !x.sent).length;
     if (i.st === 'おわり') return i.sentAll ? ['受付完了', 'done', '写真' + p.length + '枚'] : ['送信待ち', 'wait', '写真 ' + (p.length - un) + '/' + p.length + '枚'];
     return ['入力中', '', '写真' + p.length + '枚' + (un ? '（未送信' + un + '）' : '')]; };
@@ -222,7 +228,7 @@ async function drawList() {
   const ph = phs.filter(x => !x.sent && !x.gone && x.blob);
   app.innerHTML = '<div class="lt"><span class="sp"></span>' + (ZAPP.app ? '<button class="tb" aria-label="設定" onclick="settings()">⚙︎</button>' : '') + '</div>'
     + '<h1 class="large">検査</h1><div class="sub" style="margin:0 4px 12px">' + mst + (DEMO ? '　<b>見本（送りません）</b>' : '') + '</div>'
-    + (act.length ? '<div class="gh">入力中・送信待ち</div><div class="grp">' + act.map(row).join('') + '</div>' : '')
+    + (act.length ? '<div class="gh">入力中・送信待ち（7日さわらないと消えます）</div><div class="grp">' + act.map(row).join('') + '</div>' : '')
     + '<div class="gh">案件（選ぶと検査を追加できます）</div><input type="search" id="cq" placeholder="案件名で探す" value="' + esc(caseQ) + '" oninput="caseQ=this.value;drawCases()"><div id="cl"></div>'
     + (done.length ? '<div class="gh">送り終わった検査（この端末の一覧から7日で消えます。会社のデータは消えません）</div><div class="grp">' + done.map(row).join('') + '</div>' : '')
     + (ph.length ? '<div class="sub" style="margin:10px 16px">端末の中：まだ送っていない写真 ' + ph.length + '枚・約' + Math.max(1, Math.round(ph.reduce((a, x) => a + (x.size || 0), 0) / 1048576)) + 'MB</div>' : '');
@@ -281,7 +287,7 @@ function drawTpl() {
 function startInsp(id, sid) {
   const c = cases.find(x => x.id === id), sh = sheetsOf().find(x => x.id === sid); if (!c || !sh) return;
   const byId = {}; (master.items || []).forEach(it => byId[it.id] = it);
-  const items = sh.items.map((it, n) => it.id ? { id: it.id, name: it.name || (byId[it.id] || {}).name || it.id, star: it.star != null ? !!it.star : !!(byId[it.id] || {}).star }
+  const items = sh.items.map((it, n) => it.id ? { id: it.id, name: it.name || (byId[it.id] || {}).name || it.id, star: it.star != null ? !!it.star : !!(byId[it.id] || {}).star, check: it.check || (byId[it.id] || {}).check || '', shoot: it.shoot || (byId[it.id] || {}).shoot || '' }
     : { id: 'X:' + sh.id + ':' + (n + 1), name: it.name, star: !!it.star, own: true });   // メーカー独自：写真と対象外だけ。採点しない
   const now = new Date();
   const key = 'AP-' + (me && me.pid || 'H00000') + '-' + String(now.getFullYear()).slice(2) + pad(now.getMonth() + 1) + pad(now.getDate()) + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
@@ -294,6 +300,7 @@ const structOf = s => !s ? '' : /鉄骨|ユニット/.test(s) ? '鉄骨・ユニ
 
 // ===== 検査詳細 =====
 async function openInsp(key) {
+  if (!cur || cur.key !== key) OPENROW = '';
   cur = await DB.get('insp', key); if (!cur) { drawList(); return; }
   curPh = (await DB.phOf(key)).filter(x => !x.gone);
   view = 'insp'; drawInsp();
@@ -314,14 +321,14 @@ function drawInsp() {
     const ph = phOfItem(r.id), j = cur.judge[r.id] || '';
     let jd, sub;
     if (r.id === '__Z') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '/1枚'; }
-    else if (r.id === '__O') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '枚'; }
-    else if (r.id === '__R') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '枚（報告書には出ません）'; }
+    else if (r.id === '__O') { jd = '<button class="jd ' + j + '" aria-label="判定：' + (JNAME[j] || '未検査') + '" onclick="cycleJudge(' + i + ')"' + (done ? ' disabled' : '') + '>' + (JMARK[j] || '') + '</button>'; sub = j === '該当なし' ? '対象外' : '写真：' + ph.length + '枚　判定：' + (JNAME[j] || '未検査'); }   // 12/16：その他も判定できる
+    else if (r.id === '__R') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '枚（報告書に載せるかは後で選べます。選ばなければ載りません）'; }
     else if (r.id === '__S') { const g = new Set(ph.filter(p => p.kind === '指摘').map(p => p.grp)); jd = '<span class="jd none ' + (g.size ? '不合格' : '') + '" aria-hidden="true">' + (g.size ? '✕' : '') + '</span>'; sub = '指摘：' + g.size + '件　' + '写真：' + ph.length + '枚'; }
     else { const na = j === '該当なし';   // v5（12/16 鶴岡）：左の丸で 合格・不合格・対象外 を選ぶ（引き継ぎの見本どおり）。アプリの判定は参考、採点は記録書
       jd = '<button class="jd ' + j + '" aria-label="判定：' + (JNAME[j] || '未検査') + '" onclick="cycleJudge(' + i + ')"' + (done ? ' disabled' : '') + '>' + (JMARK[j] || '') + '</button>';
       sub = na ? '対象外' : '写真：' + ph.length + '/1枚　判定：' + (JNAME[j] || '未検査'); }
-    return '<div class="irow' + (r.sp ? ' sp' : '') + '">' + jd + '<div class="tx" onclick="openItem(' + i + ')"><div class="t">' + (r.sp ? '' : (i) + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + (r.own ? '<span class="sub">（独自）</span>' : '') + '</div><div class="s">' + sub + '</div></div>'
-      + (done ? '' : '<button class="cam" aria-label="撮る" onclick="camOpen(' + i + ')">' + CAM_SVG + '</button>') + '</div>';
+    return '<div class="irow' + (r.sp ? ' sp' : '') + '">' + jd + '<div class="tx" onclick="toggleRow(' + i + ')"><div class="t">' + (r.sp ? '' : (i) + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + (r.own ? '<span class="sub">（独自）</span>' : '') + '</div><div class="s">' + sub + '</div></div>'
+      + (done ? '' : '<button class="cam" aria-label="撮る" onclick="camOpen(' + i + ')">' + CAM_SVG + '</button>') + '</div>' + (OPENROW === r.id ? rowDetail(r, i, ph, done) : '');
   };
   app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="backList()">' + BACK + '</button><span class="sp"></span>' + SHBTN() + '</div>'
     + '<h2 style="margin:0 0 10px">' + esc(cur.name) + '<div class="sub">' + esc(cur.tpl || '防水') + '</div></h2>'
@@ -329,7 +336,7 @@ function drawInsp() {
     + '<div class="grp">' + rowsOf().map(row).join('') + '</div>'
     + (done ? '<p class="hint">検査おわり ' + esc(cur.end || '') + '</p>'
         + (cur.locked ? '<p class="hint">報告書が出たので、もう直せません</p>' : '<button class="big sec" onclick="reopen()">入力に戻す（撮り直す）</button><p class="hint">報告書が出るまでは、戻して撮り直せます</p>')
-      : '<button class="big" id="fin" onclick="finish()">検査おわり</button><p class="hint">左の丸を押すたびに 合格→不合格→対象外→空 と変わります</p>');
+      : '<button class="big" id="fin" onclick="finish()">検査おわり</button>');
 }
 const JNAME = { 合格: '合格', 不合格: '不合格', 該当なし: '対象外' };
 // 12/16 鶴岡：押すたびに 合格✓ → 不合格✕ → 対象外－ → 空 と順に変わる（確認なし）
@@ -354,6 +361,16 @@ async function toggleNA(i) {   // 対象外 ⇔ 戻す（合格・不合格は�
   if (view === 'item') drawItem(); else drawInsp();
 }
 
+// ===== 12/16 鶴岡：行を押すと、その下に確認内容（評価項目マスタの基準値）・撮影の注意（マスタにあるときだけ）・写真を出す =====
+let OPENROW = '';
+function toggleRow(i) { const r = rowsOf()[i]; OPENROW = OPENROW === r.id ? '' : r.id; drawInsp(); }
+function rowDetail(r, i, ph, done) {
+  const m = (master && master.items || []).find(x => x.id === r.id) || {}, chk = r.check || m.check || '', sh = r.shoot || m.shoot || '';
+  return '<div class="rdet">' + (chk ? '<div class="k">確認内容</div><div class="v">' + esc(chk) + '</div>' : '')
+    + (sh ? '<div class="k">撮影の注意</div><div class="v">' + esc(sh) + '</div>' : '')
+    + (ph.length ? '<div class="k">写真</div>' + thumbs(ph.filter(p => p.kind !== '是正完了'), done) : '')
+    + '<button class="btn" style="margin-top:10px;width:100%" onclick="openItem(' + i + ')">' + '写真の画面を開く' + '</button></div>';
+}
 // ===== 項目の詳細 =====
 function openItem(i) { curIdx = i; view = 'item'; drawItem(); window.scrollTo(0, 0); }
 function drawItem() {
@@ -364,7 +381,7 @@ function drawItem() {
       + '<div class="card"><h3>写真 ' + ph.length + '/1枚' + (j === '該当なし' ? '（対象外：報告書には出ません）' : '') + '</h3>' + thumbs(ph, done)
       + (done ? '' : '<div class="nav2" style="margin-top:12px"><button class="btn p" onclick="camOpen(' + curIdx + ')">撮影</button><button class="btn" onclick="libPick(' + curIdx + ')">ライブラリから追加</button></div>') + '</div>';
   } else if (r.id === '__R') {
-    body += '<div class="card"><h3>参考の写真（報告書には出ません。好例の紹介などに使えます）</h3>' + (done ? '' : '<button class="btn p" style="width:100%;background:var(--ok)" onclick="camOpen(' + curIdx + ')">参考を撮る</button>') + thumbs(ph, done) + '</div>';
+    body += '<div class="card"><h3>参考の写真（報告書に載せるかは後で選べます。選ばなければ載りません。好例の紹介などに使えます）</h3>' + (done ? '' : '<button class="btn p" style="width:100%;background:var(--ok)" onclick="camOpen(' + curIdx + ')">参考を撮る</button>') + thumbs(ph, done) + '</div>';
   } else if (r.id === '__O') {
     body += '<div class="card"><h3>その他の写真（撮るときに看板の下の欄を押して文字を選びます）</h3>' + (done ? '' : '<button class="btn p" style="width:100%" onclick="camOpen(' + curIdx + ')">撮影</button>')
       + (ph.length ? [...new Set(ph.map(p => p.label || ''))].map(l => '<div class="grpbox"><div class="hd"><b>' + (l ? esc(l) : '（文字なし）') + '</b></div>' + thumbs(ph.filter(p => (p.label || '') === l), done) + '</div>').join('') : '<p class="sub">まだ撮っていません</p>') + '</div>';
@@ -675,6 +692,7 @@ function payload(i, P) {
   return {
     形式: 'zento-kensa/1', アプリ版: 'kensa v' + KN_VER, 送信日時: ymdhm(new Date()), 状態: i.st === 'おわり' ? '検査おわり' : '下書き',
     検査: { 端末検査キー: i.key, ANDPAD案件ID: i.anken, 物件ID: i.bk, 案件名: i.name, 工程コード: i.proc, 検査シートID: i.sheet || '', 検査シート名: i.tpl || '', 構造: i.struct, 依頼区分: '', 検査日: i.date, 開始日時: i.start, 終了日時: i.end || '', 検査員ID: i.by, 同行検査員ID: [], マスタ版: i.ver },
+    その他の判定: ['合格', '不合格', '該当なし'].indexOf(i.judge.__O) >= 0 ? i.judge.__O : '',
     判定: i.items.map(it => ({ 項目ID: it.own ? '' : it.id, シートの行: it.own ? it.id : '', 独自の項目名: it.own ? it.name : '', 版: i.ver, 判定: ['合格', '不合格', '該当なし'].indexOf(i.judge[it.id]) >= 0 ? i.judge[it.id] : '', 出どころ: 'アプリ', 入力者ID: (i.upd[it.id] || {}).by || '', 入力日時: (i.upd[it.id] || {}).at || '' })),
     申し送り: i.items.filter(it => i.cmt[it.id]).map(it => ({ 項目ID: it.id, 内容: i.cmt[it.id] })),
     写真: P.map(p => ({ 写真キー: p.pk, 種別: p.kind, 項目ID: /^X:/.test(p.item || '') ? '' : p.item || '', シートの行: /^X:/.test(p.item || '') ? p.item : '', 撮影のまとまり: p.grp || '', 撮影元: p.src, 撮影日時: p.at, 撮影者ID: p.by, ハッシュ: p.hash || '', 看板の文字: p.label || '', 元の写真キー: p.orig || '', 受付: p.sent ? '済' : '' }))
@@ -694,7 +712,7 @@ function demoApi(b) {
   return new Promise(ok => setTimeout(() => {
     if (b.a === 'knInit') ok({ ok: true, me: { pid: 'H00001', name: '検査員A', board: '相談センター' }, cases: [
       { id: 'D-1001', name: 'B邸', kk: 'A社', struct: '在来' }, { id: 'D-1002', name: 'C邸', kk: 'A社', struct: '' }, { id: 'D-1003', name: 'D邸', kk: 'E社', struct: '鉄骨' }],
-      master: { ver: '30v9', items: DEMO_ITEMS.map((r, k) => ({ id: r[0], struct: r[1], name: r[2], check: r[3], star: r[4], order: k })),
+      master: { ver: '30v9', items: DEMO_ITEMS.map((r, k) => ({ id: r[0], struct: r[1], name: r[2], check: r[3], star: r[4], order: k, shoot: k === 0 ? '防水紙の品番の印字が読めるように寄って撮る' : '' })),
         sheets: [{ id: 'SH-0001', name: '防水検査（木造在来）', group: '新築現場インスペクションB', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).map(r => ({ id: r[0] })) },
           { id: 'SH-0002', name: '防水検査（シャーウッド）', group: '■積水ハウス', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(0, 12).map(r => ({ id: r[0] })).concat([{ id: '', name: '透湿ルーフィング（メーカー指定品）' }]) },
           { id: 'SH-0004', name: '防水検査（木造在来・簡易）', group: '', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(0, 8).map(r => ({ id: r[0] })) },
