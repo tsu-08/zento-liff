@@ -1,3 +1,4 @@
+// アプリの共通メニュー v3 2026-12-15（v3：検査タブ（防水試作）を一番左に。試作の間は管理できる人だけ）
 // アプリの共通メニュー v2 2026-12-09（v2：知らせのタブ。報告書のタブは全員に）
 // アプリの共通メニュー v1 2026-12-09（見本 v4：白黒のピクトグラム、作業の順に左から）
 // スマホ・iPad：下のタブ（取り込み→報告書作成→承認→報告書）。PC（横幅900px以上）：左の縦メニュー＋PCだけ 集計・マスタ・人。
@@ -5,6 +6,7 @@
 // 役割（承認できるか・管理できるか）は受付係の admMe で知り、この端末に覚える（adm_me。ログアウトで消える）。
 const ZNAV = (() => {
   const IC = {
+    cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="4"/>',
     in: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
     pen: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
     ok: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
@@ -15,6 +17,7 @@ const ZNAV = (() => {
     ppl: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 8h5M16 12h5M17 16h4"/>'
   };
   const ITEMS = [
+    { k: 'kensa', t: '検査', href: 'kensa.html', ic: 'cam', need: 'adm' },
     { k: 'in', t: '取り込み', href: 'torikomi.html', ic: 'in' },
     { k: 'work', t: '報告書作成', href: 'torikomi.html#work', ic: 'pen' },
     { k: 'appr', t: '承認', href: 'kanri.html#appr', ic: 'ok', need: 'appr' },
@@ -32,6 +35,7 @@ const ZNAV = (() => {
   function current() {
     const p = location.pathname.split('/').pop() || 'torikomi.html', h = location.hash.replace('#', '');
     if (p === 'torikomi.html' || p === '') return h === 'work' ? 'work' : 'in';
+    if (p === 'kensa.html') return 'kensa';
     if (p === 'kanri.html') return ['appr', 'list', 'news', 'week', 'master', 'people', 'log'].indexOf(h) >= 0 ? (h === 'log' ? 'master' : h) : active;
     return active;
   }

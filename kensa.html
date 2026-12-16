@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>検査</title>
+<!-- 検査の画面 v4 2026-12-15（本番前の未決への鶴岡の答え：app/kensa/検査アプリ_本番前の未決_20261215_v1.md）
+     3 始め方はANDPAD検査と同じ：案件一覧（探す）→案件の画面（検査の一覧・右上の「検査を追加」）→検査を選ぶ（防水検査（木造）／（鉄骨・ユニット））。検査グループ→検査シート（市村塾のマスタ。メーカー独自の行は採点しない）を選ぶ（12/16）
+     1 電波なしでも開ける（sw.js） 2 左上の「←」で戻る。何も入れていない検査は戻ると消える（送らない） 4「検査おわり」のあとも「入力に戻す」で撮り直せる（報告書が出たら受け口が断る）
+     6 看板の撮影者＝一般社団法人住まいと土地の総合相談センター（長い名前は字を小さくして収める） 8 その他の看板（IQ査定・気密測定・自由な文字） 10 写真に赤で手書き（元の写真も残す）
+     検査の画面 v3 2026-12-15（12/15 鶴岡：判定は記録書の指摘に軽・重・対象外の印を付ける。合格は書かない。アプリの項目は「写真」と「対象外」の切り替えだけ。未検査で止めない。警告は対象外でない項目の写真0枚だけ。決まり：app/kensa/検査項目の判定_軽重対象外_決定_20261215_v3.md）
+     検査の画面 v2 2026-12-12：別AIの見本（画面サンプル1〜4）と同じ要素に戻した。判定は合格・不合格・対象外の3つだけ（未了・写真報告は今後なくす予定）。
+     右上の「指摘」ボタンはどの画面からでも指摘の写真を撮れる（写真は「指摘」の欄に入る。12/12 鶴岡）。
+     項目の画面は写真の確認と削除だけ（前へ・次へ・確認内容・最終更新者・コメントは出さない）。下のタブは出さない。
+     検査の画面 v1 2026-12-10（防水試作。ANDPAD検査アプリの代わり、範囲X1：項目ごとの合否・対象外・項目写真・全景・指摘の写真）
+     仕様：project-files app/kensa/検査アプリ_防水試作仕様_v2.md（12/10 鶴岡決定7点を反映）
+     ・案件は検査員が案件一覧から選んで始める ・最後は「検査おわり」（承認は今の報告書作成→承認の1回）
+     ・指摘は写真をためるだけ（記録書が入ったら今のAI振り分け＋報告書作成で手直し） ・合否の正は記録書、アプリの合否は参考
+     ・入力と写真は端末に即保存し、つながっている間は裏で送る（写真が先・検査データが最後）。?demo=1 で受け口なしの見本 -->
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="全棟品質">
+<meta name="theme-color" content="#1f7a6d">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script src="app-auth.js?v=4"></script>
+<script src="app-nav.js?v=3"></script>
+<style>
+  :root { --bg:#f2f2f7; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --ok:#2e7d32; --ng:#c62828; --blue:#1a73e8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1a201d; --ink:#e8eeeb; --sub:#9aa8a1; --line:#2c3531; --acc:#4fb8a6; --warn:#f0a36b; --warnbg:#2b2018; } }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:18px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:12px 14px 40px; }
+  .lt { display:flex; align-items:center; min-height:44px; gap:4px; } .lt .sp { flex:1; }
+  /* 指摘を撮るボタン：検査の画面と項目の画面の右上に常に出す（スクロールしても上に残る） */
+  .lt.stk { position:sticky; top:0; z-index:40; background:var(--bg); margin:-12px -14px 6px; padding:calc(8px + env(safe-area-inset-top)) 14px 8px; }
+  .shbtn.ref { background:var(--ok); margin-right:8px; padding:0 14px; font-size:18px; }
+  .shbtn { all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; gap:8px; min-height:52px; padding:0 18px; border-radius:26px; background:var(--ng); color:#fff; font-size:20px; font-weight:700; }
+  .tb { all:unset; cursor:pointer; color:var(--acc); font-size:19px; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; padding:0 4px; }
+  h1.large { font-size:34px; font-weight:700; margin:0 0 6px; }
+  h2 { font-size:24px; margin:0; }
+  .sub { color:var(--sub); font-size:16px; }
+  .gh { margin:18px 16px 6px; font-size:15px; color:var(--sub); }
+  .grp { background:var(--card); border-radius:12px; overflow:hidden; margin:0 0 8px; }
+  .row { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; gap:12px; width:100%; padding:10px 12px 10px 14px; min-height:72px; position:relative; }
+  .row + .row:before, .irow + .irow:before { content:""; position:absolute; top:0; left:14px; right:0; border-top:.5px solid #c6c6c8; }
+  .row .tx, .irow .tx { flex:1; min-width:0; } .t { font-size:19px; font-weight:700; } .s { font-size:16px; color:var(--sub); }
+  .row .chev { width:10px; height:10px; border-right:2.5px solid #c4c4c7; border-top:2.5px solid #c4c4c7; transform:rotate(45deg); flex:none; margin-right:4px; }
+  .row.add .t { color:var(--acc); }
+  .chip { font-size:15px; font-weight:700; padding:3px 12px; border-radius:14px; white-space:nowrap; background:#e8f0fe; color:#1a4fa0; }
+  .chip.done { background:#e6f4ea; color:var(--ok); } .chip.wait { background:#fff3c4; color:#6b5200; }
+  /* 検査詳細の行：左に判定の丸・右にカメラ */
+  .irow { display:flex; align-items:center; gap:10px; padding:10px 10px 10px 12px; min-height:76px; position:relative; }
+  .irow.sp { background:rgba(118,118,128,.06); }
+  .rdet { padding:4px 14px 14px 72px; background:rgba(31,122,109,.05); }
+  .rdet .k { font-size:14px; color:var(--sub); margin-top:8px; } .rdet .v { font-size:17px; line-height:1.5; white-space:pre-wrap; }
+  .jd { all:unset; cursor:pointer; flex:none; width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; border:3px solid #b9c0bd; color:#8a938f; background:var(--card); }
+  .jd.合格 { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .jd.不合格 { border-color:var(--ng); color:var(--ng); }
+  .jd.該当なし { border-color:#b9c0bd; color:#8a938f; background:#eceeed; }
+  .jd.none { cursor:default; border-style:dashed; }
+  .irow .tx { cursor:pointer; }
+  .cam { all:unset; cursor:pointer; flex:none; width:56px; height:56px; border-radius:14px; border:1.5px solid #b9c0bd; display:flex; align-items:center; justify-content:center; color:var(--ink); background:var(--card); }
+  .star { color:#a86b00; font-size:15px; margin-left:4px; }
+  .syncbar { display:flex; align-items:center; gap:10px; background:var(--card); border-radius:12px; padding:10px 14px; margin:0 0 10px; font-size:16px; color:var(--sub); }
+  .syncbar .sp { flex:1; }
+  .big { display:block; width:100%; font:inherit; font-size:22px; font-weight:700; min-height:64px; border-radius:14px; border:0; background:var(--acc); color:#fff; margin:14px 0 6px; cursor:pointer; }
+  .big:disabled { background:#d5dad8; color:#7d8783; }
+  .big.sec { background:var(--card); color:var(--acc); border:1.5px solid var(--acc); }
+  .hint { text-align:center; font-size:16px; color:var(--sub); margin:0 0 8px; }
+  .note { background:var(--warnbg); border:1px solid var(--warn); border-radius:12px; padding:12px; margin:0 0 12px; font-size:17px; }
+  .err { color:var(--warn); font-weight:700; }
+  /* 項目の詳細 */
+  .nav2 { display:flex; gap:8px; margin:0 0 10px; } .nav2 button { flex:1; }
+  .btn { font:inherit; font-size:18px; min-height:54px; border-radius:12px; border:1.5px solid var(--acc); background:var(--card); color:var(--acc); padding:0 14px; cursor:pointer; }
+  .btn.p { background:var(--acc); color:#fff; } .btn:disabled { opacity:.4; }
+  .card { background:var(--card); border-radius:12px; padding:14px; margin:0 0 10px; }
+  .card h3 { font-size:16px; color:var(--sub); margin:0 0 6px; font-weight:600; }
+  .jsel { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .jsel button { font:inherit; font-size:18px; font-weight:700; min-height:60px; border-radius:12px; border:2px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  .jsel button.on.合格 { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .jsel button.on.不合格 { background:var(--ng); border-color:var(--ng); color:#fff; }
+  .jsel button.on.該当なし { background:#6b7772; border-color:#6b7772; color:#fff; }
+  textarea { font:inherit; width:100%; min-height:90px; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); }
+  input[type=search] { font:inherit; width:100%; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); margin:0 0 10px; font-size:18px; }
+  .thumbs { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0 0; }
+  .ph { position:relative; width:88px; height:88px; }
+  .ph img { width:88px; height:88px; object-fit:cover; border-radius:8px; display:block; }
+  .xb { position:absolute; top:-8px; right:-8px; width:36px; height:36px; border-radius:50%; background:#fff; border:1px solid #9aa5a0; color:#333; font-size:18px; font-weight:700; line-height:1; padding:0; box-shadow:0 1px 3px rgba(0,0,0,.25); cursor:pointer; }
+  .bd { position:absolute; left:4px; bottom:4px; width:22px; height:22px; border-radius:50%; background:var(--blue); color:#fff; font-size:14px; font-weight:700; display:flex; align-items:center; justify-content:center; border:2px solid #fff; }
+  .bd.bad { background:var(--warn); }
+  .grpbox { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:8px 0 0; }
+  .grpbox .hd { display:flex; align-items:center; gap:8px; } .grpbox .hd b { flex:1; font-size:18px; }
+  /* シート */
+  .sheet { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; z-index:90; }
+  .sheet .in { background:var(--card); width:100%; max-width:560px; margin:0 auto; border-radius:16px 16px 0 0; padding:18px 14px calc(22px + env(safe-area-inset-bottom)); max-height:88vh; overflow:auto; }
+  .sheet h3 { font-size:22px; margin:0 0 12px; }
+  .sheet .x { display:block; width:100%; margin:10px 0 0; min-height:58px; font:inherit; font-size:19px; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:12px; }
+  .jbig { display:grid; gap:10px; } .jbig button { font:inherit; font-size:22px; font-weight:700; min-height:68px; border-radius:14px; border:2px solid var(--line); background:var(--card); color:var(--ink); }
+  .jbig .合格 { background:var(--ok); border-color:var(--ok); color:#fff; } .jbig .不合格 { border-color:var(--ng); color:var(--ng); } .jbig .該当なし { color:#5d6b65; }
+  .toast { position:fixed; left:12px; right:12px; top:12px; z-index:90; background:#1f7a6d; color:#fff; font-size:19px; font-weight:700; padding:14px; border-radius:12px; text-align:center; display:none; }
+  .toast.on { display:block; }
+  /* 撮影 */
+  #camv { position:fixed; inset:0; z-index:80; background:#000; display:none; color:#fff; }
+  #camv.on { display:block; }
+  #penv { position:fixed; inset:0; z-index:85; background:#000; display:none; flex-direction:column; }
+  #penv.on { display:flex; }
+  #pcv { flex:1; min-height:0; width:100%; object-fit:contain; touch-action:none; }
+  #penv .prail { display:flex; gap:10px; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); }
+  #penv .pb { flex:1; min-height:60px; font:inherit; font-size:20px; font-weight:700; border-radius:14px; border:0; background:#fff; color:#222; }
+  #penv .ps { background:#c62828; color:#fff; }
+  #camv .stage { position:absolute; left:0; right:0; top:0; bottom:150px; overflow:hidden; touch-action:none; }
+  #camv video { width:100%; height:100%; object-fit:contain; background:#000; }
+  #camv .ctop { position:absolute; left:10px; right:10px; top:calc(8px + env(safe-area-inset-top)); display:flex; align-items:center; gap:8px; z-index:3; }
+  #camv .ttl { flex:1; min-width:0; font-size:19px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.8); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #camv .ci { flex:none; width:52px; height:52px; border-radius:50%; border:0; background:rgba(0,0,0,.55); color:#fff; display:flex; align-items:center; justify-content:center; flex-direction:column; font:inherit; font-size:11px; line-height:1.1; padding:0; cursor:pointer; }
+  #camv .ci.off { color:#888; }
+  #camv .ci.sm { width:40px; height:40px; }
+  #camv .cpan { position:absolute; right:0; top:calc(70px + env(safe-area-inset-top)); z-index:3; display:flex; flex-direction:column; gap:10px; padding:10px; background:rgba(20,20,20,.85); border-radius:14px 0 0 14px; transform:translateX(110%); transition:transform .18s ease-out; }
+  #camv .cpan.on { transform:none; }
+  #camv .nocam { position:absolute; z-index:1; display:none; align-items:center; justify-content:center; text-align:center; padding:20px; color:#eee; font-size:16px; background:linear-gradient(135deg,#8d9aa5,#6b7883); border-radius:12px; }
+  #camv .rail { position:absolute; left:0; right:0; bottom:0; height:150px; display:flex; align-items:center; justify-content:space-between; padding:0 28px calc(env(safe-area-inset-bottom)); }
+  #camv .cnt { font-size:22px; font-weight:700; min-width:80px; }
+  #camv .sh { width:84px; height:84px; border-radius:50%; border:5px solid #ddd; background:#fff; padding:0; }
+  #camv .sh:active { transform:scale(.94); background:#ddd; }
+  #board { position:absolute; z-index:2; touch-action:none; }
+  #board canvas { display:block; width:100%; height:auto; }
+  #board .hd { position:absolute; left:-14px; top:-14px; width:28px; height:28px; border-radius:50%; background:#fff; border:2px solid #1f7a6d; }
+  #camv .flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .15s; z-index:4; }
+  #camv .flash.on { opacity:.7; transition:none; }
+  @media (orientation: landscape) and (max-height:600px) {
+    #camv .stage { right:120px; bottom:0; }
+    #camv .rail { left:auto; top:0; width:120px; height:auto; flex-direction:column-reverse; justify-content:space-around; padding:12px 0; }
+    #camv .ctop { right:130px; }
+  }
+</style>
+</head>
+<body>
+<main id="app"><p class="sub">読み込み中…</p></main>
+<div id="sheet"></div>
+<div id="toast" class="toast"></div>
+<div id="camv">
+  <div class="stage" id="stage"><video id="vid" playsinline muted autoplay></video><div id="board"><canvas id="bcv"></canvas><span class="hd" id="bhd"></span></div></div>
+  <div class="ctop"><button class="ci" onclick="camClose()" aria-label="戻る"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><div class="ttl" id="camt"></div>
+    <button class="ci sm" onclick="document.getElementById('cpan').classList.toggle('on')" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+  <div class="cpan" id="cpan"><button class="ci" id="cbd" onclick="bdToggle()" aria-label="看板"></button><button class="ci" id="cal" onclick="bdAlpha()" aria-label="看板の透け方"></button><button class="ci" onclick="bdFlip()" aria-label="前面と背面を切り替える"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><path d="M8.5 13a3.5 3.5 0 0 1 6-2.4M15.5 13a3.5 3.5 0 0 1-6 2.4"/><path d="M14.5 8.5v2.2h-2.2M9.5 17.5v-2.2h2.2"/></svg><span>切替</span></button></div>
+  <div class="nocam" id="nocam">カメラを使えません。シャッターを押すと写真を選べます</div>
+  <div class="rail"><span class="cnt" id="camc"></span><button class="sh" id="shut" aria-label="撮る" onclick="shoot()"></button><span style="width:80px"></span></div>
+  <div class="flash" id="flash"></div>
+  <input id="camfile" type="file" accept="image/*" capture="environment" style="display:none" onchange="fallbackShot(this)">
+</div>
+<div id="penv"><canvas id="pcv"></canvas><div class="prail"><button class="pb" onclick="penClose()">やめる</button><button class="pb" onclick="penUndo()">1つ戻す</button><button class="pb ps" onclick="penSave()">保存</button></div></div>
+<input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
+<script>
+const KN_VER = 10;
+const LIFF_ID = '2012275755-X1vUnCK8';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
+const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+const app = document.getElementById('app'), sheetEl = document.getElementById('sheet');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const J = { ok: '合格', ng: '不合格', na: '該当なし' };
+const JLABEL = v => v === '該当なし' ? '対象外' : v;   // 画面は「対象外」、データは「該当なし」
+const JMARK = { '合格': '✓', '不合格': '✕', '該当なし': '－' };
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate());
+const ymdhm = d => ymd(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+const CAM_SVG = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="4"/></svg>';
+const LS = { get: k => { try { return JSON.parse(localStorage.getItem('kn_' + k) || 'null'); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('kn_' + k, JSON.stringify(v)); } catch (e) { } } };
+
+// ===== 端末の保存（IndexedDB）：検査 insp、写真 ph =====
+const DB = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((ok, ng) => { const r = indexedDB.open('zento_kensa', 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('insp', { keyPath: 'key' }); const s = d.createObjectStore('ph', { keyPath: 'pk' }); s.createIndex('key', 'key'); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); }));
+  const tx = async (st, mode, fn) => { const d = await open(); return new Promise((ok, ng) => { const t = d.transaction(st, mode); const s = t.objectStore(st); let out; Promise.resolve(fn(s)).then(v => out = v); t.oncomplete = () => ok(out); t.onerror = () => ng(t.error); }); };
+  const req = r => new Promise((ok, ng) => { r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); });
+  return {
+    put: (st, v) => tx(st, 'readwrite', s => req(s.put(v))),
+    get: (st, k) => tx(st, 'readonly', s => req(s.get(k))),
+    del: (st, k) => tx(st, 'readwrite', s => req(s.delete(k))),
+    all: st => tx(st, 'readonly', s => req(s.getAll())),
+    phOf: key => tx('ph', 'readonly', s => req(s.index('key').getAll(key)))
+  };
+})();
+
+// ===== 受け口 =====
+async function post(body) {
+  if (DEMO) return demoApi(body);
+  const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ liff: true }, ZAPP.cred(), body)) });
+  const d = await res.json(); ZAPP.check(d); return d;
+}
+
+const SHBTN = () => cur && cur.st !== 'おわり' ? '<button class="shbtn ref" onclick="sanko()" aria-label="参考を撮る">' + CAM_SVG.replace(/32/g, '24') + '参考</button><button class="shbtn" onclick="shiteki()" aria-label="指摘を撮る">' + CAM_SVG.replace(/32/g, '26') + '指摘</button>' : '';
+function sanko() { camOpen(rowsOf().length - 2); }   // 12/16 鶴岡：どこからでも参考（好例など）を撮る。報告書には出さない
+function shiteki() { camOpen(rowsOf().length - 1); }   // どこからでも指摘を撮る。写真は「指摘」の欄に入る
+const BOARD_NAME = '一般社団法人住まいと土地の総合相談センター';   // 12/15 鶴岡：看板の撮影者欄
+const BACK = '<span style="font-size:30px;line-height:1">←</span>';
+let me = LS.get('me'), master = LS.get('master'), cases = LS.get('cases') || [], cur = null, curPh = [], view = 'list', curIdx = -1;
+
+// ===== 始め：案件一覧と項目マスタを読み込む（失敗しても端末の分で始められる。つながったら自動で読み直す） =====
+let initOk = false;
+async function init() {
+  try {
+    const d = await post({ a: 'knInit', proc: 'BS' });
+    if (d && d.ok) { me = d.me; master = d.master; cases = d.cases || []; LS.set('me', me); LS.set('master', master); LS.set('cases', cases); initOk = true; }
+  } catch (e) { }
+  if (!initOk) setTimeout(() => { if (navigator.onLine) init(); }, 30000);
+  if (view === 'list') { if ((document.activeElement || {}).id === 'cq') drawCases(); else drawList(); }
+}
+window.addEventListener('online', () => { if (!initOk) init(); kick(); });
+
+// ===== 一覧（今日の検査と送信） =====
+async function drawList() {
+  view = 'list'; cur = null; document.title = '検査';
+  let L = (await DB.all('insp')).sort((a, b) => b.start.localeCompare(a.start));
+  const phs = await DB.all('ph');
+  // 12/16 鶴岡：入力中・送信待ちのまま7日たったもの（最後に触ってから）はテストなどとして端末から消す
+  const old = Date.now() - 7 * 864e5, tm = t => new Date(String(t || '').replace(/\//g, '-').replace(' ', 'T')).getTime() || 0;
+  for (const i of L.filter(i => !i.sentAll)) { const last = Math.max(tm(i.start), tm(i.end), ...Object.values(i.upd || {}).map(u => tm(u.at)), ...phs.filter(p => p.key === i.key).map(p => tm(p.at)));
+    if (last && last < old) { for (const p of phs.filter(p => p.key === i.key)) await DB.del('ph', p.pk); await DB.del('insp', i.key); L = L.filter(x => x.key !== i.key); } }
+  const st = i => { const p = phs.filter(x => x.key === i.key && !x.gone); const un = p.filter(x => !x.sent).length;
+    if (i.st === 'おわり') return i.sentAll ? ['受付完了', 'done', '写真' + p.length + '枚'] : ['送信待ち', 'wait', '写真 ' + (p.length - un) + '/' + p.length + '枚'];
+    return ['入力中', '', '写真' + p.length + '枚' + (un ? '（未送信' + un + '）' : '')]; };
+  const act = L.filter(i => !(i.st === 'おわり' && i.sentAll)), done = L.filter(i => i.st === 'おわり' && i.sentAll);
+  const row = i => { const s = st(i); return '<button class="row" onclick="openInsp(\'' + esc(i.key) + '\')"><div class="tx"><div class="t">' + esc(i.name) + '</div><div class="s">' + esc(i.tpl || i.procName) + '・' + esc(i.start.slice(5, 16)) + '・' + s[2] + '</div></div><span class="chip ' + s[1] + '">' + s[0] + '</span><span class="chev"></span></button>'; };
+  const mst = master ? 'マスタ ' + esc(master.ver) + ' 取得済み' : '<span class="err">マスタがまだです。電波のよいところで開いてください</span>';
+  const ph = phs.filter(x => !x.sent && !x.gone && x.blob);
+  app.innerHTML = '<div class="lt"><span class="sp"></span>' + (ZAPP.app ? '<button class="tb" aria-label="設定" onclick="settings()">⚙︎</button>' : '') + '</div>'
+    + '<h1 class="large">検査</h1><div class="sub" style="margin:0 4px 12px">' + mst + (DEMO ? '　<b>見本（送りません）</b>' : '') + '</div>'
+    + (act.length ? '<div class="gh">入力中・送信待ち（7日さわらないと消えます）</div><div class="grp">' + act.map(row).join('') + '</div>' : '')
+    + '<div class="gh">案件（選ぶと検査を追加できます）</div><input type="search" id="cq" placeholder="案件名で探す" value="' + esc(caseQ) + '" oninput="caseQ=this.value;drawCases()"><div id="cl"></div>'
+    + (done.length ? '<div class="gh">送り終わった検査（この端末の一覧から7日で消えます。会社のデータは消えません）</div><div class="grp">' + done.map(row).join('') + '</div>' : '')
+    + (ph.length ? '<div class="sub" style="margin:10px 16px">端末の中：まだ送っていない写真 ' + ph.length + '枚・約' + Math.max(1, Math.round(ph.reduce((a, x) => a + (x.size || 0), 0) / 1048576)) + 'MB</div>' : '');
+  drawCases();
+}
+function settings() {
+  openSheet('<h3>設定</h3><p class="sub">ログアウトすると、この端末でもう一度使うには管理者から新しい招待コードをもらう必要があります。送っていない写真があるときはログアウトしないでください。</p><button class="big sec" onclick="ZAPP.logout()">ログアウト</button>');
+}
+
+// ===== 3：始め方はANDPAD検査と同じ（12/16 鶴岡）：案件一覧（探す）→ 案件の画面（検査の一覧・右上の「検査を追加」）→ 検査を選ぶ（防水検査（木造）など）。構造は検査の名前で選ぶ =====
+let caseQ = '', curCase = '';
+function drawCases() {
+  const el = document.getElementById('cl'); if (!el) return;
+  const q = caseQ.trim();
+  const L = cases.filter(c => !q || (c.name + (c.kk || '')).indexOf(q) >= 0).slice(0, 60);
+  el.innerHTML = !master ? '<p class="err">マスタがまだ届いていません。電波のよいところで開き直してください。</p>'
+    : L.length ? '<div class="grp">' + L.map(c => '<button class="row" onclick="openCase(\'' + esc(c.id) + '\')"><div class="tx"><div class="t">' + esc(c.name) + '</div><div class="s">' + esc(c.kk || '') + '</div></div><span class="chev"></span></button>').join('') + '</div>'
+    : '<p class="sub">' + (cases.length ? '見つかりません' : '案件一覧がまだ届いていません') + '</p>';
+}
+async function openCase(id) {
+  const c = cases.find(x => x.id === id); if (!c) return;
+  view = 'case'; curCase = id; cur = null; document.title = c.name; window.scrollTo(0, 0);
+  const L = (await DB.all('insp')).filter(i => i.anken === id).sort((a, b) => b.start.localeCompare(a.start));
+  app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="drawList()">' + BACK + '</button><span class="sp"></span></div>'
+    + '<h2 style="margin:0 0 4px">' + esc(c.name) + '</h2><div class="sub" style="margin:0 0 10px">' + esc(c.kk || '') + '</div>'
+    + '<div class="nav2" style="margin:0 0 14px"><button class="btn p" style="min-height:56px;font-size:18px" onclick="pickTpl()">＋ 検査を追加</button><button class="btn" style="min-height:56px;font-size:18px" onclick="pickGroup()">＋ 検査グループを追加</button></div>'
+    + '<div class="gh">検査の一覧</div>' + (L.length ? '<div class="grp">' + L.map(i => '<button class="row" onclick="openInsp(\'' + esc(i.key) + '\')"><div class="tx"><div class="t">' + esc(i.tpl || i.procName) + '</div><div class="s">' + (i.group ? esc(i.group) + '・' : '') + esc(i.start.slice(5, 16)) + '</div></div><span class="chip ' + (i.st === 'おわり' ? 'done' : '') + '">' + (i.st === 'おわり' ? '検査おわり' : '入力中') + '</span><span class="chev"></span></button>').join('') + '</div>' : '<p class="sub" style="margin:6px 16px">まだありません。上の「検査を追加」か「検査グループを追加」から始めます</p>');
+}
+// 3（12/16 鶴岡）：検査シートは市村塾があらかじめマスタで作る（積水ハウス（シャーウッド）・住友林業・木造在来など）。検査グループ→検査シートの順に選ぶ。
+// シートの行は共通の項目ID（採点する）か、メーカー独自（項目IDなし・採点しない：12/16 鶴岡）。受け口が master.sheets を返さないあいだは、構造で分けた仮のシート2つを使う
+function sheetsOf() {
+  if (master && master.sheets && master.sheets.length) return master.sheets;
+  const by = want => (master.items || []).filter(it => !it.struct || it.struct.split(/[,、]/).some(x => want.indexOf(x.trim()) >= 0)).sort((a, b) => a.order - b.order).map(it => ({ id: it.id, name: it.name, star: !!it.star }));
+  return [{ id: 'TMP-W', name: '防水検査（木造）', group: '新築現場インスペクションB', items: by(['在来', '枠組']) }, { id: 'TMP-S', name: '防水検査（鉄骨・ユニット）', group: '新築現場インスペクションB', items: by(['鉄骨', 'ユニット']) }];
+}
+let tplGroup = '', tplQ = '';
+function pickTpl(g) {
+  if (!master) { msg('マスタがまだ届いていません。電波のよいところで開き直してください。'); return; }
+  tplGroup = g || ''; tplQ = '';
+  openSheet('<h3>' + (tplGroup === '*G' ? '検査グループを追加' : '検査を追加') + '</h3><input type="search" id="tq" placeholder="' + (tplGroup === '*G' ? 'グループ名で探す' : '検査シート名で探す') + '" oninput="tplQ=this.value;drawTpl()"><div id="tl"></div>');
+  drawTpl();
+}
+function pickGroup() { pickTpl('*G'); }
+async function addGroup(g) {   // グループのシートを全部、入力中の検査として足す（開かずに案件の画面へ。7日さわらなければ端末から消える）
+  const S = sheetsOf().filter(x => x.group === g);
+  for (let n = 0; n < S.length; n++) { const it = makeInsp(curCase, S[n].id, n + 1); if (it) { it.group = g; it.keep = true; await DB.put('insp', it); } }
+  toast(g + '：' + S.length + 'つの検査を足しました'); openCase(curCase);
+}
+function drawTpl() {
+  const S = sheetsOf(), q = tplQ.trim(), el = document.getElementById('tl'); if (!el) return;
+  const row = (t, on, sub) => '<button class="row" onclick="' + on + '"><div class="tx"><div class="t">' + esc(t) + '</div>' + (sub ? '<div class="s">' + esc(sub) + '</div>' : '') + '</div><span class="chev"></span></button>';
+  let html;
+  const sheetRow = x => row(x.name, 'closeSheet();startInsp(\'' + esc(curCase) + '\',\'' + esc(x.id) + '\')', x.group || '');
+  if (tplGroup === '*G') {   // 検査グループを追加：グループを選ぶと、そのグループのシートを全部まとめて追加する
+    const G = [...new Set(S.filter(x => x.group).map(x => x.group))].filter(g => !q || g.indexOf(q) >= 0);
+    html = G.map(g => row(g, 'closeSheet();addGroup(\'' + esc(g).replace(/'/g, '') + '\')', S.filter(x => x.group === g).map(x => x.name).join('・'))).join('');
+  } else {   // 検査を追加：シートを1つ選ぶ（12/16 鶴岡：グループの追加とは分ける）
+    const L = S.filter(x => !q || (x.name + (x.group || '')).indexOf(q) >= 0);
+    html = L.map(sheetRow).join('');
+  }
+  el.innerHTML = html ? '<div class="grp" style="border:1px solid var(--line)">' + html + '</div>' : '<p class="sub">見つかりません</p>';
+}
+function startInsp(id, sid) { const insp = makeInsp(id, sid); if (insp) DB.put('insp', insp).then(() => { openInsp(insp.key); }); }   // 何か入れるまでは送らない（戻ると消える）
+let KEYT = 0;
+function makeInsp(id, sid, n) {
+  const c = cases.find(x => x.id === id), sh = sheetsOf().find(x => x.id === sid); if (!c || !sh) return null;
+  const byId = {}; (master.items || []).forEach(it => byId[it.id] = it);
+  const items = sh.items.map((it, n) => it.id ? { id: it.id, name: it.name || (byId[it.id] || {}).name || it.id, star: it.star != null ? !!it.star : !!(byId[it.id] || {}).star, check: it.check || (byId[it.id] || {}).check || '', shoot: it.shoot || (byId[it.id] || {}).shoot || '' }
+    : { id: 'X:' + sh.id + ':' + (n + 1), name: it.name, star: !!it.star, own: true });   // メーカー独自：写真と対象外だけ。採点しない
+  KEYT = Math.max(Math.floor(Date.now() / 1000) * 1000, KEYT + 1000); const now = new Date(KEYT);   // 続けて足しても検査の番号が重ならないよう1秒ずつずらす
+  const key = 'AP-' + (me && me.pid || 'H00000') + '-' + String(now.getFullYear()).slice(2) + pad(now.getMonth() + 1) + pad(now.getDate()) + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
+  const insp = { key, anken: c.id, bk: c.bk || '', name: c.name, proc: 'BS', procName: '防水', struct: '', sheet: sh.id, group: sh.group || '', ver: master.ver, items,
+    start: ymdhm(now), date: ymd(now), by: me && me.pid || '', byName: me && me.name || '', board: BOARD_NAME,
+    tpl: sh.name, judge: {}, upd: {}, cmt: {}, grpN: 0, st: '入力中', draftAt: '', sentAll: false };
+  return insp;
+}
+const structOf = s => !s ? '' : /鉄骨|ユニット/.test(s) ? '鉄骨・ユニット' : /在来|枠組|木造/.test(s) ? '木造' : '';
+
+// ===== 検査詳細 =====
+async function openInsp(key) {
+  if (!cur || cur.key !== key) OPENROW = '';
+  cur = await DB.get('insp', key); if (!cur) { drawList(); return; }
+  curPh = (await DB.phOf(key)).filter(x => !x.gone);
+  view = 'insp'; drawInsp();
+}
+function rowsOf() {   // 全景（表紙）→ 項目 → その他（看板の文字を選ぶ）→ 指摘。指摘はいつも最後（右上の「指摘」ボタンが最後の行を使う）
+  return [{ id: '__Z', name: '全景（表紙）', sp: 1 }].concat(cur.items).concat([{ id: '__O', name: 'その他', sp: 1 }, { id: '__R', name: '参考', sp: 1 }, { id: '__S', name: '指摘', sp: 1 }]);
+}
+const phOfItem = id => curPh.filter(p => !p.hidBy && (id === '__Z' ? p.kind === '全景' : id === '__S' ? (p.kind === '指摘' || p.kind === '是正完了') : id === '__O' ? p.kind === 'その他' : id === '__R' ? p.kind === '参考' : p.item === id && p.kind === '項目写真'));
+async function backList() {   // 2：何も入れていない検査（写真なし・対象外なし・まだ送っていない）は戻ると消える
+  if (cur && !cur.keep && cur.st !== 'おわり' && !cur.draftAt && !curPh.length && !Object.keys(cur.judge).length && !(await DB.phOf(cur.key)).length) { await DB.del('insp', cur.key); toast('何も入れていないので、この検査は消しました'); }
+  cur && cases.some(c => c.id === cur.anken) ? openCase(cur.anken) : drawList();
+}
+function drawInsp() {
+  document.title = cur.name + ' 防水';
+  const done = cur.st === 'おわり';
+  const un = curPh.filter(p => !p.sent).length;
+  const row = (r, i) => {
+    const ph = phOfItem(r.id), j = cur.judge[r.id] || '';
+    let jd, sub;
+    if (r.id === '__Z') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '/1枚'; }
+    else if (r.id === '__O') { jd = '<button class="jd ' + j + '" aria-label="判定：' + (JNAME[j] || '未検査') + '" onclick="cycleJudge(' + i + ')"' + (done ? ' disabled' : '') + '>' + (JMARK[j] || '') + '</button>'; sub = j === '該当なし' ? '対象外' : '写真：' + ph.length + '枚　判定：' + (JNAME[j] || '未検査'); }   // 12/16：その他も判定できる
+    else if (r.id === '__R') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '枚（報告書に載せるかは後で選べます。選ばなければ載りません）'; }
+    else if (r.id === '__S') { const g = new Set(ph.filter(p => p.kind === '指摘').map(p => p.grp)); jd = '<span class="jd none ' + (g.size ? '不合格' : '') + '" aria-hidden="true">' + (g.size ? '✕' : '') + '</span>'; sub = '指摘：' + g.size + '件　' + '写真：' + ph.length + '枚'; }
+    else { const na = j === '該当なし';   // v5（12/16 鶴岡）：左の丸で 合格・不合格・対象外 を選ぶ（引き継ぎの見本どおり）。アプリの判定は参考、採点は記録書
+      jd = '<button class="jd ' + j + '" aria-label="判定：' + (JNAME[j] || '未検査') + '" onclick="cycleJudge(' + i + ')"' + (done ? ' disabled' : '') + '>' + (JMARK[j] || '') + '</button>';
+      sub = na ? '対象外' : '写真：' + ph.length + '/1枚　判定：' + (JNAME[j] || '未検査'); }
+    return '<div class="irow' + (r.sp ? ' sp' : '') + '">' + jd + '<div class="tx" onclick="toggleRow(' + i + ')"><div class="t">' + (r.sp ? '' : (i) + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + (r.own ? '<span class="sub">（独自）</span>' : '') + '</div><div class="s">' + sub + '</div></div>'
+      + (done ? '' : '<button class="cam" aria-label="撮る" onclick="camOpen(' + i + ')">' + CAM_SVG + '</button>') + '</div>' + (OPENROW === r.id ? rowDetail(r, i, ph, done) : '');
+  };
+  app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="backList()">' + BACK + '</button><span class="sp"></span>' + SHBTN() + '</div>'
+    + '<h2 style="margin:0 0 10px">' + esc(cur.name) + '<div class="sub">' + esc(cur.tpl || '防水') + '</div></h2>'
+    + '<div class="syncbar"><span>下書きの自動送信<br>' + (cur.draftAt ? '下書き送信済み ' + esc(cur.draftAt.slice(11)) : 'まだ送っていません（電波があれば自動で送ります）') + '</span><span class="sp"></span>' + (un ? '<span class="chip wait">未送信 ' + un + '枚</span>' : cur.draftAt && cur.savedRev === (cur.rev || 0) ? '<span class="chip done">送信済み</span>' : (cur.rev ? '<span class="chip wait">送信待ち</span>' : '')) + '</div>'
+    + '<div class="grp">' + rowsOf().map(row).join('') + '</div>'
+    + (done ? '<p class="hint">検査おわり ' + esc(cur.end || '') + '</p>'
+        + (cur.locked ? '<p class="hint">報告書が出たので、もう直せません</p>' : '<button class="big sec" onclick="reopen()">入力に戻す（撮り直す）</button><p class="hint">報告書が出るまでは、戻して撮り直せます</p>')
+      : '<button class="big" id="fin" onclick="finish()">検査おわり</button>');
+}
+const JNAME = { 合格: '合格', 不合格: '不合格', 該当なし: '対象外' };
+// 12/16 鶴岡：押すたびに 合格✓ → 不合格✕ → 対象外－ → 空 と順に変わる（確認なし）
+function cycleJudge(i) { const it = rowsOf()[i], L = ['', '合格', '不合格', '該当なし']; setJudge(i, L[(L.indexOf(cur.judge[it.id] || '') + 1) % L.length]); }
+function judgeSheet(i) {   // 3つから選ぶ（確認なし。同じものを押すと未検査に戻す）
+  const it = rowsOf()[i], j = cur.judge[it.id] || '';
+  openSheet('<h3>' + i + '. ' + esc(it.name) + '</h3><div class="jsel">' + ['合格', '不合格', '該当なし'].map(k => '<button class="' + (j === k ? 'on ' + k : '') + '" onclick="closeSheet();setJudge(' + i + ',\'' + k + '\')">' + JNAME[k] + '</button>').join('') + '</div>'
+    + (j ? '<button class="big sec" style="margin-top:10px" onclick="closeSheet();setJudge(' + i + ',\'\')">未検査に戻す</button>' : ''));
+}
+async function setJudge(i, k) {
+  const it = rowsOf()[i];
+  if (k) cur.judge[it.id] = k; else delete cur.judge[it.id];
+  cur.upd[it.id] = { by: cur.by, at: ymdhm(new Date()) };
+  await DB.put('insp', cur); dirty(cur.key);
+  if (view === 'item') drawItem(); else drawInsp();
+}
+async function toggleNA(i) {   // 対象外 ⇔ 戻す（合格・不合格はアプリでは付けない：12/15）
+  const it = rowsOf()[i];
+  if (cur.judge[it.id] === '該当なし') delete cur.judge[it.id]; else cur.judge[it.id] = '該当なし';
+  cur.upd[it.id] = { by: cur.by, at: ymdhm(new Date()) };
+  await DB.put('insp', cur); dirty(cur.key);
+  if (view === 'item') drawItem(); else drawInsp();
+}
+
+// ===== 12/16 鶴岡：行を押すと、その下に確認内容（評価項目マスタの基準値）・撮影の注意（マスタにあるときだけ）・写真を出す =====
+let OPENROW = '';
+function toggleRow(i) { const r = rowsOf()[i]; OPENROW = OPENROW === r.id ? '' : r.id; drawInsp(); }
+function rowDetail(r, i, ph, done) {
+  const m = (master && master.items || []).find(x => x.id === r.id) || {}, chk = r.check || m.check || '', sh = r.shoot || m.shoot || '';
+  return '<div class="rdet">' + (chk ? '<div class="k">確認内容</div><div class="v">' + esc(chk) + '</div>' : '')
+    + (sh ? '<div class="k">撮影の注意</div><div class="v">' + esc(sh) + '</div>' : '')
+    + (ph.length ? '<div class="k">写真</div>' + thumbs(ph.filter(p => p.kind !== '是正完了'), done) : '')
+    + '<button class="btn" style="margin-top:10px;width:100%" onclick="openItem(' + i + ')">' + '写真の画面を開く' + '</button></div>';
+}
+// ===== 項目の詳細 =====
+function openItem(i) { curIdx = i; view = 'item'; drawItem(); window.scrollTo(0, 0); }
+function drawItem() {
+  const r = rowsOf()[curIdx], ph = phOfItem(r.id), done = cur.st === 'おわり', j = cur.judge[r.id] || '';
+  let body = '';
+  if (!r.sp) {
+    body += (done ? '<p class="sub">判定：' + (JNAME[j] || '未検査') + '</p>' : '<div class="jsel" style="margin:0 0 10px">' + ['合格', '不合格', '該当なし'].map(k => '<button class="' + (j === k ? 'on ' + k : '') + '" onclick="setJudge(' + curIdx + ',\'' + (j === k ? '' : k) + '\')">' + JNAME[k] + '</button>').join('') + '</div>')
+      + '<div class="card"><h3>写真 ' + ph.length + '/1枚' + (j === '該当なし' ? '（対象外：報告書には出ません）' : '') + '</h3>' + thumbs(ph, done)
+      + (done ? '' : '<div class="nav2" style="margin-top:12px"><button class="btn p" onclick="camOpen(' + curIdx + ')">撮影</button><button class="btn" onclick="libPick(' + curIdx + ')">ライブラリから追加</button></div>') + '</div>';
+  } else if (r.id === '__R') {
+    body += '<div class="card"><h3>参考の写真（報告書に載せるかは後で選べます。選ばなければ載りません。好例の紹介などに使えます）</h3>' + (done ? '' : '<button class="btn p" style="width:100%;background:var(--ok)" onclick="camOpen(' + curIdx + ')">参考を撮る</button>') + thumbs(ph, done) + '</div>';
+  } else if (r.id === '__O') {
+    body += '<div class="card"><h3>その他の写真（撮るときに看板の下の欄を押して文字を選びます）</h3>' + (done ? '' : '<button class="btn p" style="width:100%" onclick="camOpen(' + curIdx + ')">撮影</button>')
+      + (ph.length ? [...new Set(ph.map(p => p.label || ''))].map(l => '<div class="grpbox"><div class="hd"><b>' + (l ? esc(l) : '（文字なし）') + '</b></div>' + thumbs(ph.filter(p => (p.label || '') === l), done) + '</div>').join('') : '<p class="sub">まだ撮っていません</p>') + '</div>';
+  } else if (r.id === '__Z') {
+    body += '<div class="card"><h3>全景（表紙に使う1枚）</h3>' + thumbs(ph, done) + (done ? '' : '<div class="nav2" style="margin-top:12px"><button class="btn p" onclick="camOpen(' + curIdx + ')">撮影</button><button class="btn" onclick="libPick(' + curIdx + ')">ライブラリから追加</button></div>') + '</div>';
+  } else {
+    const G = [...new Set(ph.map(p => p.grp))].sort((a, b) => a - b);
+    body += '<div class="card"><h3>指摘の写真（指摘の文は記録書に書きます。記録書が入ったら指摘につなぎます）</h3>'
+      + (done ? '' : '<button class="btn p" style="width:100%" onclick="camOpen(' + curIdx + ')">指摘を撮る</button>')
+      + (G.length ? G.map((g, k) => { const P = ph.filter(p => p.grp === g), a = P.filter(p => p.kind === '指摘'), b = P.filter(p => p.kind === '是正完了');
+          return '<div class="grpbox"><div class="hd"><b>撮影 ' + (k + 1) + '</b>' + (done ? '' : '<button class="btn" onclick="camOpen(' + curIdx + ',' + g + ')">是正完了を撮る</button>') + '</div>' + thumbs(a, done) + (b.length ? '<div class="s" style="margin-top:8px">是正完了</div>' + thumbs(b, done) : '') + '</div>'; }).join('')
+        : '<p class="sub">まだ撮っていません</p>') + '</div>';
+  }
+  app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="openInsp(\'' + esc(cur.key) + '\')">' + BACK + '</button><span class="sp"></span>' + (r.id === '__S' ? '' : SHBTN()) + '</div>'
+    + '<h2>' + (r.sp ? '' : curIdx + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + '</h2><div class="sub" style="margin:0 0 10px">' + esc(cur.name) + '　' + esc(cur.tpl || '防水') + '</div>' + body;
+  ph.forEach(p => { if (p.src === 'アプリ撮影' && p.blob && p.ok == null) verify(p); });
+}
+function thumbs(L, done) {
+  if (!L.length) return '<p class="sub" style="margin:4px 0 0">なし</p>';
+  return '<div class="thumbs">' + L.map(p => '<div class="ph"><img src="' + p.thumb + '" alt="" onclick="bigPhoto(\'' + esc(p.pk) + '\')">'
+    + (p.src === 'アプリ撮影' ? '<span class="bd' + (p.ok === false ? ' bad' : '') + '" title="' + (p.ok === false ? '登録内容と一致しません' : 'アプリで撮影し、登録内容と一致') + '">' + (p.ok === false ? '!' : '✓') + '</span>' : '')
+    + (done ? '' : '<button class="xb" aria-label="消す" onclick="delPhoto(\'' + esc(p.pk) + '\')">✕</button>') + '</div>').join('') + '</div>';
+}
+async function delPhoto(pk) {   // ✕で即消す（確認なし）。送った後なら受け口にも消すよう伝える
+  const p = await DB.get('ph', pk); if (!p) return;
+  if (p.sent) { p.gone = true; p.blob = null; await DB.put('ph', p); } else await DB.del('ph', pk);
+  if (p.orig) { const o = await DB.get('ph', p.orig); if (o) { delete o.hidBy; await DB.put('ph', o); const c = curPh.find(x => x.pk === o.pk); if (c) delete c.hidBy; } }   // 手書きを消したら元の写真を出す
+  curPh = curPh.filter(x => x.pk !== pk); dirty(cur.key);
+  view === 'item' ? drawItem() : drawInsp();
+}
+async function bigPhoto(pk) {
+  const p = await DB.get('ph', pk); if (!p) return;
+  const url = p.blob ? URL.createObjectURL(p.blob) : p.thumb;
+  openSheet('<img src="' + url + '" style="width:100%;border-radius:10px"><p class="sub">' + esc(p.kind) + '・' + esc(p.at) + '・' + esc(p.src) + (p.src === 'アプリ撮影' ? (p.ok === false ? '・<span class="err">登録内容と一致しません</span>' : '・確認済') : '') + (p.sent ? '・送信済み' : '') + (p.orig ? '・赤で手書き（元の写真も残しています）' : '') + '</p>'
+    + (p.blob && cur && cur.st !== 'おわり' ? '<button class="big" style="background:#c62828" onclick="penOpen(\'' + esc(p.pk) + '\')">赤で書く</button>' : ''));
+}
+async function verify(p) {   // 偽装防止：登録時のハッシュと今の写真が同じか
+  const h = await sha(p.blob); p.ok = h === p.hash; await DB.put('ph', p);
+  if (!p.ok && view === 'item') drawItem();
+}
+async function sha(blob) { const b = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()); return btoa(String.fromCharCode(...new Uint8Array(b))); }
+
+// ===== 検査おわり（12/15 鶴岡：未検査で止めない。対象外でない項目で写真0枚があれば警告だけ） =====
+function finish() {
+  const no = cur.items.filter(it => cur.judge[it.id] !== '該当なし' && !phOfItem(it.id).length);
+  if (no.length) {
+    openSheet('<h3>写真のない項目があります</h3><div class="note">' + no.map(it => esc(it.name)).join('<br>') + '</div><button class="big" onclick="closeSheet();finishGo()">このまま送る</button><button class="big sec" onclick="closeSheet()">撮り直す</button>');
+    return;
+  }
+  finishGo();
+}
+async function finishGo() {
+  cur.st = 'おわり'; cur.end = ymdhm(new Date()); await DB.put('insp', cur);
+  kick(true); drawList();
+  openSheet('<h3>送りました</h3><p style="font-size:18px">電波がなくても、つながったら自動で送ります。</p><p style="font-size:18px">記録書は取り込みで同じ案件に入れてください。</p><button class="big" onclick="closeSheet()">OK</button>');
+}
+
+// ===== 4：検査おわりのあとも入力に戻す（報告書が出たら受け口が locked で断る） =====
+async function reopen() {
+  cur.st = '入力中'; cur.sentAll = false; delete cur.end; await DB.put('insp', cur); dirty(cur.key); drawInsp();
+}
+async function lockInsp(key) {   // 報告書が出たあと：入力に戻した分は送らず、おわりに戻す
+  const f = await DB.get('insp', key); if (!f) return;
+  f.st = 'おわり'; f.locked = true; f.sentAll = true; f.end = f.end || ymdhm(new Date()); await DB.put('insp', f);
+  for (const p of await DB.phOf(key)) if (!p.sent) await DB.del('ph', p.pk);
+  if (cur && cur.key === key) { Object.assign(cur, f); curPh = (await DB.phOf(key)).filter(x => !x.gone); }
+  toast('報告書が出ているので、この検査はもう直せません');
+}
+
+// ===== 10：写真に赤で手書き（元の写真も残す。手書きの写真を新しく1枚にし、元の写真は画面で隠す） =====
+let pen = null;
+async function penOpen(pk) {
+  const p = await DB.get('ph', pk); if (!p || !p.blob) return;
+  closeSheet();
+  const img = await loadImg(p.blob), cv = document.getElementById('pcv');
+  cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext('2d').drawImage(img, 0, 0);
+  pen = { p, img, lines: [], cur: null };
+  document.getElementById('penv').classList.add('on');
+}
+function penDraw() {
+  const cv = document.getElementById('pcv'), x = cv.getContext('2d'); x.drawImage(pen.img, 0, 0);
+  x.strokeStyle = '#e00000'; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = Math.max(4, cv.width / 160);
+  pen.lines.concat(pen.cur ? [pen.cur] : []).forEach(l => { x.beginPath(); l.forEach((q, k) => k ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke(); });
+}
+(() => {
+  const cv = document.getElementById('pcv');
+  const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', e => { if (!pen) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); pen.cur = [pt(e)]; });
+  cv.addEventListener('pointermove', e => { if (!pen || !pen.cur) return; pen.cur.push(pt(e)); penDraw(); });
+  cv.addEventListener('pointerup', () => { if (!pen || !pen.cur) return; if (pen.cur.length > 1) pen.lines.push(pen.cur); pen.cur = null; penDraw(); });
+})();
+function penUndo() { if (!pen) return; pen.lines.pop(); penDraw(); }
+function penClose() { pen = null; document.getElementById('penv').classList.remove('on'); }
+async function penSave() {
+  if (!pen) return; if (!pen.lines.length) { penClose(); return; }
+  const o = pen.p, blob = await new Promise(ok => document.getElementById('pcv').toBlob(ok, 'image/jpeg', 0.8));
+  const C0 = cam; cam = null;
+  await savePhoto(blob, o.src, o.item, o.kind, o.grp, { orig: o.pk, label: o.label || '' });
+  cam = C0;
+  const newPk = curPh[curPh.length - 1].pk;
+  o.hidBy = newPk; await DB.put('ph', o); const c = curPh.find(x => x.pk === o.pk); if (c) c.hidBy = newPk;
+  penClose(); view === 'item' ? drawItem() : drawInsp();
+}
+
+// ===== 撮影（12/10 仕様 7章：プレビュー・看板・シャッター・設定だけ。撮ったら確認なしで次が撮れる。1回5枚まで） =====
+const BD_DEF = { on: true, alpha: 0.6, x: null, y: null, w: 0.34, face: 'environment' };
+const BD_SAVED = LS.get('board') || {};
+let bd = Object.assign({}, BD_DEF, { on: BD_SAVED.on !== undefined ? BD_SAVED.on : BD_DEF.on, alpha: BD_SAVED.alpha || BD_DEF.alpha, face: BD_SAVED.face || BD_DEF.face }), cam = null;
+const OTHER = ['IQ査定', '気密測定'];   // 8：その他の看板の候補（ほかは自由に書く）
+function camOpen(i, grp, other) {
+  if (cur.st === 'おわり') return;
+  const r = rowsOf()[i];
+  let kind = r.id === '__Z' ? '全景' : r.id === '__S' ? (grp ? '是正完了' : '指摘') : r.id === '__O' ? 'その他' : r.id === '__R' ? '参考' : '項目写真';
+  if (kind === '指摘') { cur.grpN = (cur.grpN || 0) + 1; DB.put('insp', cur); grp = cur.grpN; }
+  // 12/16 鶴岡：看板に項目名は入れない。その他で文字を選んだとき（IQ査定など）と、指摘で是正完了を選んだときだけ出す
+  const label = kind === '指摘' ? '指摘' : kind === '是正完了' ? '是正完了' : (other || '');   // 12/16 鶴岡：指摘は最初から「指摘」   // その他・参考も空欄で始め、看板の欄を押して文字を選ぶ・書く   // 大きな欄は空欄で残し、押すと書ける
+  bd.x = null; bd.y = null; bd.w = BD_DEF.w;   // 看板の位置と大きさは開くたびに右下・元の大きさ
+  cam = { i, item: r.sp ? '' : r.id, kind, grp: grp || 0, label, n: 0, base: phOfItem(r.id).length, stream: null, back: view };
+  document.getElementById('camt').textContent = (r.sp ? '' : i + '. ') + (kind === '是正完了' ? '指摘：是正完了' : kind === 'その他' ? 'その他' : r.name);
+  document.getElementById('camv').classList.add('on');
+  document.getElementById('cpan').classList.remove('on'); camCount(); camIcons(); camStart();
+}
+async function camStart() {
+  const v = document.getElementById('vid');
+  try {
+    if (cam.stream) cam.stream.getTracks().forEach(t => t.stop());
+    const port = innerHeight > innerWidth;   // 縦持ちなら縦長で受ける（横長の映像が上下に黒い帯で小さく出ないように）
+    cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: bd.face, width: { ideal: port ? 1440 : 1920 }, height: { ideal: port ? 1920 : 1440 }, aspectRatio: { ideal: port ? 3 / 4 : 4 / 3 } }, audio: false });
+    v.srcObject = cam.stream; await v.play().catch(() => {});
+    cam.live = true;
+  } catch (e) { cam.live = false; v.removeAttribute('src'); }   // カメラが使えないときは端末のカメラ（撮ったら戻る）
+  v.onloadedmetadata = placeBoard; setTimeout(placeBoard, 300); placeBoard();
+  const nc = document.getElementById('nocam'); nc.style.display = cam.live ? 'none' : 'flex';
+  if (!cam.live) { const R = vidRect(); Object.assign(nc.style, { left: R.x + 'px', top: R.y + 'px', width: R.w + 'px', height: R.h + 'px' }); }
+}
+function camClose() {
+  if (cam && cam.stream) cam.stream.getTracks().forEach(t => t.stop());
+  document.getElementById('camv').classList.remove('on');
+  const back = cam && cam.back; cam = null;
+  openInsp(cur.key).then(() => { if (back === 'item') { view = 'item'; drawItem(); } });
+}
+function camCount() { const c = document.getElementById('camc'); const n = cam.base + cam.n; c.textContent = cam.kind === '項目写真' || cam.kind === '全景' ? n + '/1枚' : '今回 ' + cam.n + '/5枚'; }
+// 看板：工事名・撮影者・撮影日（西暦：12/10 鶴岡）＋大きな文字。焼き込みと画面の表示は同じ絵
+function drawBoardTo(cv, wpx) {
+  const h = Math.round(wpx * BR()), x = cv.getContext('2d'); cv.width = wpx; cv.height = h;
+  const lw = Math.max(1, wpx / 140), c1 = wpx * 0.3, rh = wpx * 0.78 * 0.2, fs = rh * 0.5;
+  x.globalAlpha = 1; x.fillStyle = 'rgba(240,242,240,1)'; x.fillRect(0, 0, wpx, h);
+  x.strokeStyle = '#111'; x.lineWidth = lw * 2; x.strokeRect(lw, lw, wpx - lw * 2, h - lw * 2); x.lineWidth = lw;
+  const d = new Date(), date = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  const rows = [['工事名', cur.name], ['撮影者', cur.board], ['撮影日', date]];
+  x.fillStyle = '#111'; x.textBaseline = 'middle';
+  rows.forEach((r, k) => { const y = rh * k; x.beginPath(); x.moveTo(0, y + rh); x.lineTo(wpx, y + rh); x.stroke(); x.font = fs + 'px sans-serif'; x.fillText(r[0], wpx * 0.04, y + rh / 2); const vw = wpx - c1 - wpx * 0.06, t = String(r[1] || ''); let f2 = fs; x.font = f2 + 'px sans-serif';
+    while (x.measureText(t).width > vw && f2 > fs * 0.75) { f2 *= 0.94; x.font = f2 + 'px sans-serif'; }
+    if (x.measureText(t).width <= vw) x.fillText(t, c1 + wpx * 0.03, y + rh / 2);
+    else {   // 6：長い名前（一般社団法人…）は2行に分けて収める
+      f2 = Math.min(fs * 0.62, rh * 0.42); x.font = f2 + 'px sans-serif'; let k2 = t.length; while (k2 > 1 && x.measureText(t.slice(0, k2)).width > vw) k2--;
+      x.fillText(t.slice(0, k2), c1 + wpx * 0.03, y + rh * 0.3); x.fillText(fit(x, t.slice(k2), vw), c1 + wpx * 0.03, y + rh * 0.72);
+    } });
+  x.beginPath(); x.moveTo(c1, 0); x.lineTo(c1, rh * 3); x.stroke();
+  if (!cam.label) return;   // 項目名は入れない（12/16）。欄は空欄のまま残す
+  let big = rh * 1.1; x.font = '700 ' + big + 'px sans-serif'; while (x.measureText(cam.label).width > wpx * 0.92 && big > fs * 0.9) { big *= 0.92; x.font = '700 ' + big + 'px sans-serif'; }
+  x.textAlign = 'center'; x.fillText(fit(x, cam.label, wpx * 0.94), wpx / 2, rh * 3 + (h - rh * 3) / 2); x.textAlign = 'left';
+}
+const BR = () => 0.78;   // 看板の縦横比（大きな文字の欄はいつも残す：12/16）
+function fit(x, s, w) { s = String(s || ''); if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; }
+function vidRect() {   // 映像が実際に映っている所（object-fit:contain）
+  const st = document.getElementById('stage').getBoundingClientRect(), v = document.getElementById('vid');
+  const vw = v.videoWidth || 3, vh = v.videoHeight || 4, r = Math.min(st.width / vw, st.height / vh);
+  const w = vw * r, h = vh * r; return { x: (st.width - w) / 2, y: (st.height - h) / 2, w, h };
+}
+function placeBoard() {
+  const b = document.getElementById('board'); if (!cam) return;
+  b.style.display = bd.on ? 'block' : 'none'; if (!bd.on) return;
+  const R = vidRect(), w = R.w * bd.w, h = w * BR();
+  const bx = bd.x == null ? 1 - bd.w - 0.02 : bd.x, by = bd.y == null ? 1 - h / R.h - 0.03 : bd.y;
+  b.style.left = (R.x + bx * R.w) + 'px'; b.style.top = (R.y + by * R.h) + 'px'; b.style.width = w + 'px'; b.style.opacity = bd.alpha;
+  drawBoardTo(document.getElementById('bcv'), Math.round(w * (window.devicePixelRatio || 1)));
+}
+window.addEventListener('resize', () => { if (cam) placeBoard(); });
+(() => {   // 看板のドラッグ移動と、左上の丸で大きさを変える（端末に覚える）
+  const b = document.getElementById('board'), hd = document.getElementById('bhd'); let m = null;
+  const cur0 = () => { const R = vidRect(), r = b.getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect(); return { R, x: (r.left - st.left - R.x) / R.w, y: (r.top - st.top - R.y) / R.h, w: r.width / R.w }; };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); const c = cur0(); m = { rs: e.target === hd, sx: e.clientX, sy: e.clientY, c }; });
+  b.addEventListener('pointermove', e => { if (!m) return; const R = m.c.R, dx = (e.clientX - m.sx) / R.w, dy = (e.clientY - m.sy) / R.h;
+    if (m.rs) { const w = Math.min(0.9, Math.max(0.15, m.c.w - dx)); bd.w = w; bd.x = Math.min(1 - 0.02, m.c.x + (m.c.w - w)); bd.y = m.c.y + (m.c.w - w) * R.w * BR() / R.h; }
+    else { bd.x = Math.min(1 - m.c.w, Math.max(0, m.c.x + dx)); bd.y = Math.min(1 - m.c.w * R.w * BR() / R.h, Math.max(0, m.c.y + dy)); }
+    placeBoard(); });
+  b.addEventListener('pointerup', e => {   // 位置と大きさは覚えない（開き直すと右下に戻る）
+    if (m && !m.rs && Math.abs(e.clientX - m.sx) < 6 && Math.abs(e.clientY - m.sy) < 6) {   // 動かさずに押した：下の大きな欄なら文字を書く
+      const r = b.getBoundingClientRect(); if (e.clientY - r.top > r.height * 0.6) bdEdit();
+    }
+    m = null; });
+})();
+const BD_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="12" rx="1"/><path d="M3 9h18M3 13h18M9 5v8M8 17v3M16 17v3"/></svg>';
+function camIcons() {   // 看板のON／OFFと透け方はアイコン（押すたびに切り替え、端末に覚える）
+  const b = document.getElementById('cbd'), a = document.getElementById('cal'); if (!b) return;
+  b.innerHTML = BD_SVG + (bd.on ? '' : '<span>OFF</span>'); b.classList.toggle('off', !bd.on); b.setAttribute('aria-label', '看板 ' + (bd.on ? 'ON' : 'OFF'));
+  const al = { 1: '濃く', 0.6: '半透明', 0.35: '薄く' }[bd.alpha] || '半透明';
+  a.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" opacity="' + bd.alpha + '"/></svg><span>' + al + '</span>';
+  a.style.display = bd.on ? '' : 'none';
+}
+function bdEdit() {   // 看板の大きな欄の文字（この撮影の間だけ。写真に焼き込み、看板の文字として送る）
+  const used = [...new Set(curPh.filter(p => p.label).map(p => p.label))].filter(l => OTHER.indexOf(l) < 0 && l !== '是正完了' && l !== '指摘');
+  openSheet('<h3>看板の文字</h3><div class="jbig">' + OTHER.concat(used).map(l => '<button onclick="cam.label=\'' + esc(l).replace(/'/g, '') + '\';closeSheet();placeBoard()">' + esc(l) + '</button>').join('') + '</div>'
+    + '<input type="search" id="bdl" value="' + esc(cam.label || '') + '" placeholder="ほかの文字を書く（空欄でもよい）" style="font-size:20px;margin-top:12px"><button class="big" onclick="cam.label=(document.getElementById(\'bdl\').value||\'\').trim();closeSheet();placeBoard()">この文字にする</button>');
+  }
+function bdToggle() { bd.on = !bd.on; LS.set('board', { on: bd.on, alpha: bd.alpha, face: bd.face }); camIcons(); placeBoard(); }
+function bdAlpha() { const L = [0.6, 0.35, 1]; bd.alpha = L[(L.indexOf(bd.alpha) + 1) % L.length]; LS.set('board', { on: bd.on, alpha: bd.alpha, face: bd.face }); camIcons(); placeBoard(); }
+function bdFlip() { bd.face = bd.face === 'environment' ? 'user' : 'environment'; LS.set('board', { on: bd.on, alpha: bd.alpha, face: bd.face }); camStart(); }
+async function shoot() {
+  if (!cam) return;
+  if (!cam.live) { document.getElementById('camfile').click(); return; }
+  const v = document.getElementById('vid'); if (!v.videoWidth) return;
+  const f = document.getElementById('flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 60);
+  const blob = await burn(v, v.videoWidth, v.videoHeight);
+  await savePhoto(blob, 'アプリ撮影');
+}
+async function fallbackShot(input) {
+  const file = input.files[0]; input.value = ''; if (!file) return;
+  const img = await loadImg(file); const blob = await burn(img, img.naturalWidth, img.naturalHeight);
+  await savePhoto(blob, 'アプリ撮影');
+}
+function loadImg(blob) { return new Promise((ok, ng) => { const u = URL.createObjectURL(blob), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = ng; i.src = u; }); }
+function burn(src, sw, sh) {   // 長辺1600pxのJPEG（位置情報は付かない）に看板を焼き込む
+  const r = Math.min(1, 1600 / Math.max(sw, sh)), w = Math.round(sw * r), h = Math.round(sh * r);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(src, 0, 0, w, h);
+  if (bd.on) {
+    const bw = Math.round(w * bd.w), bh = Math.round(bw * BR()), bx = bd.x == null ? w * (1 - bd.w - 0.02) : bd.x * w, by = bd.y == null ? h - bh - h * 0.03 : bd.y * h;
+    const bc = document.createElement('canvas'); drawBoardTo(bc, bw); x.globalAlpha = bd.alpha; x.drawImage(bc, bx, by); x.globalAlpha = 1;
+  }
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8));
+}
+async function thumbOf(blob) { const i = await loadImg(blob), r = 240 / Math.max(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * r); c.height = Math.round(i.naturalHeight * r); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.7); }
+let seq = 0;
+async function savePhoto(blob, src, item, kind, grp, extra) {
+  const C = cam || {};
+  kind = kind || C.kind; item = item != null ? item : C.item; grp = grp != null ? grp : C.grp;
+  const sym = { '指摘': 'P', '是正完了': 'C', '全景': 'Z', '項目写真': 'I', 'その他': 'O', '参考': 'R' }[kind];
+  const pk = cur.key + '-' + sym + Date.now().toString(36) + (++seq);
+  const p = { pk, key: cur.key, kind, item, grp, src, at: ymdhm(new Date()), by: cur.by, blob, size: blob.size, thumb: await thumbOf(blob), hash: src === 'アプリ撮影' ? await sha(blob) : '', sent: false, label: C.label || '' };
+  if (extra) Object.assign(p, extra);
+  await DB.put('ph', p); curPh.push(p); dirty(cur.key, true);
+  if (cam) { cam.n++; camCount(); if (cam.n >= 5) camClose(); }   // 1回の撮影（登録）は5枚まで
+}
+// ライブラリから追加（確認済の印は付けない）
+let libTarget = -1;
+function libPick(i) { libTarget = i; document.getElementById('libfile').click(); }
+async function libAdd(input) {
+  const files = [...input.files]; input.value = ''; const r = rowsOf()[libTarget]; if (!r) return;
+  const kind = r.id === '__Z' ? '全景' : r.id === '__S' ? '指摘' : '項目写真';
+  let grp = 0; if (kind === '指摘') { cur.grpN = (cur.grpN || 0) + 1; grp = cur.grpN; await DB.put('insp', cur); }
+  for (const f of files) { const i = await loadImg(f); const s = Math.min(1, 1600 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * s); c.height = Math.round(i.naturalHeight * s); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    await savePhoto(await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8)), 'ライブラリ', r.sp ? '' : r.id, kind, grp); }
+  drawItem();
+}
+
+// ===== 送る（写真が先・検査データが最後。失敗したらつながったときに自動でやり直す。検査員の操作は要らない） =====
+let busy = false, timer = null, draftT = {};
+function dirty(key, photo) {   // 変えたら版を上げる（送った版と違えば下書きを送り直す）
+  if (cur && cur.key === key) { cur.rev = (cur.rev || 0) + 1; DB.put('insp', cur); }
+  clearTimeout(draftT[key]); draftT[key] = setTimeout(() => kick(), photo ? 1500 : 8000);
+}
+async function kick(now) {
+  if (busy) { if (now) setTimeout(kick, 2000); return; }
+  if (!navigator.onLine) return;
+  busy = true; clearTimeout(timer); let fail = false;
+  try {
+    for (const i of await DB.all('insp')) {
+      if (i.sentAll) continue;
+      const P = await DB.phOf(i.key); let moved = false;
+      for (const p of P) {   // 写真を1枚ずつ（送り直しは写真単位）
+        if (p.gone && p.sent) { const d = await post({ a: 'knPhotoDel', key: i.key, pk: p.pk }).catch(() => null); if (d && d.ok) { await DB.del('ph', p.pk); moved = true; } else { fail = true; break; } continue; }
+        if (p.sent || p.gone || !p.blob) continue;
+        const d = await post({ a: 'knPhoto', key: i.key, anken: i.anken, name: i.name, pk: p.pk, kind: p.kind, item: p.item, grp: p.grp, src: p.src, at: p.at, by: p.by, hash: p.hash, label: p.label || '', orig: p.orig || '', data: await b64(p.blob) }).catch(() => null);
+        if (d && d.locked) { await lockInsp(i.key); moved = false; break; }
+        if (!d || !d.ok) { fail = true; break; }
+        moved = true;
+        const f = await DB.get('ph', p.pk);   // 送っている間に✕で消した写真は、受け口でも消す
+        if (!f) { await post({ a: 'knPhotoDel', key: i.key, pk: p.pk }).catch(() => null); continue; }
+        f.sent = true; await DB.put('ph', f);   // v4：受け付けても原画は端末に残す（赤で書く・撮り直しのため。受付完了から7日で消える）
+        if (cur && cur.key === i.key) { const c = curPh.find(x => x.pk === p.pk); if (c) { c.sent = true; } }
+      }
+      if (fail) break;
+      const now = await DB.get('insp', i.key); if (!now || now.locked) continue;
+      if (!moved && now.savedRev === (now.rev || 0) && now.savedSt === now.st) continue;   // 変わっていなければ送らない
+      const rev = now.rev || 0, st = now.st;
+      const all = (await DB.phOf(i.key)).filter(p => !p.gone);
+      const d = await post({ a: 'knSave', key: i.key, st: st === 'おわり' ? '検査おわり' : '下書き', data: payload(now, all) }).catch(() => null);
+      if (d && d.locked) { await lockInsp(i.key); continue; }
+      if (!d || !d.ok) { fail = true; break; }
+      const f = await DB.get('insp', i.key);   // 送っている間に入れた分を消さないよう、読み直して印だけ付ける
+      f.draftAt = ymdhm(new Date()); f.savedRev = rev; f.savedSt = st; f.box = d.box || f.box;
+      if (st === 'おわり' && (f.rev || 0) === rev && all.every(p => p.sent)) f.sentAll = true;
+      await DB.put('insp', f);
+      if (cur && cur.key === i.key) Object.assign(cur, { draftAt: f.draftAt, savedRev: f.savedRev, savedSt: f.savedSt, sentAll: f.sentAll, box: f.box });
+    }
+    // 受付完了から7日たった検査は端末から消す
+    const old = Date.now() - 7 * 864e5;
+    for (const i of await DB.all('insp')) if (i.sentAll && new Date(i.end.replace(/\//g, '-').replace(' ', 'T')).getTime() < old) { for (const p of await DB.phOf(i.key)) await DB.del('ph', p.pk); await DB.del('insp', i.key); }
+  } catch (e) { fail = true; }
+  busy = false;
+  if (fail) timer = setTimeout(kick, 30000);
+  if (view === 'insp') drawInsp(); else if (view === 'list' && (document.activeElement || {}).id !== 'cq') drawList();   // 探している途中は描き直さない
+}
+const b64 = blob => new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ng; r.readAsDataURL(blob); });
+// 検査データ（zento-kensa/1。04_開始指示 v1 の形に、12/10 の決定を合わせた：合否はアプリの参考値・指摘は写真のまとまりだけ・コメントは申し送り）
+function payload(i, P) {
+  return {
+    形式: 'zento-kensa/1', アプリ版: 'kensa v' + KN_VER, 送信日時: ymdhm(new Date()), 状態: i.st === 'おわり' ? '検査おわり' : '下書き',
+    検査: { 端末検査キー: i.key, ANDPAD案件ID: i.anken, 物件ID: i.bk, 案件名: i.name, 工程コード: i.proc, 検査シートID: i.sheet || '', 検査シート名: i.tpl || '', 構造: i.struct, 依頼区分: '', 検査日: i.date, 開始日時: i.start, 終了日時: i.end || '', 検査員ID: i.by, 同行検査員ID: [], マスタ版: i.ver },
+    その他の判定: ['合格', '不合格', '該当なし'].indexOf(i.judge.__O) >= 0 ? i.judge.__O : '',
+    判定: i.items.map(it => ({ 項目ID: it.own ? '' : it.id, シートの行: it.own ? it.id : '', 独自の項目名: it.own ? it.name : '', 版: i.ver, 判定: ['合格', '不合格', '該当なし'].indexOf(i.judge[it.id]) >= 0 ? i.judge[it.id] : '', 出どころ: 'アプリ', 入力者ID: (i.upd[it.id] || {}).by || '', 入力日時: (i.upd[it.id] || {}).at || '' })),
+    申し送り: i.items.filter(it => i.cmt[it.id]).map(it => ({ 項目ID: it.id, 内容: i.cmt[it.id] })),
+    写真: P.map(p => ({ 写真キー: p.pk, 種別: p.kind, 項目ID: /^X:/.test(p.item || '') ? '' : p.item || '', シートの行: /^X:/.test(p.item || '') ? p.item : '', 撮影のまとまり: p.grp || '', 撮影元: p.src, 撮影日時: p.at, 撮影者ID: p.by, ハッシュ: p.hash || '', 看板の文字: p.label || '', 元の写真キー: p.orig || '', 受付: p.sent ? '済' : '' }))
+  };
+}
+setInterval(() => { if (navigator.onLine) kick(); }, 120000);
+
+// ===== 共通 =====
+function openSheet(html) { sheetEl.innerHTML = '<div class="sheet" onclick="if(event.target===this)closeSheet()"><div class="in"><button class="tb" aria-label="戻る" onclick="closeSheet()" style="margin:-6px 0 4px -6px">' + BACK + '</button>' + html + '</div></div>'; }   // 12/16：閉じるはなくし、左上の ← で戻る
+function closeSheet() { sheetEl.innerHTML = ''; }
+function msg(t) { openSheet('<p class="err" style="font-size:18px">⚠ ' + esc(t) + '</p><button class="big" onclick="closeSheet()">OK</button>'); }
+let toastT = null;
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2500); }
+
+// ===== 見本（?demo=1）：受け口なしで画面を確かめる。案件名は見本用の名前 =====
+function demoApi(b) {
+  return new Promise(ok => setTimeout(() => {
+    if (b.a === 'knInit') ok({ ok: true, me: { pid: 'H00001', name: '検査員A', board: '相談センター' }, cases: [
+      { id: 'D-1001', name: 'B邸', kk: 'A社', struct: '在来' }, { id: 'D-1002', name: 'C邸', kk: 'A社', struct: '' }, { id: 'D-1003', name: 'D邸', kk: 'E社', struct: '鉄骨' }],
+      master: { ver: '30v9', items: DEMO_ITEMS.map((r, k) => ({ id: r[0], struct: r[1], name: r[2], check: r[3], star: r[4], order: k, shoot: k === 0 ? '防水紙の品番の印字が読めるように寄って撮る' : '' })),
+        sheets: [{ id: 'SH-0001', name: '防水検査（木造在来）', group: '新築現場インスペクションB', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).map(r => ({ id: r[0] })) },
+          { id: 'SH-0002', name: '防水検査（シャーウッド）', group: '■積水ハウス', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(0, 12).map(r => ({ id: r[0] })).concat([{ id: '', name: '透湿ルーフィング（メーカー指定品）' }]) },
+          { id: 'SH-0005', name: 'バルコニー防水検査', group: '新築現場インスペクションB', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(8, 14).map(r => ({ id: r[0] })) },
+          { id: 'SH-0004', name: '防水検査（木造在来・簡易）', group: '', items: DEMO_ITEMS.filter(r => /在来/.test(r[1])).slice(0, 8).map(r => ({ id: r[0] })) },
+          { id: 'SH-0003', name: '防水検査（鉄骨）', group: '■ダイワハウス 鉄骨', items: DEMO_ITEMS.filter(r => /鉄骨/.test(r[1])).map(r => ({ id: r[0] })) }] } });
+    else ok({ ok: true, box: 'BX-DEMO' });
+  }, 300));
+}
+const DEMO_ITEMS = [
+  ['防水-01', '在来,枠組', '防水紙仕様', '通気構法はJIS A6111の透湿防水シート', 1], ['防水-02', '在来,枠組', '通気経路の確認（バルコニー下含）', '通気経路が確保されている', 1],
+  ['防水-03', '在来,枠組', 'ステープル施工状況', '重ね部300mm・平部900mm程度', 0], ['防水-04', '在来,枠組', '防水紙重ね幅', 'アスファルトフェルト（上下/左右90ｍｍ以上）\n透湿防水紙（上下90ｍｍ以上/左右150ｍｍ以上）', 1],
+  ['防水-05', '在来,枠組', '防水紙のしわたるみ', 'しわなし', 1], ['防水-06', '在来,枠組', '防水紙の破損', '破れはテープ補修またはシートを重ねて補修（90mm以上・横150mm以上）', 1],
+  ['防水-07', '在来,枠組', '最上部の防水紙施工状況', '防水紙の最上部は、水が入るような上突きつけ・開きが無いか確認', 1], ['防水-08', '在来,枠組', '軒天レベル上部への防水紙立上げ', '軒天材のレベル上方まで、防水紙が立ち上がっているか確認', 1],
+  ['防水-09', '在来,枠組', 'パラペット施工状況', 'シートは改質アスファルト等釘孔シール製があるもの、天端ステープル不可、立下げ100mm以上', 1], ['防水-10', '在来,枠組', 'サッシ周りの防水テープ圧着状況', '圧着されている。防水紙はサッシまわり 3〜5mmあける', 0],
+  ['防水-11', '在来,枠組', 'サッシ上部', 'サッシ上端とシート下端をそろえない、サッシ上にジョイントを作らない', 0], ['防水-12', '在来,枠組', '開口部下端フィン施工状況（掃出しサッシ含）', 'ビス頭に止水処理が施されているか確認', 0],
+  ['防水-13', '在来,枠組', 'バルコニー掃き出し開口部立上げ', '開口部下で120mm以上（満たない場合は水返し等処理済か）', 0], ['防水-14', '在来,枠組', 'サッシビス付属のビス使用', '付属ビスを使用', 0],
+  ['防水-15', '在来,枠組', '外壁貫通の施工状況', '防水テープの施工順序、圧着不足がないか確認', 1], ['防水-16', '在来,枠組', '外壁貫通部と防水紙縦ジョイントNG', '貫通部に防水紙のジョイント有無を確認', 1],
+  ['防水-17', '在来,枠組', '３面交差の施工状況', '防水テープの施工順序、圧着不足がないか確認', 0], ['防水-18', '在来,枠組', '鞍掛シート施工状況', '鞍掛シート施工有無、立ち下げ寸法100mm以上を確認', 0],
+  ['防水-82', '在来,枠組', '胴縁', '認定に準ずる材種、材厚、留付け\n胴縁間、窓廻り等30mm以上通気経路確保', 0],
+  ['防水-19', '鉄骨,ユニット', '水勾配', '1/50以上', 0], ['防水-20', '鉄骨,ユニット', 'シート防水重ね幅', '加硫ゴム系 100mm以上、塩ビ系 40mm以上（防水種別による）', 1],
+  ['防水-21', '鉄骨,ユニット', 'シート防水圧着状況', '', 1], ['防水-22', '鉄骨,ユニット', 'ドレン周りの施工状況', '防水層の補強と取合いの止水', 1], ['防水-23', '鉄骨,ユニット', '立ち上がりの施工状況', '開口部下 120mm以上、その他 250mm以上', 1],
+  ['防水-24', '鉄骨,ユニット', '役物施工状況', '', 0], ['防水-25', '鉄骨,ユニット', 'シーリング代', '', 0], ['防水-26', '鉄骨,ユニット', 'プライマー塗布', '', 0], ['防水-27', '鉄骨,ユニット', 'シーリング施工状況', '', 0]
+];
+
+// ===== 始め方 =====
+function boot() { drawList(); init(); kick(); }
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });   // 1：電波なしでも開ける
+if (DEMO) { try { if (!localStorage.getItem('adm_me')) localStorage.setItem('adm_me', JSON.stringify({ adm: true, appr: true })); } catch (e) { } boot(); }
+else ZAPP.start(() => boot(), () => boot());   // app-auth v4：LINEは使わない（合言葉があれば開く・なければ招待コード）
+</script>
+</body>
+</html>
