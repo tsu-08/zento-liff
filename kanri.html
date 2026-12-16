@@ -108,6 +108,8 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 .tag{font-size:12px;border-radius:10px;padding:2px 8px;background:var(--line);color:var(--muted);white-space:nowrap;font-family:var(--f-mono)}.tag.own{background:#fff3c4;color:#6b5200;font-family:var(--f-body)}
 .btn.x{color:var(--bad);border-color:transparent;background:transparent}.btn.big{font-size:16px;padding:10px 18px}
 .mtabs #tsheet{font-weight:700}
+.simr{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.chips2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#dlg:has(#on){max-width:620px}
 </style>
 </head>
 <body>
@@ -465,10 +467,14 @@ function normSheets(d){
   if (!d || !d.sheets) return d;
   const P = d.processes || [], pn = c => (P.find(x => x.code === c) || {}).name || c;
   return { processes: P.map(x => ({ code: x.code, name: x.name })), companies: (d.companies || []).map(c => ({ id: c.id, name: c.name })),
-    items: (d.items || []).map(i => ({ id: i.itemId || i.id, name: i.name, proc: i.process || i.proc, light: i.minor != null ? i.minor : i.light, heavy: i.major != null ? i.major : i.heavy, star: !!i.star, retired: !!i.retired })),
+    items: (d.items || []).map(i => ({ id: i.itemId || i.id, name: i.name, cat: i.cat || '', proc: i.process || i.proc, light: i.minor != null ? i.minor : i.light, heavy: i.major != null ? i.major : i.heavy, star: !!i.star, retired: !!i.retired })),
     sheets: d.sheets.map(s => ({ id: s.sheetId || s.id, name: s.name, group: s.group || '', process: s.process || '', procName: pn(s.process), company: s.company || '', ver: s.ver || 1, retired: !!s.retired,
-      items: (s.items || []).map(x => ({ itemId: x.itemId || '', label: x.label || '', own: !!x.own || !x.itemId, star: !!x.star })) })) };
+      items: (s.items || []).map(x => ({ itemId: x.itemId || '', label: x.label || '', own: !!x.own || !x.itemId, star: !!x.star, cat: x.cat || '' })) })) };
 }
+// 似ている度合い（文字の2つ組の重なり）。括弧・空白・記号は見ない
+const simNorm = t => String(t || '').replace(/[\s　（）()【】「」・、。／/]/g, '');
+const bigr = t => { const a = []; for (let i = 0; i < t.length - 1; i++) a.push(t.slice(i, i + 2)); return a.length ? a : [t]; };
+function simScore(a, b){ const A = bigr(simNorm(a)), B = bigr(simNorm(b)); const m = new Map(); B.forEach(x => m.set(x, (m.get(x) || 0) + 1)); let n = 0; A.forEach(x => { const c = m.get(x); if (c) { n++; m.set(x, c - 1); } }); return 2 * n / (A.length + B.length); }
 function selSheet(id){ SCUR = id; const s = sheetById(id); SED = s ? sclone(s) : null; drawSheets(); }
 function drawSheets(d){
   if (d) { SH = d; if (SCUR && !SED) { const s = sheetById(SCUR); SED = s ? sclone(s) : null; } }
@@ -495,7 +501,7 @@ function editorHtml(){
   const rows = SED.items.map((x, i) => { const it = x.itemId ? itemById(x.itemId) : null; const gone = it && it.retired;
     return '<tr draggable="true" data-i="' + i + '"><td class="drag" title="つかんで順番を変える">⋮⋮</td><td>' + (i + 1) + '</td>'
     + '<td><input class="lb" data-l="' + i + '" value="' + esc(x.label) + '" placeholder="' + (it ? esc(it.name) : '項目名') + '"></td>'
-    + '<td>' + (x.itemId ? '<span class="tag" title="' + esc(it ? it.name : '') + '">' + esc(x.itemId) + '</span>' + (gone ? ' <span class="small" style="color:var(--bad)">評価項目が廃止</span>' : '') : '<span class="tag own">独自</span>') + '</td>'
+    + '<td>' + (x.itemId ? '<span class="tag" title="' + esc(it ? it.name : '') + '">' + esc(x.itemId) + '</span>' + (gone ? ' <span class="small" style="color:var(--bad)">評価項目が廃止</span>' : '') : '<span class="tag own">独自</span>' + (x.cat ? ' <span class="small">' + esc(x.cat) + '</span>' : '')) + '</td>'
     + '<td' + (x.itemId ? '' : ' class="small"') + '>' + (x.itemId ? '入る' : '入らない') + '</td>'
     + '<td class="small">' + (it ? esc(it.light) + ' ／ ' + esc(it.heavy) : '―（特記と同じ扱い）') + '</td><td>' + (it && it.star ? '★' : '') + '</td>'
     + '<td style="white-space:nowrap"><button class="btn ic" data-up="' + i + '" title="上へ"' + (i ? '' : ' disabled') + '>↑</button> <button class="btn ic" data-dn="' + i + '" title="下へ"' + (i < SED.items.length - 1 ? '' : ' disabled') + '>↓</button> <button class="btn x" data-x="' + i + '">外す</button></td></tr>'; }).join('');
@@ -532,7 +538,34 @@ function bindEditor(){
     tr.ondragend = () => tr.classList.remove('dg');
   });
   document.querySelectorAll('table.st input').forEach(i => { i.onmousedown = e => e.stopPropagation(); i.closest('tr').addEventListener('dragstart', e => { if (document.activeElement === i) e.preventDefault(); }); });
-  $('#sown').onclick = () => { SED.items.push({ itemId: '', label: '', own: true }); drawSheets(); const l = document.querySelectorAll('[data-l]'); l[l.length - 1].focus(); };
+  // 12/16 鶴岡：項目を新しく作れるのは管理者だけ。足すときに似た共通の項目（「こちらでは？」）と分類の候補を出す
+  $('#sown').onclick = () => {
+    if (!SED.process) { toast('先に工程を選んでください'); $('#spr').focus(); return; }
+    const cats = [...new Set(SH.items.filter(i => i.proc === SED.process && i.cat).map(i => i.cat))];
+    let pickCat = '';
+    ask('独自の項目を足す', '<p><input id="on" placeholder="項目名（例：透湿ルーフィングの品番）" style="width:100%;font-size:16px"></p><div id="osim"></div>'
+      + '<p style="margin:12px 0 4px"><b>分類</b> <span class="small">（中分類。報告書の部位のまとまりに使う）</span></p><div id="ocat" class="chips2"></div>'
+      + '<select id="ocs" style="width:100%;margin-top:6px"><option value="">分類を選ぶ</option>' + cats.map(c => '<option>' + esc(c) + '</option>').join('') + '</select>'
+      + '<p class="small" style="margin-top:10px">独自の項目は特記と同じ扱いで点数に入りません。共通の項目で足りるときは、上の候補の「こちらを使う」を押してください。</p>', '独自で足す', null, async () => {
+        const name = $('#on').value.trim(); if (!name) throw new Error('項目名を入れてください');
+        SED.items.push({ itemId: '', label: name, own: true, cat: $('#ocs').value || pickCat }); drawSheets(); toast('「' + name + '」を独自の項目で足しました');
+      });
+    const draw = () => {
+      const q = $('#on').value.trim(), have = new Set(SED.items.map(x => x.itemId).filter(String));
+      const sim = q.length < 2 ? [] : SH.items.filter(i => !i.retired).map(i => ({ i, v: simScore(q, i.name) })).filter(o => o.v >= 0.3).sort((a, b) => (b.i.proc === SED.process) - (a.i.proc === SED.process) || b.v - a.v).slice(0, 5);
+      $('#osim').innerHTML = sim.length ? '<p style="margin:8px 0 4px"><b>似た共通の項目があります。こちらでは？</b></p>' + sim.map(o => { const same = o.i.proc === SED.process, inS = have.has(o.i.id);
+        return '<div class="simr"><span class="tag">' + esc(o.i.id) + '</span><span style="flex:1">' + esc(o.i.name) + (o.i.cat ? ' <span class="small">' + esc(o.i.cat) + '</span>' : '') + '</span>'
+          + (inS ? '<span class="small">シートにあります</span>' : same ? '<button type="button" class="btn" data-use="' + esc(o.i.id) + '">こちらを使う</button>' : '<span class="small">工程が違う（' + esc(o.i.proc) + '）</span>') + '</div>'; }).join('') : '';
+      const sc = [...new Set(sim.filter(o => o.v >= 0.4 && o.i.proc === SED.process && o.i.cat).map(o => o.i.cat))].slice(0, 3);
+      pickCat = sc[0] || '';
+      $('#ocat').innerHTML = sc.length ? '<span class="small">分類はこちらですか：</span>' + sc.map(c => '<button type="button" class="btn' + (($('#ocs').value || pickCat) === c ? ' pri' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>').join('') : '';
+      if (!$('#ocs').value && pickCat) $('#ocs').value = pickCat;
+      document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { $('#ocs').value = b.dataset.cat; draw(); });
+      document.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { const it = itemById(b.dataset.use); SED.items.push({ itemId: it.id, label: it.name, own: false }); $('#dlg').close('cancel'); drawSheets(); toast('共通の項目「' + it.name + '」を足しました（点数に入ります）'); });
+    };
+    let man = false; $('#ocs').onchange = () => { man = true; draw(); };
+    $('#on').oninput = () => { if (!man) $('#ocs').value = ''; draw(); }; setTimeout(() => $('#on').focus(), 50);
+  };
   $('#sadd').onclick = () => {
     const have = new Set(SED.items.map(x => x.itemId).filter(String));
     const cand = SH.items.filter(i => !i.retired && !have.has(i.id) && (!SED.process || i.proc === SED.process));
@@ -545,7 +578,7 @@ function bindEditor(){
   };
   if ($('#sundo')) $('#sundo').onclick = () => selSheet(SED.id);
   $('#ssave').onclick = async () => {
-    const it = SED.items.map(x => ({ itemId: x.itemId || '', label: (x.label || '').trim() || (x.itemId && itemById(x.itemId) ? itemById(x.itemId).name : ''), own: !x.itemId, star: !x.itemId && !!x.star }));
+    const it = SED.items.map(x => ({ itemId: x.itemId || '', label: (x.label || '').trim() || (x.itemId && itemById(x.itemId) ? itemById(x.itemId).name : ''), own: !x.itemId, star: !x.itemId && !!x.star, cat: x.itemId ? '' : (x.cat || '') }));
     if (!SED.name.trim()) { toast('シート名を入れてください'); $('#sn').focus(); return; }
     if (!SED.process) { toast('工程を選んでください'); $('#spr').focus(); return; }
     if (!it.length) { toast('項目がありません'); return; }
@@ -562,15 +595,16 @@ function bindEditor(){
 // ?demo=1：受付係なしで画面を確かめる（中身は見本）
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
 const DEMO_D = (() => { const P = '防水（BS）', N = ['防水紙仕様','通気経路の確認（バルコニー下含）','ステープル施工状況','防水紙重ね幅','防水紙のしわたるみ','開口部まわりの先張り','サッシまわりの防水テープ','配管貫通部の処理','バルコニー防水立上り','笠木下の防水','換気フードまわり','入隅・出隅の処理','土台水切り','軒天との取り合い','屋根との取り合い','破れ・穴の補修','外壁下地の通気','鞍掛シート施工状況'];
-  const items = N.map((n, i) => ({ id: '防水-' + String(i + 1).padStart(2, '0'), name: n, proc: P, light: i % 3 === 2 ? 3 : 5, heavy: i % 3 === 2 ? 5 : 10, star: [0, 1, 3, 4].includes(i), retired: false }));
-  items.push({ id: '防水-82', name: '透湿防水シートの品番', proc: P, light: 3, heavy: 5, star: false, retired: false }, { id: '上棟-01', name: 'アンカーボルト', proc: '上棟', light: 5, heavy: 10, star: true, retired: false });
+  const C = ['防水紙','防水紙','防水紙','防水紙','防水紙','開口部まわり','開口部まわり','貫通部','バルコニー','バルコニー','貫通部','取り合い','取り合い','取り合い','取り合い','防水紙','通気','防水紙'];
+  const items = N.map((n, i) => ({ id: '防水-' + String(i + 1).padStart(2, '0'), name: n, cat: C[i], proc: P, light: i % 3 === 2 ? 3 : 5, heavy: i % 3 === 2 ? 5 : 10, star: [0, 1, 3, 4].includes(i), retired: false }));
+  items.push({ id: '防水-82', name: '透湿防水シートの品番', cat: '防水紙', proc: P, light: 3, heavy: 5, star: false, retired: false }, { id: '上棟-01', name: 'アンカーボルト', proc: '上棟', light: 5, heavy: 10, star: true, retired: false });
   const mk = (id, name, group, ids, own, company) => ({ id, name, group, process: P, company: company || '', ver: 1, retired: false, items: ids.map(x => ({ itemId: x, label: items.find(i => i.id === x).name, own: false })).concat((own || []).map(l => ({ itemId: '', label: l, own: true }))) });
   const all = items.filter(i => i.proc === P).map(i => i.id);
   return { items, sheets: [mk('SH-0001', '防水検査B', '新築現場インスペクションB', all), mk('SH-0002', '防水検査（鉄骨・ユニット）', '新築現場インスペクションB', all.slice(0, 9)), mk('SH-0003', '防水検査（シャーウッド）', '■積水ハウス', all.slice(0, 15), ['透湿ルーフィング（メーカー指定品）', '雨樋下地の確認']), mk('SH-0004', '防水検査（A工務店）', '', all.slice(0, 12), [], 'C00001')] }; })();
 async function demoCall(fn, a){
   await new Promise(r => setTimeout(r, 200));
   if (fn === 'apiMe') return { pid: 'H00001', name: '見本', adm: true, appr: false };
-  if (fn === 'apiSheets') return { companies: [{ id: 'C00001', name: 'A工務店' }, { id: 'C00002', name: 'B工務店' }], processes: [{ code: '防水（BS）', name: '防水（BS）' }, { code: '上棟', name: '上棟' }], items: DEMO_D.items.map(i => ({ itemId: i.id, name: i.name, process: i.proc, minor: i.light, major: i.heavy, star: i.star, retired: i.retired })), sheets: DEMO_D.sheets.map(s => ({ sheetId: s.id, name: s.name, group: s.group, process: s.process, company: s.company, ver: s.ver, retired: s.retired, items: s.items })) };
+  if (fn === 'apiSheets') return { companies: [{ id: 'C00001', name: 'A工務店' }, { id: 'C00002', name: 'B工務店' }], processes: [{ code: '防水（BS）', name: '防水（BS）' }, { code: '上棟', name: '上棟' }], items: DEMO_D.items.map(i => ({ itemId: i.id, name: i.name, cat: i.cat, process: i.proc, minor: i.light, major: i.heavy, star: i.star, retired: i.retired })), sheets: DEMO_D.sheets.map(s => ({ sheetId: s.id, name: s.name, group: s.group, process: s.process, company: s.company, ver: s.ver, retired: s.retired, items: s.items })) };
   if (fn === 'apiSheetSave') { const s = a[0]; let o = s.sheetId ? DEMO_D.sheets.find(x => x.id === s.sheetId) : null;
     if (s.retire) { o.retired = true; return { sheetId: o.id, ver: o.ver }; }
     if (!o) { o = { id: 'SH-' + String(DEMO_D.sheets.length + 1).padStart(4, '0'), ver: 0, retired: false }; DEMO_D.sheets.push(o); }
