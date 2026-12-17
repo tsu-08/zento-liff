@@ -1268,7 +1268,7 @@ async function confirmFlow() {
 function apprSheet(warn) {
   return new Promise(done => {
     const d = last || {};
-    const ppl = (d.apprPeople || []).filter(p => p && p.pid);
+    const ppl = (d.apprPeople || []).map(p => p && Object.assign({}, p, { pid: p.pid || p.id })).filter(p => p && p.pid);   // 受け口 v52.31 は {id,name}
     let pid = ppl.some(p => p.pid === d.lastApprover) ? d.lastApprover : '';
     const el = document.createElement('div'); el.className = 'apq'; document.body.appendChild(el);
     const close = v => { el.remove(); done(v); };

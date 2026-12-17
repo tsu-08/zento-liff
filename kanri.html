@@ -136,7 +136,8 @@ const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 let ME = { pid: '', name: '', adm: false, appr: false };
 // v8：この承認待ちを自分が承認できるか。依頼先があればその人だけ（○がなくてもこの件だけ）。依頼先のない古い承認待ちは○の人
-const mineAppr = r => !!r && r.sk === 'appr' && (r.apprTo ? r.apprTo === ME.pid : ME.appr);
+const mineAppr = r => !!r && r.sk === 'appr' && (r.apprTo ? r.apprTo === ME.pid : ME.appr);   // 一覧：自分に頼まれた分
+const canApprove = r => !!r && r.sk === 'appr' && (r.canAppr !== undefined ? !!r.canAppr : mineAppr(r));   // 受け口 v52.31 の canAppr を優先
 const KID0 = (() => { const k = new URLSearchParams(location.search).get('kid') || ''; return /^KS-\d{6}-\d{2}$/.test(k) ? k : ''; })();
 // もとの api 名（apiList など）を受付係の a（admList など）に読み替えて送る。引数はもとの順のまま args で送る
 async function call(fn, ...args) {
@@ -288,7 +289,7 @@ function drawApprDetail(){
   document.body.classList.add('hig');
   const d = CUR;
   const from = LASTV === 'list' ? 'list' : 'appr';
-  const can = mineAppr(d);
+  const can = canApprove(d);
   $('#main').innerHTML = '<div class="hg"><button class="back" id="back">‹ ' + (from === 'list' ? '報告書' : '承認') + '</button><h1>' + esc(d.name) + '　' + esc(d.proc) + '</h1>'
   + '<div class="grp kv"><div class="row"><span class="tx">状態</span><span class="v">' + esc(d.st) + '</span></div><div class="row"><span class="tx">検査日</span><span class="v">' + esc(d.date) + '</span></div><div class="row"><span class="tx">検査員</span><span class="v">' + esc(d.insp) + '</span></div><div class="row"><span class="tx">点数</span><span class="v">' + esc(d.score) + (d.score !== '' ? '点' : '') + '</span></div>' + (d.sk === 'appr' && (d.apprToName || d.reqBy) ? '<div class="row"><span class="tx">依頼</span><span class="v">' + esc(d.reqBy || '') + ' → ' + esc(d.apprToName || '（依頼先なし）') + (d.reqAt ? '　' + esc(d.reqAt) : '') + '</span></div>' : '') + (d.reqComment ? '<div class="row" style="cursor:default"><div class="tx"><div class="s">依頼のコメント</div><div>' + esc(d.reqComment) + '</div></div></div>' : '') + '</div>'
   + '<div class="gh">指摘 ' + d.findings.length + '件</div><div class="grp">' + (d.findings.length ? d.findings.map(f => '<div class="row" style="cursor:default"><div class="tx"><div class="t" style="font-size:17px">' + esc(f.no) + '　' + esc(f.item) + '</div><div>' + esc(f.text) + '</div>' + (f.fix ? '<div class="fx">是正：' + esc(f.fix) + '</div>' : '') + '</div></div>').join('') : '<div class="row">指摘はありません</div>') + '</div>'
