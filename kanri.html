@@ -127,13 +127,17 @@ body.apOnly nav.side{display:none} body.apOnly .layout{grid-template-columns:1fr
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
 // スマホ・iPad：承認する人は「承認」だけ（大きい文字・ボタン）。PC：報告書・集計・マスタ（修正履歴）・人。
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
-const ADM_VER = 6;   // v6：知らせ（admNews）・自分の報告書の一覧（全員）
+const ADM_VER = 8;   // v8（12/17 鶴岡）：承認依頼。承認タブは自分に頼まれた分（apprTo）と、依頼先のない古い分（○の人）。依頼コメントを出す
+const ADM_VER_6 = 6;   // v6：知らせ（admNews）・自分の報告書の一覧（全員）
 const ADM_VER_5 = 5;   // v5：スマホの承認をHIG寄せ（行のまとまり・下に固定のボタン・差し戻しのシート）
 const ADM_VER_4 = 4;   // v4：共通メニュー（app-nav.js）。画面は #appr #list #week #master #log #people で開く
 const ADM_VER_OLD = 3;   // v3：修正履歴・ANDPADの候補は後から読む（受付係 v52.16）。v2：前回の中身をすぐ出し、裏で新しくする（12/9 鶴岡「6〜7秒は遅い」）
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 let ME = { pid: '', name: '', adm: false, appr: false };
+// v8：この承認待ちを自分が承認できるか。依頼先があればその人だけ（○がなくてもこの件だけ）。依頼先のない古い承認待ちは○の人
+const mineAppr = r => !!r && r.sk === 'appr' && (r.apprTo ? r.apprTo === ME.pid : ME.appr);   // 一覧：自分に頼まれた分
+const canApprove = r => !!r && r.sk === 'appr' && (r.canAppr !== undefined ? !!r.canAppr : mineAppr(r));   // 受け口 v52.31 の canAppr を優先
 const KID0 = (() => { const k = new URLSearchParams(location.search).get('kid') || ''; return /^KS-\d{6}-\d{2}$/.test(k) ? k : ''; })();
 // もとの api 名（apiList など）を受付係の a（admList など）に読み替えて送る。引数はもとの順のまま args で送る
 async function call(fn, ...args) {
@@ -187,11 +191,11 @@ async function go(v, kid){
   try {
     const d = await LOAD[v](kid);
     cput(k, d);
-    if ((v === 'list' || v === 'appr') && ME.appr) ZNAV.badge('appr', d.rows.filter(r => r.sk === 'appr').length);
+    if (v === 'list' || v === 'appr') ZNAV.badge('appr', d.rows.filter(mineAppr).length);
     if (seq !== GOSEQ) return;   // ほかの画面へ移った
     const busyNow = $('#dlg').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
     if (JSON.stringify(d) !== shown && !(shown && busyNow)) DRAW[v](d);
-    if (v === 'appr') prefetch(d.rows.filter(r => r.sk === 'appr').slice(0, 3).map(r => r.kid));
+    if (v === 'appr') prefetch(d.rows.filter(mineAppr).slice(0, 3).map(r => r.kid));
   } catch (e) { toast(e.message || e); } finally { if (seq === GOSEQ) { busy(false); fresh(false); } }
 }
 // 承認待ちの中身を先に読んでおく（承認する人は数件なので、開いたときにすぐ出る）
@@ -262,8 +266,8 @@ function drawNews(L){
 }
 function drawAppr(){
   document.body.classList.add('hig');
-  const R = LIST.rows.filter(r => r.sk === 'appr');
-  $('#main').innerHTML = '<div class="hg"><h1>承認</h1>' + (R.length ? '<div class="gh">承認待ち ' + R.length + '件</div><div class="grp">' + R.map(r => '<button class="row" data-kid="' + esc(r.kid) + '"><div class="tx"><div class="t">' + esc(r.name) + '　' + esc(r.proc) + '</div><div class="s">' + esc(r.date) + '・' + esc(r.insp) + '</div></div><span class="chev"></span></button>').join('') + '</div>' : '<p>承認待ちはありません。</p>')
+  const R = LIST.rows.filter(mineAppr);
+  $('#main').innerHTML = '<div class="hg"><h1>承認</h1>' + (R.length ? '<div class="gh">承認待ち ' + R.length + '件</div><div class="grp">' + R.map(r => '<button class="row" data-kid="' + esc(r.kid) + '"><div class="tx"><div class="t">' + esc(r.name) + '　' + esc(r.proc) + '</div><div class="s">' + esc(r.date) + '・' + esc(r.insp) + (r.reqComment ? '・コメントあり' : '') + '</div></div><span class="chev"></span></button>').join('') + '</div>' : '<p>あなたに頼まれた承認待ちはありません。</p>')
   + '<p class="small" style="margin:8px 16px">新しい承認待ちは、開き直すと出ます。</p></div>';
   document.querySelectorAll('.hg .row[data-kid]').forEach(b => b.onclick = () => go('detail', b.dataset.kid));
 }
@@ -285,9 +289,9 @@ function drawApprDetail(){
   document.body.classList.add('hig');
   const d = CUR;
   const from = LASTV === 'list' ? 'list' : 'appr';
-  const can = d.sk === 'appr' && ME.appr;
+  const can = canApprove(d);
   $('#main').innerHTML = '<div class="hg"><button class="back" id="back">‹ ' + (from === 'list' ? '報告書' : '承認') + '</button><h1>' + esc(d.name) + '　' + esc(d.proc) + '</h1>'
-  + '<div class="grp kv"><div class="row"><span class="tx">状態</span><span class="v">' + esc(d.st) + '</span></div><div class="row"><span class="tx">検査日</span><span class="v">' + esc(d.date) + '</span></div><div class="row"><span class="tx">検査員</span><span class="v">' + esc(d.insp) + '</span></div><div class="row"><span class="tx">点数</span><span class="v">' + esc(d.score) + (d.score !== '' ? '点' : '') + '</span></div></div>'
+  + '<div class="grp kv"><div class="row"><span class="tx">状態</span><span class="v">' + esc(d.st) + '</span></div><div class="row"><span class="tx">検査日</span><span class="v">' + esc(d.date) + '</span></div><div class="row"><span class="tx">検査員</span><span class="v">' + esc(d.insp) + '</span></div><div class="row"><span class="tx">点数</span><span class="v">' + esc(d.score) + (d.score !== '' ? '点' : '') + '</span></div>' + (d.sk === 'appr' && (d.apprToName || d.reqBy) ? '<div class="row"><span class="tx">依頼</span><span class="v">' + esc(d.reqBy || '') + ' → ' + esc(d.apprToName || '（依頼先なし）') + (d.reqAt ? '　' + esc(d.reqAt) : '') + '</span></div>' : '') + (d.reqComment ? '<div class="row" style="cursor:default"><div class="tx"><div class="s">依頼のコメント</div><div>' + esc(d.reqComment) + '</div></div></div>' : '') + '</div>'
   + '<div class="gh">指摘 ' + d.findings.length + '件</div><div class="grp">' + (d.findings.length ? d.findings.map(f => '<div class="row" style="cursor:default"><div class="tx"><div class="t" style="font-size:17px">' + esc(f.no) + '　' + esc(f.item) + '</div><div>' + esc(f.text) + '</div>' + (f.fix ? '<div class="fx">是正：' + esc(f.fix) + '</div>' : '') + '</div></div>').join('') : '<div class="row">指摘はありません</div>') + '</div>'
   + (can ? '<div class="pad"></div>' : ME.adm ? '<p class="small" style="margin:12px 16px">ほかの操作はPCでできます。</p>' : '') + '</div>'
   + (can ? '<div class="abar"><button class="ng" id="a-back">差し戻す</button><button class="ok" id="a-appr">✓ 承認する</button></div>' : '');
@@ -304,6 +308,7 @@ function drawDetail(){
   + '<div class="grid2"><div class="panel"><h2>' + esc(d.name) + '　' + esc(d.proc) + ' <span class="pill p-' + d.sk + '">' + esc(d.st) + '</span></h2>'
   + '<dl class="kv"><dt>検査ID</dt><dd class="id">' + esc(d.kid) + '</dd><dt>検査日</dt><dd>' + esc(d.date) + '</dd><dt>検査員</dt><dd>' + esc(d.insp) + (d.sub ? '（同行 ' + esc(d.sub) + '）' : '') + '</dd>'
   + '<dt>作業担当</dt><dd>' + esc(d.ownerName || '—') + '</dd><dt>点数</dt><dd>' + esc(d.score) + '　<span class="small">' + esc(d.ver) + '</span></dd>'
+  + (d.apprToName || d.reqComment ? '<dt>承認依頼</dt><dd>' + esc(d.reqBy || '') + ' → ' + esc(d.apprToName || '（依頼先なし）') + (d.reqAt ? '　' + esc(d.reqAt) : '') + (d.reqComment ? '<br><span class="small">' + esc(d.reqComment) + '</span>' : '') + '</dd>' : '')
   + (d.ref !== '' && d.ref != null ? '<dt>参考点数</dt><dd>' + esc(d.ref) + '　<span class="small">改定記録書の表紙の項目欄で採点（報告書には出さない）</span></dd>' : '')
   + '<dt>報告書</dt><dd>' + esc(d.rp || '—') + ' ' + esc(d.rv) + (d.folder ? '　<a href="' + esc(d.folder) + '" target="_blank" title="書き出しのフォルダ">📁</a>' : '') + '</dd>'
   + '<dt>ANDPAD</dt><dd>' + esc(d.ad || '—') + '</dd>'
