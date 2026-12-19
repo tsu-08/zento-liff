@@ -157,7 +157,8 @@
 <div id="penv"><div class="ptool"><button data-t="pen" class="on" onclick="penTool('pen')"><b><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></b>手描き</button><button data-t="arrow" onclick="penTool('arrow')"><b><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg></b>矢印</button><button data-t="circle" onclick="penTool('circle')"><b><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg></b>丸</button><button data-t="erase" onclick="penTool('erase')"><b><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17l9-9 6 6-6 6H6z"/><path d="M12 20h9"/><path d="M9 11l6 6"/></svg></b>消しゴム</button></div><p class="phint" id="phint"></p><canvas id="pcv"></canvas><div class="prail"><button class="pb" onclick="penClose()">やめる</button><button class="pb" onclick="penUndo()">1つ戻す</button><button class="pb ps" onclick="penSave()">保存</button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 13;   // v13（12/19 鶴岡）：消しゴム（手描きはこすった所、矢印・丸は押すと消える）、写真を押したらすぐ書ける画面、1つ戻すは動かす・消すも戻す
+const KN_VER = 14;   // v14（12/19 鶴岡）：連続撮影をやめ、1枚撮ったら開いた画面へ戻る
+const KN_VER_13 = 13;   // v13（12/19 鶴岡）：消しゴム（手描きはこすった所、矢印・丸は押すと消える）、写真を押したらすぐ書ける画面、1つ戻すは動かす・消すも戻す
 const KN_VER_12 = 12;   // v12（12/19 鶴岡FB）：押した所とずれない・矢印の先は一定・丸は描いた丸を図形に・置いた図は動かせる
 const KN_VER_11 = 11;   // v11（12/18 鶴岡）：写真の赤書きに矢印と丸（タップで置く・なぞると向きと大きさ）。加工は検査アプリで入力中だけ（報告書の側ではしない）
 const LIFF_ID = '2012275755-X1vUnCK8';
@@ -573,7 +574,7 @@ function camOpen(i, grp, other) {
   document.getElementById('cpan').classList.remove('on'); camCount(); camIcons(); camStart();
 }
 const DEMO_NOCAM = DEMO && window.parent !== window;   // Claudeの中の見本：カメラも写真選びも動かないことがあるので、見本の写真を使う
-function throw0() { cam.live = false; const nc = document.getElementById('nocam'); nc.style.display = 'flex'; nc.textContent = '見本ではカメラを使えません。シャッターを押すと見本の写真が入ります（見本 v13）'; }
+function throw0() { cam.live = false; const nc = document.getElementById('nocam'); nc.style.display = 'flex'; nc.textContent = '見本ではカメラを使えません。シャッターを押すと見本の写真が入ります（見本 v14）'; }
 async function camStart() {
   const v = document.getElementById('vid');
   if (DEMO_NOCAM) { throw0(); return; }   // 見本（Claudeの中）はカメラを使わない
@@ -707,7 +708,7 @@ async function savePhoto(blob, src, item, kind, grp, extra) {
   const p = { pk, key: cur.key, kind, item, grp, src, at: ymdhm(new Date()), by: cur.by, blob, size: blob.size, thumb: await thumbOf(blob), hash: src === 'アプリ撮影' ? await sha(blob) : '', sent: false, label: C.label || '' };
   if (extra) Object.assign(p, extra);
   await DB.put('ph', p); curPh.push(p); dirty(cur.key, true);
-  if (cam) { cam.n++; camCount(); if (cam.n >= 5) camClose(); }   // 1回の撮影（登録）は5枚まで
+  if (cam) { cam.n++; camCount(); setTimeout(camClose, 150); }   // 12/19 鶴岡：連続撮影はしない。1枚撮ったら項目（開いた画面）へ戻る
 }
 // ライブラリから追加（確認済の印は付けない）
 let libTarget = -1;
