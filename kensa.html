@@ -106,13 +106,13 @@
   #penv { position:fixed; inset:0; z-index:85; background:#000; display:none; flex-direction:column; }
   #penv.on { display:flex; }
   #pcv { flex:1; min-height:0; width:100%; object-fit:contain; touch-action:none; }
-  #penv .prail { display:flex; gap:10px; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); }
-  #penv .pb { flex:1; min-height:60px; font:inherit; font-size:20px; font-weight:700; border-radius:14px; border:0; background:#fff; color:#222; }
-  #penv .ps { background:#c62828; color:#fff; }
-  #penv .ptool { display:flex; gap:8px; padding:calc(10px + env(safe-area-inset-top)) 12px 6px; }
+  #penv .prail { display:flex; justify-content:space-between; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; }
+  #penv .pb { width:64px; height:56px; border-radius:14px; border:0; background:#333; color:#fff; display:flex; align-items:center; justify-content:center; }
+  #penv .ps { background:#c62828; color:#fff; width:96px; }
+  #penv .ptool { display:flex; gap:8px; padding:10px 12px calc(12px + env(safe-area-inset-bottom)); }
   #penv .ptool button { flex:1; min-height:60px; font:inherit; font-size:15px; font-weight:700; border-radius:14px; border:2px solid #fff; background:transparent; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:4px 0; }
   #penv .ptool button b { font-size:28px; line-height:1; height:30px; display:flex; align-items:center; }
-  #penv .ptool button.on { background:#c62828; border-color:#c62828; }
+  #penv .ptool button.on { background:#fff; border-color:#fff; color:#111; }
   #penv .phint { color:#ddd; font-size:15px; line-height:1.35; text-align:center; margin:0 12px 6px; height:2.7em; overflow:hidden; }
   #camv .stage { position:absolute; left:0; right:0; top:0; bottom:150px; overflow:hidden; touch-action:none; }
   #camv video { width:100%; height:100%; object-fit:contain; background:#000; }
@@ -154,10 +154,11 @@
   <div class="flash" id="flash"></div>
   <input id="camfile" type="file" accept="image/*" capture="environment" style="display:none" onchange="fallbackShot(this)">
 </div>
-<div id="penv"><div class="ptool"><button data-t="pen" class="on" onclick="penTool('pen')" aria-label="手描き" title="手描き"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></b></button><button data-t="arrow" onclick="penTool('arrow')" aria-label="矢印" title="矢印"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg></b></button><button data-t="circle" onclick="penTool('circle')" aria-label="丸" title="丸"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg></b></button><button data-t="erase" onclick="penTool('erase')" aria-label="消しゴム" title="消しゴム"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17l9-9 6 6-6 6H6z"/><path d="M12 20h9"/><path d="M9 11l6 6"/></svg></b></button></div><canvas id="pcv"></canvas><div class="prail"><button class="pb" onclick="penClose()">やめる</button><button class="pb" onclick="penUndo()">1つ戻す</button><button class="pb ps" onclick="penSave()">保存</button></div></div>
+<div id="penv"><div class="prail"><button class="pb" aria-label="やめる" title="やめる" onclick="penClose()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="pb" aria-label="1つ戻す" title="1つ戻す" onclick="penUndo()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="pb ps" aria-label="保存" title="保存" onclick="penSave()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></button></div><canvas id="pcv"></canvas><div class="ptool"><button data-t="pen" class="on" onclick="penTool('pen')" aria-label="手描き" title="手描き"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></b></button><button data-t="arrow" onclick="penTool('arrow')" aria-label="矢印" title="矢印"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg></b></button><button data-t="circle" onclick="penTool('circle')" aria-label="丸" title="丸"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg></b></button><button data-t="erase" onclick="penTool('erase')" aria-label="消しゴム" title="消しゴム"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17l9-9 6 6-6 6H6z"/><path d="M12 20h9"/><path d="M9 11l6 6"/></svg></b></button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 17;   // v17（12/19 鶴岡）：書く画面は説明文なし・ボタンはアイコンだけ
+const KN_VER = 18;   // v18（12/19 鶴岡）：書く画面は上に ✕・戻す・✓保存（アイコン）、下に書く道具
+const KN_VER_17 = 17;   // v17（12/19 鶴岡）：書く画面は説明文なし・ボタンはアイコンだけ
 const KN_VER_16 = 16;   // v16（12/19 鶴岡）：「写真の画面を開く」をやめる（指摘だけ「指摘ごとに見る」）。行の下にライブラリから追加
 const KN_VER_15 = 15;   // v15（12/19 鶴岡）：写真はいつも横長
 const KN_VER_14 = 14;   // v14（12/19 鶴岡）：連続撮影をやめ、1枚撮ったら開いた画面へ戻る
@@ -579,7 +580,7 @@ function camOpen(i, grp, other) {
   document.getElementById('cpan').classList.remove('on'); camCount(); camIcons(); camStart();
 }
 const DEMO_NOCAM = DEMO && window.parent !== window;   // Claudeの中の見本：カメラも写真選びも動かないことがあるので、見本の写真を使う
-function throw0() { cam.live = false; const nc = document.getElementById('nocam'); nc.style.display = 'flex'; nc.textContent = '見本ではカメラを使えません。シャッターを押すと見本の写真が入ります（見本 v17）'; }
+function throw0() { cam.live = false; const nc = document.getElementById('nocam'); nc.style.display = 'flex'; nc.textContent = '見本ではカメラを使えません。シャッターを押すと見本の写真が入ります（見本 v18）'; }
 async function camStart() {
   const v = document.getElementById('vid');
   if (DEMO_NOCAM) { throw0(); return; }   // 見本（Claudeの中）はカメラを使わない
