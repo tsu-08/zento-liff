@@ -103,13 +103,13 @@
   /* 撮影 */
   #camv { position:fixed; inset:0; z-index:80; background:#000; display:none; color:#fff; }
   #camv.on { display:block; }
-  #penv { position:fixed; inset:0; z-index:85; background:#000; display:none; flex-direction:column; }
+  #penv { position:fixed; inset:0; z-index:85; background:#000; display:none; flex-direction:column; overflow:hidden; }
   #penv.on { display:flex; }
-  #pcv { flex:1; min-height:0; width:100%; object-fit:contain; touch-action:none; }
-  #penv .prail { display:flex; justify-content:space-between; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; }
+  #pcv { flex:1; min-height:0; width:100%; object-fit:contain; touch-action:none; transform-origin:50% 50%; }
+  #penv .prail { position:relative; z-index:2; background:#000; display:flex; justify-content:space-between; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 12px 10px; }
   #penv .pb { width:64px; height:56px; border-radius:14px; border:0; background:#333; color:#fff; display:flex; align-items:center; justify-content:center; }
   #penv .ps { background:#c62828; color:#fff; width:96px; }
-  #penv .ptool { display:flex; gap:8px; padding:10px 12px calc(12px + env(safe-area-inset-bottom)); }
+  #penv .ptool { position:relative; z-index:2; background:#000; display:flex; gap:8px; padding:10px 12px calc(12px + env(safe-area-inset-bottom)); }
   #penv .ptool button { flex:1; min-height:60px; font:inherit; font-size:15px; font-weight:700; border-radius:14px; border:2px solid #fff; background:transparent; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:4px 0; }
   #penv .ptool button b { font-size:28px; line-height:1; height:30px; display:flex; align-items:center; }
   #penv .ptool button.on { background:#fff; border-color:#fff; color:#111; }
@@ -157,7 +157,8 @@
 <div id="penv"><div class="prail"><button class="pb" aria-label="やめる" title="やめる" onclick="penClose()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="pb" aria-label="1つ戻す" title="1つ戻す" onclick="penUndo()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="pb ps" aria-label="保存" title="保存" onclick="penSave()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></button></div><canvas id="pcv"></canvas><div class="ptool"><button data-t="pen" class="on" onclick="penTool('pen')" aria-label="手描き" title="手描き"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></b></button><button data-t="arrow" onclick="penTool('arrow')" aria-label="矢印" title="矢印"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg></b></button><button data-t="circle" onclick="penTool('circle')" aria-label="丸" title="丸"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg></b></button><button data-t="erase" onclick="penTool('erase')" aria-label="消しゴム" title="消しゴム"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17l9-9 6 6-6 6H6z"/><path d="M12 20h9"/><path d="M9 11l6 6"/></svg></b></button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 18;   // v18（12/19 鶴岡）：書く画面は上に ✕・戻す・✓保存（アイコン）、下に書く道具
+const KN_VER = 19;   // v19（12/19 鶴岡）：2本指で拡大・ずらし（つまんだときに塗りつぶしになる不具合を直す）。拡大したまま書ける
+const KN_VER_18 = 18;   // v18（12/19 鶴岡）：書く画面は上に ✕・戻す・✓保存（アイコン）、下に書く道具
 const KN_VER_17 = 17;   // v17（12/19 鶴岡）：書く画面は説明文なし・ボタンはアイコンだけ
 const KN_VER_16 = 16;   // v16（12/19 鶴岡）：「写真の画面を開く」をやめる（指摘だけ「指摘ごとに見る」）。行の下にライブラリから追加
 const KN_VER_15 = 15;   // v15（12/19 鶴岡）：写真はいつも横長
@@ -483,7 +484,7 @@ async function penOpen(pk) {
   const img = await loadImg(p.blob), cv = document.getElementById('pcv');
   cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext('2d').drawImage(img, 0, 0);
   pen = { p, img, lines: [], hist: [], cur: null, tool: 'pen' };
-  document.getElementById('penv').classList.add('on'); penTool('pen');
+  document.getElementById('penv').classList.add('on'); penTool('pen'); penZoomReset();
 }
 // 12/18 鶴岡：矢印と丸。12/19 鶴岡FB：押した所とずれない・矢印の先は大きさ一定・丸はサッと描いた丸が図形になる・置いた図は動かせる
 const PHINT = { pen: '指でなぞって書きます', arrow: '根元から先へなぞると矢印になります。置いた図は押さえて動かせます', circle: 'サッと丸を描くと丸になります。置いた図は押さえて動かせます', erase: '手描きはこすった所が消えます。矢印と丸は押すと消えます' };
@@ -536,17 +537,38 @@ function penDraw() {
       if (seg.length > 1) out.push(seg); });
     pen.lines = out;
   };
-  cv.addEventListener('pointerdown', e => { if (!pen) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); const q = pt(e);
+  // 12/19 鶴岡：2本指でつまむと拡大・ずらし（書いている線は取り消す）。拡大したまま書ける。指を全部はなすまでは書かない
+  const P = new Map();
+  const zApply = () => { const z = pen.z; if (z.s <= 1.01) { z.s = 1; z.tx = 0; z.ty = 0; } cv.style.transform = 'translate(' + z.tx + 'px,' + z.ty + 'px) scale(' + z.s + ')'; };
+  const two = () => { const [a, b] = [...P.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), m: [(a.x + b.x) / 2, (a.y + b.y) / 2] }; };
+  const pinchStart = () => { const r = cv.getBoundingClientRect(), z = pen.z, t = two(); const C = [r.left + r.width / 2 - z.tx, r.top + r.height / 2 - z.ty];
+    pen.pz = { d0: t.d || 1, s0: z.s, C, u: [(t.m[0] - C[0] - z.tx) / z.s, (t.m[1] - C[1] - z.ty) / z.s] }; };
+  cv.addEventListener('pointerdown', e => { if (!pen) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (P.size >= 2) {   // 2本目の指：書きかけ・動かしかけをやめて、つまむ操作へ
+      if (pen.mv) { pen.mv = null; if (pen.hist.length) pen.lines = JSON.parse(pen.hist.pop()); }
+      if (pen.er) { pen.er = false; if (pen.hist.length) pen.lines = JSON.parse(pen.hist.pop()); }
+      pen.cur = null; pen.curShape = null; pen.lock = true; pinchStart(); penDraw(); return; }
+    if (pen.lock) return;
+    const q = pt(e);
     if (pen.tool === 'erase') { snap(); pen.er = true; erase(q); penDraw(); return; }
-    const k = hit(q); if (k >= 0) { snap(); pen.mv = { k, last: q }; return; }   // 置いた図を押さえたら動かす
+    const k = hit(q); if (k >= 0) { snap(); pen.mv = { k, last: q }; return; }
     pen.cur = [q]; pen.curShape = pen.tool === 'pen' ? null : shapeOf; if (pen.curShape) penDraw(); });
-  cv.addEventListener('pointermove', e => { if (!pen) return; const q = pt(e);
+  cv.addEventListener('pointermove', e => { if (!pen || !P.has(e.pointerId)) return; P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pen.lock) { if (P.size >= 2 && pen.pz) { const t = two(), z = pen.z, pz = pen.pz; z.s = Math.max(1, Math.min(6, pz.s0 * t.d / pz.d0));
+      z.tx = t.m[0] - pz.C[0] - z.s * pz.u[0]; z.ty = t.m[1] - pz.C[1] - z.s * pz.u[1]; zApply(); } return; }
+    const q = pt(e);
     if (pen.er) { erase(q); penDraw(); return; }
     if (pen.mv) { const l = pen.lines[pen.mv.k], dx = q[0] - pen.mv.last[0], dy = q[1] - pen.mv.last[1]; pen.mv.last = q;
       if (l.t === 'arrow') l.p = l.p.map(r => [r[0] + dx, r[1] + dy]); else l.c = [l.c[0] + dx, l.c[1] + dy]; penDraw(); return; }
     if (!pen.cur) return; pen.cur.push(q); penDraw(); });
-  cv.addEventListener('pointerup', () => { if (!pen) return; if (pen.er) { pen.er = false; if (pen.hist.length && pen.hist[pen.hist.length - 1] === JSON.stringify(pen.lines)) pen.hist.pop(); return; } if (pen.mv) { pen.mv = null; penDraw(); return; } if (!pen.cur) return;
-    const add = pen.curShape ? pen.curShape(true) : pen.cur.length > 1 ? pen.cur : null; if (add) { snap(); pen.lines.push(add); } pen.cur = null; pen.curShape = null; penDraw(); });
+  const up = e => { if (!pen) return; P.delete(e.pointerId);
+    if (pen.lock) { if (P.size === 1) pinchStart0(); if (P.size === 0) { pen.lock = false; pen.pz = null; } return; }
+    if (pen.er) { pen.er = false; if (pen.hist.length && pen.hist[pen.hist.length - 1] === JSON.stringify(pen.lines)) pen.hist.pop(); return; }
+    if (pen.mv) { pen.mv = null; penDraw(); return; } if (!pen.cur) return;
+    const add = pen.curShape ? pen.curShape(true) : pen.cur.length > 1 ? pen.cur : null; if (add) { snap(); pen.lines.push(add); } pen.cur = null; pen.curShape = null; penDraw(); };
+  const pinchStart0 = () => { pen.pz = null; };   // 1本だけ残ったら、つまむのを止めて指をはなすのを待つ
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  window.penZoomReset = () => { P.clear(); if (pen) { pen.z = { s: 1, tx: 0, ty: 0 }; pen.lock = false; pen.pz = null; zApply(); } };
 })();
 function penUndo() { if (!pen || !pen.hist.length) return; pen.lines = JSON.parse(pen.hist.pop()); penDraw(); }
 function penClose() { pen = null; document.getElementById('penv').classList.remove('on'); }
@@ -580,7 +602,7 @@ function camOpen(i, grp, other) {
   document.getElementById('cpan').classList.remove('on'); camCount(); camIcons(); camStart();
 }
 const DEMO_NOCAM = DEMO && window.parent !== window;   // Claudeの中の見本：カメラも写真選びも動かないことがあるので、見本の写真を使う
-function throw0() { cam.live = false; const nc = document.getElementById('nocam'); nc.style.display = 'flex'; nc.textContent = '見本ではカメラを使えません。シャッターを押すと見本の写真が入ります（見本 v18）'; }
+function throw0() { cam.live = false; const nc = document.getElementById('nocam'); nc.style.display = 'flex'; nc.textContent = '見本ではカメラを使えません。シャッターを押すと見本の写真が入ります（見本 v19）'; }
 async function camStart() {
   const v = document.getElementById('vid');
   if (DEMO_NOCAM) { throw0(); return; }   // 見本（Claudeの中）はカメラを使わない
