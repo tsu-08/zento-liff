@@ -112,7 +112,7 @@
   #penv .ptool { display:flex; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 12px 6px; }
   #penv .ptool button { flex:1; min-height:56px; font:inherit; font-size:19px; font-weight:700; border-radius:14px; border:2px solid #fff; background:transparent; color:#fff; }
   #penv .ptool button.on { background:#c62828; border-color:#c62828; }
-  #penv .phint { color:#ddd; font-size:15px; text-align:center; margin:0 12px 6px; min-height:1.2em; }
+  #penv .phint { color:#ddd; font-size:15px; line-height:1.35; text-align:center; margin:0 12px 6px; height:2.7em; overflow:hidden; }
   #camv .stage { position:absolute; left:0; right:0; top:0; bottom:150px; overflow:hidden; touch-action:none; }
   #camv video { width:100%; height:100%; object-fit:contain; background:#000; }
   #camv .ctop { position:absolute; left:10px; right:10px; top:calc(8px + env(safe-area-inset-top)); display:flex; align-items:center; gap:8px; z-index:3; }
@@ -156,7 +156,8 @@
 <div id="penv"><div class="ptool"><button data-t="pen" class="on" onclick="penTool('pen')">✎ 手描き</button><button data-t="arrow" onclick="penTool('arrow')">↗ 矢印</button><button data-t="circle" onclick="penTool('circle')">◯ 丸</button></div><p class="phint" id="phint"></p><canvas id="pcv"></canvas><div class="prail"><button class="pb" onclick="penClose()">やめる</button><button class="pb" onclick="penUndo()">1つ戻す</button><button class="pb ps" onclick="penSave()">保存</button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 11;   // v11（12/18 鶴岡）：写真の赤書きに矢印と丸（タップで置く・なぞると向きと大きさ）。加工は検査アプリで入力中だけ（報告書の側ではしない）
+const KN_VER = 12;   // v12（12/19 鶴岡FB）：押した所とずれない・矢印の先は一定・丸は描いた丸を図形に・置いた図は動かせる
+const KN_VER_11 = 11;   // v11（12/18 鶴岡）：写真の赤書きに矢印と丸（タップで置く・なぞると向きと大きさ）。加工は検査アプリで入力中だけ（報告書の側ではしない）
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
@@ -474,36 +475,57 @@ async function penOpen(pk) {
   pen = { p, img, lines: [], cur: null, tool: 'pen' };
   document.getElementById('penv').classList.add('on'); penTool('pen');
 }
-// 12/18 鶴岡：矢印と丸をタップで置ける（押した所に置く。なぞると向き・大きさを決められる）。手描きと同じく赤
-const PHINT = { pen: '指でなぞって書きます', arrow: '押した所を指す矢印を置きます（なぞると向きと長さを決められます）', circle: '押した所に丸を置きます（なぞると大きさを決められます）' };
+// 12/18 鶴岡：矢印と丸。12/19 鶴岡FB：押した所とずれない・矢印の先は大きさ一定・丸はサッと描いた丸が図形になる・置いた図は動かせる
+const PHINT = { pen: '指でなぞって書きます', arrow: '根元から先へなぞると矢印になります。置いた図は押さえて動かせます', circle: 'サッと丸を描くと丸になります。置いた図は押さえて動かせます' };
 function penTool(t) { if (!pen) return; pen.tool = t; document.querySelectorAll('#penv .ptool button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); document.getElementById('phint').textContent = PHINT[t]; }
+function penW() { const cv = document.getElementById('pcv'); return Math.max(4, Math.min(cv.width, cv.height) / 110); }
 function penShape(x, l, W) {
   x.beginPath();
   if (l.t === 'arrow') {
-    const [a, b] = l.p, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), h = Math.max(W * 4, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.28);
-    x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke();
-    x.beginPath(); x.moveTo(b[0], b[1]); x.lineTo(b[0] - h * Math.cos(ang - 0.45), b[1] - h * Math.sin(ang - 0.45)); x.lineTo(b[0] - h * Math.cos(ang + 0.45), b[1] - h * Math.sin(ang + 0.45)); x.closePath(); x.fill();
-  } else if (l.t === 'circle') { x.arc(l.c[0], l.c[1], l.r, 0, Math.PI * 2); x.stroke(); }
+    const [a, b] = l.p, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), h = W * 7;   // 先の三角は長さによらず一定
+    const bx = b[0] - h * 0.8 * Math.cos(ang), by = b[1] - h * 0.8 * Math.sin(ang);
+    x.moveTo(a[0], a[1]); x.lineTo(bx, by); x.stroke();
+    x.beginPath(); x.moveTo(b[0], b[1]); x.lineTo(b[0] - h * Math.cos(ang - 0.42), b[1] - h * Math.sin(ang - 0.42)); x.lineTo(b[0] - h * Math.cos(ang + 0.42), b[1] - h * Math.sin(ang + 0.42)); x.closePath(); x.fill();
+  } else if (l.t === 'circle') { x.ellipse(l.c[0], l.c[1], l.rx, l.ry, 0, 0, Math.PI * 2); x.stroke(); }
   else { l.forEach((q, k) => k ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke(); }
 }
 function penDraw() {
   const cv = document.getElementById('pcv'), x = cv.getContext('2d'); x.drawImage(pen.img, 0, 0);
-  const W = Math.max(4, cv.width / 160);
+  const W = penW();
   x.strokeStyle = '#e00000'; x.fillStyle = '#e00000'; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = W;
-  pen.lines.concat(pen.cur ? [pen.curShape ? pen.curShape() : pen.cur] : []).forEach(l => penShape(x, l, W));
+  pen.lines.concat(pen.cur && !pen.mv ? [pen.curShape ? pen.curShape(true) : pen.cur] : []).forEach(l => penShape(x, l, W));
 }
 (() => {
   const cv = document.getElementById('pcv');
-  const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
-  // 置く形：タップ（ほとんど動かさない）なら決まった大きさ、なぞったらその向き・大きさ
-  const shapeOf = () => {
-    const a = pen.cur[0], b = pen.cur[pen.cur.length - 1], D = Math.min(cv.width, cv.height), moved = Math.hypot(b[0] - a[0], b[1] - a[1]) > D * 0.03;
-    if (pen.tool === 'arrow') return moved ? { t: 'arrow', p: [a, b] } : { t: 'arrow', p: [[a[0] - D * 0.16, a[1] + D * 0.16], [a[0] - D * 0.012, a[1] + D * 0.012]] };   // 左下から押した所を指す
-    return { t: 'circle', c: a, r: moved ? Math.hypot(b[0] - a[0], b[1] - a[1]) : D * 0.08 };
+  // 画面の中の写真の位置（object-fit:contain で上下か左右に黒い帯が出る分を引く）
+  const pt = e => { const r = cv.getBoundingClientRect(), k = Math.min(r.width / cv.width, r.height / cv.height), ox = (r.width - cv.width * k) / 2, oy = (r.height - cv.height * k) / 2; return [(e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k]; };
+  const D = () => Math.min(cv.width, cv.height);
+  const segD = (q, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L)); return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy); };
+  const hit = q => {   // 置いた矢印・丸に触れたか（上にあるものから）
+    const tol = Math.max(penW() * 3, D() * 0.035);
+    for (let k = pen.lines.length - 1; k >= 0; k--) { const l = pen.lines[k];
+      if (l.t === 'arrow' && segD(q, l.p[0], l.p[1]) < tol) return k;
+      if (l.t === 'circle') { const nx = (q[0] - l.c[0]) / l.rx, ny = (q[1] - l.c[1]) / l.ry, d = Math.hypot(nx, ny); if (Math.abs(d - 1) * Math.min(l.rx, l.ry) < tol) return k; } }
+    return -1;
   };
-  cv.addEventListener('pointerdown', e => { if (!pen) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); pen.cur = [pt(e)]; pen.curShape = pen.tool === 'pen' ? null : shapeOf; if (pen.curShape) penDraw(); });
-  cv.addEventListener('pointermove', e => { if (!pen || !pen.cur) return; pen.cur.push(pt(e)); penDraw(); });
-  cv.addEventListener('pointerup', () => { if (!pen || !pen.cur) return; if (pen.curShape) pen.lines.push(pen.curShape()); else if (pen.cur.length > 1) pen.lines.push(pen.cur); pen.cur = null; pen.curShape = null; penDraw(); });
+  const shapeOf = fin => {
+    const P = pen.cur, a = P[0], b = P[P.length - 1], moved = P.some(q => Math.hypot(q[0] - a[0], q[1] - a[1]) > D() * 0.03);
+    if (pen.tool === 'arrow') return moved ? { t: 'arrow', p: [a, b] } : { t: 'arrow', p: [[a[0] - D() * 0.15, a[1] + D() * 0.15], a] };   // 押すだけなら左下から押した所を指す
+    if (!fin) return P;   // 丸：描いている間は線のまま
+    if (!moved) return { t: 'circle', c: a, rx: D() * 0.07, ry: D() * 0.07 };
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; P.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+    let rx = (x1 - x0) / 2, ry = (y1 - y0) / 2; const m = Math.max(rx, ry, D() * 0.02); if (Math.min(rx, ry) < m * 0.6) { rx = Math.max(rx, m * 0.6); ry = Math.max(ry, m * 0.6); }   // 細すぎる形は丸に近づける
+    return { t: 'circle', c: [(x0 + x1) / 2, (y0 + y1) / 2], rx, ry };
+  };
+  cv.addEventListener('pointerdown', e => { if (!pen) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); const q = pt(e);
+    const k = hit(q); if (k >= 0) { pen.mv = { k, last: q }; return; }   // 置いた図を押さえたら動かす
+    pen.cur = [q]; pen.curShape = pen.tool === 'pen' ? null : shapeOf; if (pen.curShape) penDraw(); });
+  cv.addEventListener('pointermove', e => { if (!pen) return; const q = pt(e);
+    if (pen.mv) { const l = pen.lines[pen.mv.k], dx = q[0] - pen.mv.last[0], dy = q[1] - pen.mv.last[1]; pen.mv.last = q;
+      if (l.t === 'arrow') l.p = l.p.map(r => [r[0] + dx, r[1] + dy]); else l.c = [l.c[0] + dx, l.c[1] + dy]; penDraw(); return; }
+    if (!pen.cur) return; pen.cur.push(q); penDraw(); });
+  cv.addEventListener('pointerup', () => { if (!pen) return; if (pen.mv) { pen.mv = null; penDraw(); return; } if (!pen.cur) return;
+    if (pen.curShape) pen.lines.push(pen.curShape(true)); else if (pen.cur.length > 1) pen.lines.push(pen.cur); pen.cur = null; pen.curShape = null; penDraw(); });
 })();
 function penUndo() { if (!pen) return; pen.lines.pop(); penDraw(); }
 function penClose() { pen = null; document.getElementById('penv').classList.remove('on'); }
@@ -537,7 +559,7 @@ function camOpen(i, grp, other) {
   document.getElementById('cpan').classList.remove('on'); camCount(); camIcons(); camStart();
 }
 const DEMO_NOCAM = DEMO && window.parent !== window;   // Claudeの中の見本：カメラも写真選びも動かないことがあるので、見本の写真を使う
-function throw0() { cam.live = false; const nc = document.getElementById('nocam'); nc.style.display = 'flex'; nc.textContent = '見本ではカメラを使えません。シャッターを押すと見本の写真が入ります（見本 v11.1）'; }
+function throw0() { cam.live = false; const nc = document.getElementById('nocam'); nc.style.display = 'flex'; nc.textContent = '見本ではカメラを使えません。シャッターを押すと見本の写真が入ります（見本 v12）'; }
 async function camStart() {
   const v = document.getElementById('vid');
   if (DEMO_NOCAM) { throw0(); return; }   // 見本（Claudeの中）はカメラを使わない
