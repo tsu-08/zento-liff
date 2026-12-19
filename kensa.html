@@ -547,6 +547,7 @@ async function camStart() {
   } catch (e) { cam.live = false; v.removeAttribute('src'); }   // カメラが使えないときは端末のカメラ（撮ったら戻る）
   v.onloadedmetadata = placeBoard; setTimeout(placeBoard, 300); placeBoard();
   const nc = document.getElementById('nocam'); nc.style.display = cam.live ? 'none' : 'flex';
+  if (DEMO) nc.textContent = '見本ではカメラを使えません。シャッターを押すと見本の写真が入ります';
   if (!cam.live) { const R = vidRect(); Object.assign(nc.style, { left: R.x + 'px', top: R.y + 'px', width: R.w + 'px', height: R.h + 'px' }); }
 }
 function camClose() {
@@ -625,7 +626,7 @@ function bdAlpha() { const L = [0.6, 0.35, 1]; bd.alpha = L[(L.indexOf(bd.alpha)
 function bdFlip() { bd.face = bd.face === 'environment' ? 'user' : 'environment'; LS.set('board', { on: bd.on, alpha: bd.alpha, face: bd.face }); camStart(); }
 async function shoot() {
   if (!cam) return;
-  if (!cam.live) { document.getElementById('camfile').click(); return; }
+  if (!cam.live) { if (DEMO) { demoShot(); return; } document.getElementById('camfile').click(); return; }   // 見本（Claudeの中・Android）は写真を選べないことがあるので、見本の写真を入れる
   const v = document.getElementById('vid'); if (!v.videoWidth) return;
   const f = document.getElementById('flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 60);
   const blob = await burn(v, v.videoWidth, v.videoHeight);
@@ -635,6 +636,12 @@ async function fallbackShot(input) {
   const file = input.files[0]; input.value = ''; if (!file) return;
   const img = await loadImg(file); const blob = await burn(img, img.naturalWidth, img.naturalHeight);
   await savePhoto(blob, 'アプリ撮影');
+}
+async function demoShot() {   // 見本だけ：カメラが使えないとき、作った見本の写真（壁と窓）に看板を焼き込んで入れる
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 1600; const x = c.getContext('2d');
+  x.fillStyle = '#b9c2c9'; x.fillRect(0, 0, 1200, 1600); x.fillStyle = '#8a949c'; for (let i = 0; i < 16; i++) x.fillRect(0, i * 100, 1200, 4);
+  x.fillStyle = '#4b5a66'; x.fillRect(320, 420, 560, 520); x.fillStyle = '#9fc3dc'; x.fillRect(350, 450, 500, 460); x.fillStyle = '#2f3a42'; x.fillRect(260, 940, 680, 40);
+  const blob = await burn(c, 1200, 1600); await savePhoto(blob, 'アプリ撮影');
 }
 function loadImg(blob) { return new Promise((ok, ng) => { const u = URL.createObjectURL(blob), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = ng; i.src = u; }); }
 function burn(src, sw, sh) {   // 長辺1600pxのJPEG（位置情報は付かない）に看板を焼き込む
