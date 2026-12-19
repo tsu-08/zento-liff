@@ -536,8 +536,11 @@ function camOpen(i, grp, other) {
   document.getElementById('camv').classList.add('on');
   document.getElementById('cpan').classList.remove('on'); camCount(); camIcons(); camStart();
 }
+const DEMO_NOCAM = DEMO && window.parent !== window;   // Claudeの中の見本：カメラも写真選びも動かないことがあるので、見本の写真を使う
+function throw0() { cam.live = false; const nc = document.getElementById('nocam'); nc.style.display = 'flex'; nc.textContent = '見本ではカメラを使えません。シャッターを押すと見本の写真が入ります（見本 v11.1）'; }
 async function camStart() {
   const v = document.getElementById('vid');
+  if (DEMO_NOCAM) { throw0(); return; }   // 見本（Claudeの中）はカメラを使わない
   try {
     if (cam.stream) cam.stream.getTracks().forEach(t => t.stop());
     const port = innerHeight > innerWidth;   // 縦持ちなら縦長で受ける（横長の映像が上下に黒い帯で小さく出ないように）
@@ -626,7 +629,7 @@ function bdAlpha() { const L = [0.6, 0.35, 1]; bd.alpha = L[(L.indexOf(bd.alpha)
 function bdFlip() { bd.face = bd.face === 'environment' ? 'user' : 'environment'; LS.set('board', { on: bd.on, alpha: bd.alpha, face: bd.face }); camStart(); }
 async function shoot() {
   if (!cam) return;
-  if (!cam.live) { if (DEMO) { demoShot(); return; } document.getElementById('camfile').click(); return; }   // 見本（Claudeの中・Android）は写真を選べないことがあるので、見本の写真を入れる
+  if (DEMO_NOCAM || !cam.live || !(document.getElementById('vid').videoWidth)) { if (DEMO) { demoShot(); return; } document.getElementById('camfile').click(); return; }   // 見本（Claudeの中・Android）は写真を選べないことがあるので、見本の写真を入れる
   const v = document.getElementById('vid'); if (!v.videoWidth) return;
   const f = document.getElementById('flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 60);
   const blob = await burn(v, v.videoWidth, v.videoHeight);
@@ -636,6 +639,11 @@ async function fallbackShot(input) {
   const file = input.files[0]; input.value = ''; if (!file) return;
   const img = await loadImg(file); const blob = await burn(img, img.naturalWidth, img.naturalHeight);
   await savePhoto(blob, 'アプリ撮影');
+}
+async function demoShotTo(r) {   // 見本：「ライブラリから追加」も見本の写真を入れる
+  const kind = r.id === '__Z' ? '全景' : r.id === '__S' ? '指摘' : '項目写真'; const C0 = cam; cam = null;
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 1600; const x = c.getContext('2d'); x.fillStyle = '#c8bfae'; x.fillRect(0, 0, 1200, 1600); x.fillStyle = '#6d5f4b'; x.fillRect(200, 600, 800, 300);
+  await savePhoto(await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8)), 'ライブラリ', r.sp ? '' : r.id, kind, 0); cam = C0; toast('見本の写真を入れました'); drawItem();
 }
 async function demoShot() {   // 見本だけ：カメラが使えないとき、作った見本の写真（壁と窓）に看板を焼き込んで入れる
   const c = document.createElement('canvas'); c.width = 1200; c.height = 1600; const x = c.getContext('2d');
@@ -667,7 +675,7 @@ async function savePhoto(blob, src, item, kind, grp, extra) {
 }
 // ライブラリから追加（確認済の印は付けない）
 let libTarget = -1;
-function libPick(i) { libTarget = i; document.getElementById('libfile').click(); }
+function libPick(i) { libTarget = i; if (DEMO_NOCAM) { const r = rowsOf()[i]; demoShotTo(r); return; } document.getElementById('libfile').click(); }
 async function libAdd(input) {
   const files = [...input.files]; input.value = ''; const r = rowsOf()[libTarget]; if (!r) return;
   const kind = r.id === '__Z' ? '全景' : r.id === '__S' ? '指摘' : '項目写真';
