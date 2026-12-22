@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>検査報告書</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#e9eceb;--ink:#1d2421;--panel:#fff;--line:#d9dfdc;--accent:#1f7a6d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:18px}
+#bar{position:sticky;top:0;left:0;z-index:5;display:flex;align-items:center;gap:8px;background:var(--panel);border-bottom:1px solid var(--line);padding:calc(6px + env(safe-area-inset-top)) 12px 6px}
+#bar button{font:inherit;font-weight:700;color:var(--accent);background:none;border:0;min-height:48px;padding:0 10px;white-space:nowrap;cursor:pointer}
+#bar button:disabled{opacity:.35}
+#ttl{flex:1;min-width:0;font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app{padding:12px 8px 40px}
+.pg{position:relative;margin:0 auto 12px;max-width:1000px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.pg canvas{display:block;width:100%;height:100%}
+.st{max-width:480px;margin:18vh auto 0;padding:0 16px;text-align:center;font-size:20px;line-height:1.7}
+.st button{font:inherit;font-weight:700;width:100%;min-height:58px;margin-top:20px;border:0;border-radius:14px;background:var(--accent);color:#fff}
+iframe{position:fixed;left:0;right:0;bottom:0;width:100%;border:0}
+</style>
+</head>
+<body>
+<div id="bar"><button id="back">‹ 戻る</button><div id="ttl">検査報告書</div><button id="save" disabled>保存</button></div>
+<div id="app"></div>
+<script src="app-auth.js?v=5"></script>
+<script src="app-nav.js?v=4"></script>
+<script>
+// 報告書を開く画面 v1 2026-12-22（鶴岡）：ドライブのリンクは使わず、受け口（admFile）から中身をもらって出す。ドライブの権限は要らない。
+// 見てよい人かは受け口が決める。中身は端末に残さない（保存を押したときだけ）。
+// PC：ブラウザのPDF表示（拡大・印刷・検索）。スマホ・iPad：pdf.js で全ページを縦に並べる（iPhone・iPad は枠の中のPDFが1ページ目しか出ないため）
+const HK_VER = 1;
+const LIFF_ID = '2012275755-X1vUnCK8';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
+const Q = new URLSearchParams(location.search), KID = Q.get('kid') || '', WHAT = Q.get('what') || 'rep';
+const MOB = /iPhone|iPad|Android/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));   // iPad は Mac と名乗る
+const app = document.getElementById('app'), $id = s => document.getElementById(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+$id('back').onclick = () => {
+  if (history.length > 1) { history.back(); return; }
+  window.close();   // PCで新しいタブに開いたとき。閉じられなければ一覧へ
+  setTimeout(() => { location.replace('kanri.html#list'); }, 200);
+};
+function fail(msg, retry) {
+  app.innerHTML = '<div class="st">' + esc(msg) + (retry ? '<button id="again">もう一度</button>' : '') + '</div>';
+  if (retry) $id('again').onclick = load;
+}
+async function load() {
+  if (!KID) return fail('開き方が違います。一覧から開いてください。');
+  app.innerHTML = '<div class="st">報告書を開いています<div class="zload"><i></i></div></div>';
+  let d;
+  try {
+    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ liff: true, a: 'admFile', args: [KID, WHAT] }, ZAPP.cred())) });
+    d = await res.json();
+  } catch (e) { return fail('つながりませんでした。電波のよいところでもう一度押してください。', true); }
+  if (ZAPP.check(d)) return;
+  if (!d || !d.ok) return fail((d && d.error) || 'うまくいきませんでした。', !/権限|まだできて/.test(String(d && d.error)));
+  const f = d.data, bin = atob(f.data), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const file = new File([u8], f.name || '検査報告書.pdf', { type: 'application/pdf' });
+  $id('ttl').textContent = document.title = f.title || '検査報告書';
+  saver(file);
+  if (!MOB && navigator.pdfViewerEnabled) {
+    const fr = document.createElement('iframe'); fr.title = '検査報告書'; fr.src = URL.createObjectURL(file);
+    const fit = () => { const h = $id('bar').offsetHeight; fr.style.top = h + 'px'; fr.style.height = 'calc(100% - ' + h + 'px)'; };
+    app.innerHTML = ''; app.appendChild(fr); fit(); addEventListener('resize', fit);
+    return;
+  }
+  try { await pages(u8); } catch (e) { fail('この端末では表示できませんでした。右上の「保存」から開いてください。'); }
+}
+// 保存：スマホ・iPad は「ファイルに保存・送る」の画面、PCはダウンロード
+function saver(file) {
+  const b = $id('save'); b.disabled = false;
+  b.onclick = async () => {
+    if (MOB && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'), u = URL.createObjectURL(file);
+    a.href = u; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  };
+}
+// 近くのページだけ描く（写真の多い報告書でも端末が重くならないように）
+async function pages(u8) {
+  const L = await import('./pdfjs/pdf.min.mjs');
+  L.GlobalWorkerOptions.workerSrc = new URL('pdfjs/pdf.worker.min.mjs', location.href).href;
+  const pdf = await L.getDocument({ data: u8, cMapUrl: new URL('pdfjs/cmaps/', location.href).href, cMapPacked: true, isEvalSupported: false }).promise;
+  app.innerHTML = '';
+  const st = new Map();   // ページの枠 → { n, task, on }
+  const v1 = (await pdf.getPage(1)).getViewport({ scale: 1 });
+  const draw = async el => {
+    const s = st.get(el); if (s.on) return; s.on = true;
+    try {
+      const p = await pdf.getPage(s.n), v = p.getViewport({ scale: 1 });
+      el.style.aspectRatio = v.width + '/' + v.height;
+      if (!s.on) return;
+      const w = Math.min(2000, Math.max(1400, el.clientWidth * (devicePixelRatio || 1)));   // 指で広げても読める細かさ
+      const vp = p.getViewport({ scale: w / v.width }), c = document.createElement('canvas');
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      s.task = p.render({ canvasContext: c.getContext('2d'), viewport: vp });
+      await s.task.promise;
+      if (s.on) el.replaceChildren(c);
+    } catch (e) { if (!(e && e.name === 'RenderingCancelledException')) { s.on = false; el.textContent = s.n + 'ページ目を表示できませんでした'; } }
+  };
+  const drop = el => {
+    const s = st.get(el); if (!s.on) return; s.on = false;
+    if (s.task) s.task.cancel();
+    const c = el.querySelector('canvas'); if (c) { c.width = c.height = 0; c.remove(); }
+  };
+  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? draw(e.target) : drop(e.target)), { rootMargin: '150% 0px' });
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const el = document.createElement('div'); el.className = 'pg'; el.style.aspectRatio = v1.width + '/' + v1.height;
+    st.set(el, { n: n }); app.appendChild(el); io.observe(el);
+  }
+}
+ZAPP.start(load, load);
+</script>
+</body>
+</html>
