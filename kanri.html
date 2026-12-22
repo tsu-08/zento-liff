@@ -142,7 +142,8 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
 // 報告書出力形式（12/22 鶴岡）：id は受け口の fmtDef・outFmt と同じ
 const OUTF = [['B1', 'B検査・点数あり', '市村塾'], ['B0', 'B検査・点数なし', '市村塾'], ['C', 'C検査・点数なし', '住まいと土地の総合相談センター']];
-const ADM_VER = 13;  // v13（12/22）：工務店の分析に「工務店の比較」（社内だけ・管理者だけ。工務店の順位は検査5件以上、監督の順位は付けない。12/22 鶴岡）
+const ADM_VER = 14;  // v14（12/22 鶴岡）：報告書はドライブのリンクでなく hokoku.html で開く（ドライブの権限が要らない。取り込み v52.40 の admFile）
+// v13（12/22）：工務店の分析に「工務店の比較」（社内だけ・管理者だけ。工務店の順位は検査5件以上、監督の順位は付けない。12/22 鶴岡）
 // v12（12/22）：集計に「工務店の分析」（会社全体・監督。計算と画面は bunseki.js、受け口は admBunseki＝取り込み v52.39）
 // v11（12/22）：報告書出力形式を3つに（作り直し・工務店の初期値）。
 // v10（12/22）：報告書の作り直しで B検査／C検査を選べる。工務店マスタの「依頼区分（初期値）」は選ぶ形
@@ -243,7 +244,7 @@ function drawList(){
   + '<select id="fi"><option value="">検査員</option>' + uniq('insp').map(p => '<option' + (F.insp === p ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select>'
   + '<button class="btn ic" id="clr" title="絞り込みを外す">×</button><button class="btn ic" id="rel" title="最新にする">⟳</button><span class="small">' + LIST.at + '</span></div>'
   + '<div class="tbl"><table><thead><tr><th>検査ID</th><th>案件名</th><th>工程</th><th>検査日</th><th>検査員</th><th>状態</th><th>報告書</th></tr></thead><tbody class="click">'
-  + (rows.length ? rows.map(r => '<tr data-kid="' + esc(r.kid) + '"><td class="id">' + esc(r.kid) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.proc) + '</td><td>' + esc(r.date) + '</td><td>' + esc(r.insp) + '</td><td><span class="pill p-' + r.sk + '">' + esc(r.st) + '</span>' + (r.hours != null ? ' <span class="' + (r.hours >= 12 ? 'late' : 'small') + '">' + r.hours + '時間</span>' : '') + '</td><td>' + esc(r.rv) + (r.kind === 'C' ? ' <span class="small">C</span>' : '') + (r.cx ? ' <a href="' + esc(r.cx) + '" target="_blank" onclick="event.stopPropagation()" title="C検査Excelをダウンロード">' + zi('down') + '</a>' : '') + '</td></tr>').join('') : '<tr><td colspan="7" class="small">ありません</td></tr>')
+  + (rows.length ? rows.map(r => '<tr data-kid="' + esc(r.kid) + '"><td class="id">' + esc(r.kid) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.proc) + '</td><td>' + esc(r.date) + '</td><td>' + esc(r.insp) + '</td><td><span class="pill p-' + r.sk + '">' + esc(r.st) + '</span>' + (r.hours != null ? ' <span class="' + (r.hours >= 12 ? 'late' : 'small') + '">' + r.hours + '時間</span>' : '') + '</td><td>' + (r.url ? '<a href="' + esc(rptUrl(r.kid)) + '" target="_blank" onclick="event.stopPropagation()" title="報告書を開く">' + esc(r.rv || '開く') + '</a>' : esc(r.rv)) + (r.kind === 'C' ? ' <span class="small">C</span>' : '') + (r.cx ? ' <a href="' + esc(r.cx) + '" target="_blank" onclick="event.stopPropagation()" title="C検査Excelをダウンロード">' + zi('down') + '</a>' : '') + '</td></tr>').join('') : '<tr><td colspan="7" class="small">ありません</td></tr>')
   + '</tbody></table></div></div>';
   document.querySelectorAll('.tile').forEach(b => b.onclick = () => { F.k = b.dataset.k; drawList(); });
   $('#q').oninput = e => { F.q = e.target.value; const p = e.target.selectionStart; drawList(); $('#q').focus(); $('#q').setSelectionRange(p, p); };
@@ -254,6 +255,9 @@ function drawList(){
   document.querySelectorAll('tbody.click tr[data-kid]').forEach(tr => tr.onclick = () => go('detail', tr.dataset.kid));
 }
 const narrow = () => matchMedia('(max-width:760px)').matches;
+// v14：報告書を開く。PCは新しいタブ、スマホ・iPad は同じ画面（左上の「‹ 戻る」で一覧へ）
+const rptUrl = kid => 'hokoku.html?kid=' + encodeURIComponent(kid);
+const openRpt = kid => { if (narrow() || matchMedia('(pointer:coarse)').matches) location.href = rptUrl(kid); else window.open(rptUrl(kid), '_blank'); };
 // v6：報告書（スマホ・iPad、または管理しない人）：自分の検査の一覧。報告書ができていれば押すとPDFが開く
 function drawMine(){
   document.body.classList.add('hig');
@@ -264,7 +268,7 @@ function drawMine(){
   + (done.length ? '<div class="gh">できた報告書 ' + done.length + '件</div><div class="grp">' + done.map(row).join('') + '</div>' : '')
   + (yet.length ? '<div class="gh">まだ ' + yet.length + '件</div><div class="grp">' + yet.map(row).join('') + '</div>' : '')
   + (!R.length ? '<p>まだ報告書はありません。</p>' : '') + '</div>';
-  document.querySelectorAll('.hg .row[data-kid]').forEach(b => b.onclick = () => { if (b.dataset.url) window.open(b.dataset.url, '_blank'); else go('detail', b.dataset.kid); });
+  document.querySelectorAll('.hg .row[data-kid]').forEach(b => b.onclick = () => { if (b.dataset.url) openRpt(b.dataset.kid); else go('detail', b.dataset.kid); });
 }
 // v6：知らせ（LINEの知らせの代わり）。まだ見ていないものに緑の点。開いたら全部見たことにする
 const NEWS_KIND = { '差し戻された': 'warn', '報告書の作成に失敗した': 'warn', '案件一覧の書き出しが止まった': 'warn', 'ANDPAD報告書待ち': '', '承認待ちが来た': 'ok', '報告書ができた': 'ok', '記録書を読み終えた': 'ok' };
@@ -282,7 +286,7 @@ function drawNews(L){
     + '<span class="s" style="white-space:nowrap">' + esc(nHM(x.at)) + '</span>' + (x.kid || x.url ? '<span class="chev"></span>' : '') + '</button>';
   $('#main').innerHTML = '<div class="hg"><h1>知らせ</h1>' + (L.length ? Object.keys(byDay).map(d => '<div class="gh">' + esc(d) + '</div><div class="grp">' + byDay[d].map(row).join('') + '</div>').join('') : '<p>この2週間の知らせはありません。</p>') + '</div>';
   document.querySelectorAll('.hg .row').forEach(b => b.onclick = () => {
-    if (b.dataset.url) return window.open(b.dataset.url, '_blank');
+    if (b.dataset.url) return openRpt(b.dataset.kid);
     if (b.dataset.kind === '記録書を読み終えた' || b.dataset.kind === '差し戻された') return location.href = 'torikomi.html#work';
     if (b.dataset.kind === '案件一覧の書き出しが止まった') return;
     if (b.dataset.kid) go('detail', b.dataset.kid);
@@ -334,7 +338,7 @@ function drawDetail(){
   + '<dt>作業担当</dt><dd>' + esc(d.ownerName || '—') + '</dd><dt>点数</dt><dd>' + esc(d.score) + '　<span class="small">' + esc(d.ver) + '</span></dd>'
   + (d.apprToName || d.reqComment ? '<dt>承認依頼</dt><dd>' + esc(d.reqBy || '') + ' → ' + esc(d.apprToName || '（依頼先なし）') + (d.reqAt ? '　' + esc(d.reqAt) : '') + (d.reqComment ? '<br><span class="small">' + esc(d.reqComment) + '</span>' : '') + '</dd>' : '')
   + (d.ref !== '' && d.ref != null ? '<dt>参考点数</dt><dd>' + esc(d.ref) + '　<span class="small">改定記録書の表紙の項目欄で採点（報告書には出さない）</span></dd>' : '')
-  + '<dt>報告書</dt><dd>' + esc(d.rp || '—') + ' ' + esc(d.rv) + (d.folder ? '　<a href="' + esc(d.folder) + '" target="_blank" title="書き出しのフォルダ">' + zi('folder') + '</a>' : '') + '</dd>'
+  + '<dt>報告書</dt><dd>' + esc(d.rp || '—') + ' ' + esc(d.rv) + (d.url ? '　<a class="btn" href="' + esc(rptUrl(d.kid)) + '" target="_blank">報告書を開く</a>' : '') + (d.folder ? '　<a href="' + esc(d.folder) + '" target="_blank" title="書き出しのフォルダ">' + zi('folder') + '</a>' : '') + '</dd>'
   + '<dt>ANDPAD</dt><dd>' + esc(d.ad || '—') + '</dd>'
   + '<dt>依頼区分</dt><dd>' + esc(d.kind || '未設定') + (d.noIq ? '　<span class="small">IQ形式は作らない</span>' : '') + '</dd>'
   + (d.kind === 'C' || d.cx || d.cxSt ? '<dt>C検査Excel</dt><dd>' + (d.cx ? '<a class="btn" href="' + esc(d.cx.url) + '" target="_blank">' + zi('down') + 'C検査Excelをダウンロード</a> <span class="small">' + esc(d.cx.ver) + '　' + esc(d.cx.name) + '　<a href="' + esc(d.cx.view) + '" target="_blank">ドライブで見る</a></span>' : '—') + (d.cxSt ? '<br><span class="small">' + esc(d.cxSt) + '</span>' : '') + '</dd>' : '')
