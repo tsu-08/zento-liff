@@ -89,7 +89,7 @@ const ZNAV = (() => {
   window.addEventListener('hashchange', () => render());
   (() => {
     const s = document.createElement('style');
-    s.textContent = '.zi1{width:1.25em;height:1.25em;vertical-align:-.25em;margin-right:.3em;flex:none}.tb .zi1,.ic .zi1,.gear .zi1,a[title] > .zi1:only-child{margin-right:0}'
+    s.textContent = '.zi1{width:1.25em;height:1.25em;vertical-align:-.25em;margin-right:.3em;flex:none}.tb .zi1,.ic .zi1,.gear .zi1,a[title] > .zi1:only-child{margin-right:0}a[title] > .zi1:only-child{color:#5d6b65}'
       + '.zload{height:4px;border-radius:2px;overflow:hidden;background:rgba(118,118,128,.2);margin:14px 0 0}.zload i{display:block;width:35%;height:100%;border-radius:2px;background:currentColor;opacity:.55;animation:zload 1.2s ease-in-out infinite}@keyframes zload{from{transform:translateX(-100%)}to{transform:translateX(300%)}}'
       + '#znav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:#fff;border-top:1px solid #d9dfdc;padding:4px 2px calc(4px + env(safe-area-inset-bottom))}'
       + '#znav .zi{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;color:#6b7772;text-decoration:none;font-size:12px;font-family:inherit}'
