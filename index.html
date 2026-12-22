@@ -322,7 +322,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 52;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 53;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -1109,7 +1109,7 @@ const OUTF = [{ id: 'B1', name: 'B検査・点数あり', org: '市村塾', fmt:
 function reportHtml(r, state) {
   if (state !== '確定') return '';
   r = r || {};
-  const st = r.state === '作成済' ? '<a href="' + esc(r.url) + '" target="_blank">報告書（' + esc(r.ver) + '）</a>'
+  const st = r.state === '作成済' ? '<a href="hokoku.html?kid=' + encodeURIComponent(last.kid) + '">報告書（' + esc(r.ver) + '）</a>'
     : r.state === '依頼中' ? '<span class="muted">報告書を作っています（3〜4分）</span>'
     : r.andpad === '待ち' ? '<span class="muted">事務担当がANDPAD報告書を入れたら、報告書を作ります</span>'
     : r.state ? '<span class="muted">報告書：' + esc(r.state) + '（もう一度作るときは下から）</span>' : '<span class="muted">報告書はこれから作ります</span>';
