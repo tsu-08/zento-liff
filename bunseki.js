@@ -1,4 +1,5 @@
-// 工務店の分析 v1 2026-12-22（管理 › 集計 › 工務店の分析。PCだけ・管理者だけ）
+// 工務店の分析 v2 2026-12-22（比較の監督は順位を付けない：12/22 鶴岡）
+// v1 2026-12-22（管理 › 集計 › 工務店の分析。PCだけ・管理者だけ）
 // 決まり：定期評価_中身の案 v3（3章の計算）と 12/22 鶴岡決定（重大の割合はなし・★に「重大」・参考は順位に混ぜず下に分ける）。
 // 使い方：BUNSEKI.draw(置き場, 中身, { parts:[タブ], bui:部位を出すか, note:協力会社の説明を出すか })。中身は BUNSEKI.unpack（受け口 admBunseki の返事）で作る。
 // 中身 D：{ at, cos:[{id,name}], sup:{id:名前}, procs:[工程名…検査の順], items:{項目ID:[項目名,★,工程,部位,業種]},
@@ -34,10 +35,10 @@ const BUNSEKI = (() => {
     by(L, d => d.p).forEach(l => { const m = scs(l), sd = Math.sqrt(avg(l.map(d => (d.sc - m) ** 2))); l.forEach(d => o.set(d, l.length < REF.base ? null : sd ? 50 + 10 * (d.sc - m) / sd : 50)); });
     return o;
   }
-  // 位置：1検査ごとの偏差値を平均して並べる（工程のちがいをならすため）。件数が min 未満は参考で、順位に入れない
+  // 位置：1検査ごとの偏差値を平均して並べる（工程のちがいをならすため）。件数が min 未満は参考。偏差値の出る検査が min 件たまるまでは順位を付けない（集計中）
   function place(L, H, key, min) {
-    const G = [...by(L, key)].map(([k, l]) => { const h = l.map(d => H.get(d)).filter(v => v !== null); return { k, l, n: l.length, v: scs(l), f: fis(l), hv: avg(h), ref: l.length < min || h.length < min }; });
-    const K = G.filter(g => !g.ref); K.forEach(g => { g.no = 1 + K.filter(x => x.hv > g.hv).length; g.of = K.length; });
+    const G = [...by(L, key)].map(([k, l]) => { const h = l.map(d => H.get(d)).filter(v => v !== null); return { k, l, n: l.length, v: scs(l), f: fis(l), hv: avg(h), ref: l.length < min, ok: l.length >= min && h.length >= min }; });
+    const K = G.filter(g => g.ok); K.forEach(g => { g.no = 1 + K.filter(x => x.hv > g.hv).length; g.of = K.length; });
     return G;
   }
   const inTerm = (a, b) => D.rows.filter(d => d.m >= a && d.m <= b);
@@ -134,34 +135,34 @@ const BUNSEKI = (() => {
   }
 
   /* ===== 工務店の比較（社内だけ。工務店には見せない） ===== */
-  const POS = g => g.ref ? '' : '<b class="no">' + g.no + '</b><span class="s">／' + g.of + '</span>';
+  const POS = g => g.ref ? R : !g.ok ? '<span class="s">集計中</span>' : '<b class="no">' + g.no + '</b><span class="s">／' + g.of + '</span>';
   const DV = g => g.hv === null ? '<td class="s">—</td><td></td>' : '<td class="n"><b>' + r1(g.hv) + '</b></td><td class="dvc"><div class="dv" title="偏差値 ' + r1(g.hv) + '（まん中の線が50）"><i style="left:' + Math.min(100, Math.max(0, (g.hv - 35) / 30 * 100)) + '%"></i></div></td>';
   const DVH = '<th class="n">偏差値</th><th class="dvc"><span class="ax"><span>35</span><span>50</span><span>65</span></span></th>';
   function vComp(L0) {
     const PS = D.procs.filter(p => L0.some(d => d.p === p)); if (S.hp && !PS.includes(S.hp)) S.hp = '';
     const L = S.hp ? L0.filter(d => d.p === S.hp) : L0, H = devs(L), all = scs(L), few = !L.some(d => H.get(d) !== null);
     const len = S.b - S.a + 1, Q = inTerm(S.a - len, S.a - 1).filter(d => !S.hp || d.p === S.hp), okp = Q.length >= REF.co && L.length >= REF.co;
-    const G = place(L, H, d => d.co, REF.co), nm = (a, b) => ja(name(a.k), name(b.k)), hv = (a, b) => (a.no || 0) - (b.no || 0);
+    const G = place(L, H, d => d.co, REF.co), nm = (a, b) => ja(name(a.k), name(b.k)), hv = (a, b) => (a.no || 1e9) - (b.no || 1e9);
     const cmp = { hv, fi: (a, b) => a.f - b.f, nm }[S.hs];
     G.sort((a, b) => a.ref - b.ref || cmp(a, b) || nm(a, b));   // 参考の会社は下に分ける
     const RA = rank(L).filter(e => !e.ref).slice(0, 10), C = G.map(g => { const o = {}; g.l.forEach(d => { d.ok.forEach(id => { (o[id] = o[id] || [0, 0])[1]++; }); d.ng.forEach(id => { o[id] = o[id] || [0, 0]; o[id][0]++; o[id][1]++; }); }); return o; });
     const mx = Math.max(.01, ...RA.map(e => Math.max(...C.map(o => o[e.id] && o[e.id][1] >= REF.item ? o[e.id][0] / o[e.id][1] : 0)))), hr = r => 'background:rgba(var(--heat),' + (r / mx * .5).toFixed(2) + ')';
     const SL = L.filter(d => d.sup), coOf = {}; SL.forEach(d => { coOf[d.sup] = d.co; });
-    const PG = place(SL, H, d => d.sup, REF.person).sort((a, b) => a.ref - b.ref || hv(a, b) || ja(supN(a.k), supN(b.k))), CS = G.map(g => g.k).sort((a, b) => ja(name(a), name(b)));
+    const PG = place(SL, H, d => d.sup, REF.person).sort((a, b) => ja(name(coOf[a.k]), name(coOf[b.k])) || ja(supN(a.k), supN(b.k))), CS = G.map(g => g.k).sort((a, b) => ja(name(a), name(b)));
     if (S.hc && !CS.includes(S.hc)) S.hc = '';
     const PF = PG.filter(g => !S.hc || coOf[g.k] === S.hc), PV = S.all || S.hc ? PF : PF.slice(0, 10), w = S.hp ? '（' + esc(S.hp) + '）' : '';
-    const wait = '<p>偏差値と順位は集計中です。同じ工程の検査が' + REF.base + '件たまると出ます。</p>';
+    const wait = t => '<p>' + t + 'は集計中です。同じ工程の検査が' + REF.base + '件たまると出ます。</p>';
     return '<div class="note in"><b>社内だけの画面です。</b>ほかの工務店の名前と点が出るので、工務店には見せません。<br>ここでいう「全体」は、市村塾の検査に登録がある工務店の合計です。世の中の全国平均ではありません。</div>'
       + '<div class="bar" style="margin-top:0"><label class="f">工程<select data-s="hp"><option value="">すべての工程</option>' + PS.map(p => '<option' + (p === S.hp ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select></label></div>'
       + '<div class="g"><section class="p"><h2>全体の傾向' + w + '</h2><div class="k" style="margin-top:12px"><div>工務店<b>' + G.length + '<small> 社</small></b><span class="s">検査 ' + L.length + '件</span></div><div>平均点<b>' + r1(all) + '<small> 点</small></b><span class="s">' + (okp ? '前の期間より ' + diff(all, scs(Q), true) : '') + '</span></div><div>改善点<b>' + r1(fis(L)) + '<small> 件／検査</small></b><span class="s">' + (okp ? '前の期間より ' + diff(fis(L), fis(Q), false) : '') + '</span></div></div><h3 style="margin:18px 0 4px">全体で多い指摘</h3>' + mini(RA, 5) + '<p class="s" style="margin-top:8px">' + KEY + '</p></section>'
       + '<section class="p"><h2>全体の平均点の推移' + w + '</h2><p class="s">期間の終わりまでの4つの四半期</p>' + trend(D.rows.filter(d => !S.hp || d.p === S.hp)) + '</section></div>'
-      + '<section class="p"><h2>工務店の位置' + w + '</h2><p class="s">偏差値は50が全体の平均です。同じ工程どうしで比べてから平均しています。工務店を押すと、その会社の画面に移ります。</p>' + (few ? wait : '')
+      + '<section class="p"><h2>工務店の位置' + w + '</h2><p class="s">偏差値は50が全体の平均です。同じ工程どうしで比べてから平均しています。工務店を押すと、その会社の画面に移ります。</p>' + (few ? wait('偏差値と順位') : '')
       + '<div class="bar"><div class="f">並べ方<div><span class="seg">' + [['hv', '順位'], ['fi', '改善点の少ない順'], ['nm', '会社名']].map(x => '<button data-hs="' + x[0] + '" aria-pressed="' + (S.hs === x[0]) + '">' + x[1] + '</button>').join('') + '</span></div></div></div>'
       + '<div class="scroll"><table><thead><tr><th>順位</th><th>工務店</th>' + DVH + '<th class="n">平均点</th><th class="n">改善点／検査</th><th class="n">検査</th><th>いちばん多い指摘</th></tr></thead><tbody>'
-      + G.map(g => '<tr class="go' + (g.ref ? ' ref' : '') + '" data-co="' + esc(g.k) + '"><td class="nw">' + (g.ref ? R : POS(g)) + '</td><td><button class="lk">' + esc(name(g.k)) + '</button></td>' + DV(g) + '<td class="n">' + r1(g.v) + '</td><td class="n">' + r1(g.f) + '件</td><td class="n">' + g.n + '件</td><td>' + mini(rank(g.l), 1) + '</td></tr>').join('') + '</tbody></table></div><p class="s" style="margin-top:8px">検査が' + REF.co + '件未満の工務店は参考です。順位は付けません。</p></section>'
-      + '<section class="p"><h2>監督の位置' + w + '</h2><p class="s">登録工務店の監督ぜんぶの中での順位です。検査が' + REF.person + '件未満の監督は参考で、順位は付けません。</p>' + (few ? wait : '') + (PG.length ? '<div class="bar"><label class="f">工務店<select data-s="hc"><option value="">すべて</option>' + CS.map(c => '<option value="' + esc(c) + '"' + (c === S.hc ? ' selected' : '') + '>' + esc(name(c)) + '</option>').join('') + '</select></label></div>'
-        + '<div class="scroll"><table><thead><tr><th>順位</th><th>監督</th><th>工務店</th>' + DVH + '<th class="n">平均点</th><th class="n">改善点／検査</th><th class="n">検査</th></tr></thead><tbody>'
-        + PV.map(g => '<tr' + (g.ref ? ' class="ref"' : '') + '><td class="nw">' + (g.ref ? R : POS(g)) + '</td><td class="nw"><b>' + esc(supN(g.k)) + '</b></td><td class="nw">' + esc(name(coOf[g.k])) + '</td>' + DV(g) + '<td class="n">' + r1(g.v) + '</td><td class="n">' + r1(g.f) + '件</td><td class="n">' + g.n + '件</td></tr>').join('') + '</tbody></table></div>' + (PV.length < PF.length ? '<p style="margin-top:12px"><button class="lk" data-all="1">すべて見る（' + PF.length + '人）</button></p>' : '') : '<p>監督（工事担当）の記録がまだありません。</p>') + '</section>'
+      + G.map(g => '<tr class="go' + (g.ref ? ' ref' : '') + '" data-co="' + esc(g.k) + '"><td class="nw">' + POS(g) + '</td><td><button class="lk">' + esc(name(g.k)) + '</button></td>' + DV(g) + '<td class="n">' + r1(g.v) + '</td><td class="n">' + r1(g.f) + '件</td><td class="n">' + g.n + '件</td><td>' + mini(rank(g.l), 1) + '</td></tr>').join('') + '</tbody></table></div><p class="s" style="margin-top:8px">検査が' + REF.co + '件未満の工務店は参考です。順位は付けません。</p></section>'
+      + '<section class="p"><h2>監督ごとの結果' + w + '</h2><p class="s">工務店と氏名の順です。順位は付けません。偏差値は50が全体の平均です。検査が' + REF.person + '件未満の監督は参考です。</p>' + (few ? wait('偏差値') : '') + (PG.length ? '<div class="bar"><label class="f">工務店<select data-s="hc"><option value="">すべて</option>' + CS.map(c => '<option value="' + esc(c) + '"' + (c === S.hc ? ' selected' : '') + '>' + esc(name(c)) + '</option>').join('') + '</select></label></div>'
+        + '<div class="scroll"><table><thead><tr><th>監督</th><th>工務店</th>' + DVH + '<th class="n">平均点</th><th class="n">改善点／検査</th><th class="n">検査</th></tr></thead><tbody>'
+        + PV.map(g => '<tr' + (g.ref ? ' class="ref"' : '') + '><td class="nw"><b>' + esc(supN(g.k)) + '</b> ' + (g.ref ? R : '') + '</td><td class="nw">' + esc(name(coOf[g.k])) + '</td>' + DV(g) + '<td class="n">' + r1(g.v) + '</td><td class="n">' + r1(g.f) + '件</td><td class="n">' + g.n + '件</td></tr>').join('') + '</tbody></table></div>' + (PV.length < PF.length ? '<p style="margin-top:12px"><button class="lk" data-all="1">すべて見る（' + PF.length + '人）</button></p>' : '') : '<p>監督（工事担当）の記録がまだありません。</p>') + '</section>'
       + (S.hp ? '' : '<section class="p"><h2>工程ごとの平均点</h2><p class="s">色が濃いほど点が低い。灰色の数字は' + REF.co + '件未満の参考です。</p><div class="scroll"><table class="heat"><thead><tr><th>工務店</th>' + PS.map(p => '<th>' + esc(p) + '</th>').join('') + '</tr></thead><tbody><tr class="tot"><th>全体</th>' + PS.map(p => { const l = L.filter(d => d.p === p); return '<td><b>' + r1(scs(l)) + '</b><small>' + l.length + '件</small></td>'; }).join('') + '</tr>'
         + G.map(g => '<tr><th>' + esc(name(g.k)) + '</th>' + PS.map(p => cellH(g.l.filter(d => d.p === p), all, REF.co)).join('') + '</tr>').join('') + '</tbody></table></div></section>')
       + '<section class="p"><h2>よくある指摘の比較' + w + '</h2><p class="s">全体で多い10項目の発生率です。色が濃いほど多い。灰色の数字は採点した検査が' + REF.item + '件未満の参考です。</p>' + (RA.length ? '<div class="scroll"><table class="heat it"><thead><tr><th>項目</th><th>全体</th>' + G.map(g => '<th>' + esc(name(g.k)) + '</th>').join('') + '</tr></thead><tbody>'
