@@ -138,7 +138,8 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
 // スマホ・iPad：承認する人は「承認」だけ（大きい文字・ボタン）。PC：報告書・集計・マスタ（修正履歴）・人。
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
-const ADM_VER = 9;   // v9：v7（検査シートの設定、本番では出さない）と v8（承認依頼）を合わせた版
+const ADM_VER = 10;  // v10（12/22）：報告書の作り直しで B検査／C検査を選べる。工務店マスタの「依頼区分（初期値）」は選ぶ形
+// v9：v7（検査シートの設定、本番では出さない）と v8（承認依頼）を合わせた版
 const ADM_VER_8 = 8;   // v8（12/17 鶴岡）：承認依頼。承認タブは自分に頼まれた分（apprTo）と、依頼先のない古い分（○の人）。依頼コメントを出す
 const ADM_VER_7 = 7;   // v7：検査シートの設定（マスタ › 検査シート）
 const ADM_VER_6 = 6;   // v6：知らせ（admNews）・自分の報告書の一覧（全員）
@@ -353,9 +354,11 @@ function drawDetail(){
   $('#a-appr').onclick = () => ask('承認', '<p>' + esc(d.name) + '　' + esc(d.proc) + ' を確定にします。報告書は数分で作られます。</p>', '承認する', null, async () => { CUR = keep(await call('apiApprove', d.kid)); drawDetail(); toast('承認しました'); });
   $('#a-back').onclick = () => ask('差し戻す', '<p>確認待ちに戻します。検査員が確認画面で直して、もう一度確定します。' + (d.rp.startsWith('作成済') ? '報告書は確定し直したあとに作り直します（今の報告書は残ります）。' : '') + '</p><textarea id="rsn" rows="3" placeholder="理由（検査員に伝える内容）" required></textarea>', '差し戻す', 'rsn', async r => { CUR = keep(await call('apiReject', d.kid, r)); drawDetail(); toast('差し戻しました'); });
   $('#a-remake').onclick = () => { const sc = /score=no/.test(d.fmt) ? 'no' : 'yes', mk = /mask=1/.test(d.fmt);
-    ask('報告書を作り直す', '<p>前の報告書は残し、版を上げて作ります（5分ほどでできます）。</p><p><label><input type="radio" name="sc" value="yes"' + (sc === 'yes' ? ' checked' : '') + '> 点数あり</label>　<label><input type="radio" name="sc" value="no"' + (sc === 'no' ? ' checked' : '') + '> 点数なし</label></p><p><label><input type="checkbox" id="mk"' + (mk ? ' checked' : '') + '> 匿名</label></p>', '作り直す', null,
-      async () => { CUR = keep(await call('apiRemake', d.kid, document.querySelector('input[name=sc]:checked').value, $('#mk').checked)); drawDetail(); toast('作り直しを頼みました'); }); };
-  $('#a-kind').onclick = () => ask('依頼区分', '<p><label><input type="radio" name="kd" value="B"' + (d.kind !== 'C' ? ' checked' : '') + '> B検査（工務店から）</label>　<label><input type="radio" name="kd" value="C"' + (d.kind === 'C' ? ' checked' : '') + '> C検査（施主から）</label></p><p><label><input type="checkbox" id="niq"' + (d.noIq ? ' checked' : '') + '> IQ形式の報告書は作らない</label></p><p class="small">ふだんは会社区分から自動で付きます。ここで変えると自動では変わらなくなります。確定済みの検査は、報告書（C検査ならC検査Excelも）を5分ほどで作り直します（前の版は残ります）。</p><textarea id="rsn" rows="2" placeholder="理由（任意）"></textarea>', '決める', 'rsn',
+    const kd = d.kindDef === undefined ? '' : (d.kind || d.kindDef || 'B');   // 受け口 v52.33 より前は出さない
+    ask('報告書を作り直す', '<p>前の報告書は残し、版を上げて作ります（5分ほどでできます）。</p>' + (kd ? '<p id="kdp"><label><input type="radio" name="rk" value="B"' + (kd === 'B' ? ' checked' : '') + '> B検査（工務店から）</label>　<label><input type="radio" name="rk" value="C"' + (kd === 'C' ? ' checked' : '') + '> C検査（施主から）</label><br><span class="small">この会社の初期値：' + esc(d.kindDef || 'なし') + '。ここで変えるとこの検査だけ変わります。C検査は点数なしで、指摘写真のExcelも作ります。</span></p>' : '') + '<p id="scp"><label><input type="radio" name="sc" value="yes"' + (sc === 'yes' ? ' checked' : '') + '> 点数あり</label>　<label><input type="radio" name="sc" value="no"' + (sc === 'no' ? ' checked' : '') + '> 点数なし</label></p><p><label><input type="checkbox" id="mk"' + (mk ? ' checked' : '') + '> 匿名</label></p>', '作り直す', null,
+      async () => { CUR = keep(await call('apiRemake', d.kid, document.querySelector('input[name=sc]:checked').value, $('#mk').checked, kd ? document.querySelector('input[name=rk]:checked').value : '')); drawDetail(); toast('作り直しを頼みました'); });
+    if (kd) { const f = () => { $('#scp').hidden = document.querySelector('input[name=rk]:checked').value === 'C'; }; document.querySelectorAll('input[name=rk]').forEach(x => x.onchange = f); f(); } };
+  $('#a-kind').onclick = () => ask('依頼区分', '<p><label><input type="radio" name="kd" value="B"' + (d.kind !== 'C' ? ' checked' : '') + '> B検査（工務店から）</label>　<label><input type="radio" name="kd" value="C"' + (d.kind === 'C' ? ' checked' : '') + '> C検査（施主から）</label></p><p><label><input type="checkbox" id="niq"' + (d.noIq ? ' checked' : '') + '> IQ形式の報告書は作らない</label></p><p class="small">ふだんは会社ごとの初期値（マスタ › 工務店「依頼区分（初期値）」）で自動で付きます。ここで変えると自動では変わらなくなります。確定済みの検査は、報告書（C検査ならC検査Excelも）を5分ほどで作り直します（前の版は残ります）。</p><textarea id="rsn" rows="2" placeholder="理由（任意）"></textarea>', '決める', 'rsn',
     async r => { CUR = keep(await call('apiKind', d.kid, document.querySelector('input[name=kd]:checked').value, $('#niq').checked, r)); drawDetail(); toast('依頼区分を決めました'); });
   $('#a-xl').onclick = () => ask('C検査Excelを作る', '<p>IQ形式の報告書は作らず、C検査Excelだけを作ります（5分ほどでここにダウンロードが出ます）。' + (d.cx ? '前の版（' + esc(d.cx.ver) + '）は残ります。' : '') + '</p>', '作る', null,
     async () => { CUR = keep(await call('apiExcel', d.kid)); drawDetail(); toast('C検査Excelの作成を頼みました'); });
@@ -420,7 +423,7 @@ function drawMaster(){
   $('#mq').oninput = e => { MQ = e.target.value; const p = e.target.selectionStart; drawMaster(); $('#mq').focus(); $('#mq').setSelectionRange(p, p); };
   $('#rel').onclick = () => go('master');
   const note = ver ? '<p class="small">評価項目・改善策は「案」に入り、「この版を使い始める」まで検査には使いません。</p>' : '<p class="small">すぐに反映します。</p>';
-  const form = r => '<div class="fl">' + MR.head.filter(c => c !== '版' && c.indexOf('（試行）') !== 0).map(c => '<label>' + esc(c) + '</label><input data-f="' + esc(c) + '" value="' + esc(r ? r[c] : '') + '"' + (r && MR.key.includes(c) ? ' readonly' : '') + '>').join('') + '</div>';
+  const form = r => '<div class="fl">' + MR.head.filter(c => c !== '版' && c.indexOf('（試行）') !== 0).map(c => '<label>' + esc(c) + '</label>' + (c === '依頼区分（初期値）' ? '<select data-f="' + esc(c) + '">' + [['', '決めない（会社区分から）'], ['B', 'B（工務店から）'], ['C', 'C（施主から）']].map(o => '<option value="' + o[0] + '"' + (o[0] === String(r ? r[c] : '') ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' : '<input data-f="' + esc(c) + '" value="' + esc(r ? r[c] : '') + '"' + (r && MR.key.includes(c) ? ' readonly' : '') + '>')).join('') + '</div>';
   const grab = () => { const o = {}; document.querySelectorAll('[data-f]').forEach(i => o[i.dataset.f] = i.value); return o; };
   $('#madd').onclick = () => ask('足す：' + MNAME[MTAB], form(null) + note, '足す', null, async () => { MR = await call('apiMasterSave', MTAB, grab(), '管理画面'); MS.ver = MR.ver; drawMaster(); toast('足しました'); });
   document.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { const r = MR.rows.find(x => x._k === b.dataset.me); ask('直す：' + r._k, form(r) + note, '直す', null, async () => { const o = grab(); o._k = r._k; MR = await call('apiMasterSave', MTAB, o, '管理画面'); MS.ver = MR.ver; drawMaster(); toast('直しました'); }); });
