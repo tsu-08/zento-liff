@@ -13,7 +13,8 @@
 <meta name="description" content="全棟品質評価の確認画面">
 <meta property="og:title" content="記録書の確認">
 <meta property="og:description" content="全棟品質評価の確認画面">
-<!-- 全棟品質評価 確認画面 v51 2026-12-22（12/22 鶴岡「読み込みが長い」「アイコンはモノクロで統一」：前回・先読みの中身をすぐ出し、裏で最新にする。絵文字を白黒の線画に）
+<!-- 全棟品質評価 確認画面 v52 2026-12-22（12/22 鶴岡：承認依頼の画面。報告書出力形式は3つで、ふだんは表示だけ・「変更」で選ぶ。代理承認可の人は「自分で承認する」。受け口 v52.35）
+     v51 2026-12-22（12/22 鶴岡「読み込みが長い」「アイコンはモノクロで統一」：前回・先読みの中身をすぐ出し、裏で最新にする。絵文字を白黒の線画に）
      v50 2026-12-22（12/22 鶴岡：承認依頼の画面に「報告書の形」B検査／C検査。会社ごとの初期値（マスタ）が最初から選ばれ、違うときだけ押し替える。報告書ができたあとの「別の形で作る」にも。受け口 v52.33 の kindDef がないときは出さない）
      v49 2026-12-17（12/17 鶴岡：ANDPADと同じ「承認依頼」。下のボタンは「承認依頼」。押すと承認依頼の画面（対象の検査・コメント1000字・依頼先は社員から1人で前回の人を最初から選ぶ）。承認待ちの間は作成者がいつでも理由なしで「引き戻す」。受け口は confirm に approver・comment、pullBack、データに apprPeople・lastApprover・done.apprName・done.comment）
      v47 2026-12-09（12/9 鶴岡「段階1」「ログインはアプリで1回、LINEは不要」：ホーム画面のアイコンから開くアプリでも開ける。招待コード→端末の合言葉（app-auth.js）。「← 一覧」もLINEを通さない）
@@ -291,8 +292,7 @@ body.hig .bar{bottom:160px;border-radius:12px;margin:0 12px}
 .apq .apn{text-align:right;font-size:13px;color:var(--sub);margin:4px 6px}
 .apq .apr{color:var(--warn);border:1px solid var(--warn);border-radius:10px;padding:0 8px;font-size:13px;margin-left:6px}
 .apq .aps{width:100%;box-sizing:border-box;min-height:48px;border:0;border-radius:10px;padding:0 14px;font-size:18px;background:#e3e3e8;margin-bottom:10px}
-.apq .kd{display:flex;gap:10px}.apq .kd button{flex:1;min-height:64px;border:2px solid #c4c4c7;border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:18px;font-weight:700;padding:6px}.apq .kd button small{display:block;font-size:13px;font-weight:400;color:var(--sub)}
-.apq .kd button.on{border-color:var(--acc);background:var(--acc);color:#fff}.apq .kd button.on small{color:#fff}
+.apq .org span{display:inline-block}.apq .org{display:block;font-size:14px;font-weight:400;color:var(--sub)}
 .apq .ck{margin-left:auto;width:26px;height:26px;border-radius:50%;border:2px solid #c4c4c7;flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
 .apq .gr.sel .ck{background:var(--acc);border-color:var(--acc)}
 .apq .cbar{bottom:0;left:0;z-index:96}
@@ -322,7 +322,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 51;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 52;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -1103,6 +1103,8 @@ function topHtml(d) {
   if (t.length) h += '<div class="todo"><h3>やること（' + t.length + '）</h3>' + t.map((x, i) => '<div class="ti">' + (t.length > 1 ? (i + 1) + '. ' : '') + x + '</div>').join('') + '</div>';
   return h;
 }
+// v52（12/22 鶴岡）：報告書出力形式。id は受け口の fmtDef・reqFmt・confirm の out と同じ
+const OUTF = [{ id: 'B1', name: 'B検査・点数あり', org: '市村塾', fmt: 'score=yes;mask=0;kind=B' }, { id: 'B0', name: 'B検査・点数なし', org: '市村塾', fmt: 'score=no;mask=0;kind=B' }, { id: 'C', name: 'C検査・点数なし', org: '住まいと土地の総合相談センター', fmt: 'score=auto;mask=0;kind=C' }];
 // 報告書（87 ⑥）：状態とリンク、別の形で作る
 function reportHtml(r, state) {
   if (state !== '確定') return '';
@@ -1112,8 +1114,7 @@ function reportHtml(r, state) {
     : r.andpad === '待ち' ? '<span class="muted">事務担当がANDPAD報告書を入れたら、報告書を作ります</span>'
     : r.state ? '<span class="muted">報告書：' + esc(r.state) + '（もう一度作るときは下から）</span>' : '<span class="muted">報告書はこれから作ります</span>';
   return '<div style="margin-top:6px">' + st + '</div><select class="sw" onchange="if(this.value){reportAs(this.value);this.value=\'\'}"><option value="">別の形で作る…</option>'
-    + (last && last.kindDef !== undefined && last.reqKind === 'C' ? '<option value="score=auto;mask=0;kind=C">もう一度作る（C検査）</option><option value="score=auto;mask=1;kind=C">匿名で作る（C検査）</option><option value="score=yes;mask=0;kind=B">B検査・点数ありで作る</option><option value="score=no;mask=0;kind=B">B検査・点数なしで作る</option></select>'
-    : (last && last.kindDef !== undefined ? '<option value="score=auto;mask=0;kind=C">C検査で作る</option>' : '') + '<option value="score=yes;mask=0">点数ありで作る</option><option value="score=no;mask=0">点数なしで作る</option><option value="score=auto;mask=1">匿名で作る</option></select>');
+    + OUTF.map(o => '<option value="' + o.fmt + '">' + o.name + 'で作る</option>').join('') + '<option value="score=auto;mask=1">匿名で作る</option></select>';
 }
 function reportAs(fmt) { act({ a: 'report', fmt: fmt }); }
 function topHtmlOld(d) {
@@ -1255,9 +1256,9 @@ async function confirmFlow() {
     const req = await apprSheet(c.pre.warn);   // v49：確定の確かめ（confirm）の代わりに承認依頼の画面
     if (!req) { updateBar(); return; }
     if (b) b.textContent = '送っています…';
-    updateBar('承認依頼を送っています…（30秒ほどかかることがあります）');
+    updateBar((req.self ? '承認しています…' : '承認依頼を送っています…') + '（30秒ほどかかることがあります）');
     let d = null;
-    try { d = await postData({ a: 'confirm', approver: req.pid, comment: req.comment, kind: req.kind }); } catch (e) { d = null; }
+    try { d = await postData({ a: 'confirm', approver: req.pid, comment: req.comment, out: req.out }); } catch (e) { d = null; }
     if (!d || !d.ok) {
       // 返事が届かなかった・すでに確定済みのときは、読み直して今の状態を出す
       const now = await getData().catch(() => null);
@@ -1266,7 +1267,7 @@ async function confirmFlow() {
     if (document.activeElement) document.activeElement.blur();
     openSet.clear(); renderLater = false;
     render(d); window.scrollTo(0, 0); updateBar();
-    flashPhoto('承認依頼を送りました');
+    flashPhoto(req.self ? '承認しました' : '承認依頼を送りました');
     return;
   } catch (e) { flashPhoto((e && e.message) || '登録できませんでした。もう一度お試しください'); }
   finally { const b2 = document.getElementById('cfbtn'); if (b2) { b2.disabled = false; b2.textContent = '承認依頼'; } }
@@ -1277,41 +1278,47 @@ function apprSheet(warn) {
   return new Promise(done => {
     const d = last || {};
     const ppl = (d.apprPeople || []).map(p => p && Object.assign({}, p, { pid: p.pid || p.id })).filter(p => p && p.pid);   // 受け口 v52.31 は {id,name}
-    let kind = d.kindDef === undefined ? '' : (d.reqKind || d.kindDef || 'B');   // v50：報告書の形。最初は会社ごとの初期値
+    let out = d.fmtDef === undefined ? '' : (d.reqFmt || d.fmtDef || 'B0'), chg = false, touched = false;   // v52：報告書出力形式。ふだんは決まっている形式を出すだけで、「変更」を押したときだけ選ぶ
     let pid = ppl.some(p => p.pid === d.lastApprover) ? d.lastApprover : '';
     const el = document.createElement('div'); el.className = 'apq'; document.body.appendChild(el);
     const close = v => { el.remove(); done(v); };
     const nm = id => (ppl.find(p => p.pid === id) || {}).name || '';
+    const me = ppl.find(p => p.self);   // 自分で承認できる人（M_人 代理承認可○）だけ、一覧に自分が入ってくる
     const row = (k, v) => v ? '<div class="gr"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>' : '';
     const draw = () => {
+      const of = OUTF.find(o => o.id === out), self = !!(me && pid === me.pid);
       el.innerHTML = '<div class="in"><div class="lt"><button class="tb" data-x="1">‹ 戻る</button></div><h1 class="large">承認依頼</h1>'
         + '<div class="gh"><h2>対象の検査</h2></div><div class="grp">'
         + row('案件名', esc(d.name || '（物件名なし）')) + row('検査グループ', esc(d.group || '')) + row('検査名', esc(d.process || ''))
         + row('検査員', esc(d.inspName || '')) + row('検査日', esc(d.date || '')) + row('点数', '<span class="big">' + esc(d.score) + '</span> 点') + '</div>'
-        + (warn && warn.length ? '<div class="todo" style="margin-top:12px"><h3>確かめたこと</h3>' + warn.map(w => '<div class="ti">・' + esc(w) + '</div>').join('') + '</div>' : '')
-        + (kind ? '<div class="gh"><h2>報告書の形</h2></div><div class="kd">' + [['B', 'B検査', '工務店からの依頼'], ['C', 'C検査', 'お施主様からの依頼']].map(k => '<button data-kd="' + k[0] + '"' + (kind === k[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + k[1] + '<small>' + k[2] + '</small></button>').join('') + '</div>'
-          + (d.kindDef && kind !== d.kindDef ? '<p class="muted" style="margin:8px 6px">この会社はふだん' + esc(d.kindDef) + '検査です。この検査だけ' + kind + '検査で出します。</p>' : '') : '')
-        + '<div class="gh"><h2>コメント（なくてもよい）</h2></div><textarea id="apc" maxlength="1000" placeholder="承認する人に伝えたいことがあれば書いてください"></textarea><div class="apn" id="apn">0/1000</div>'
-        + '<div class="gh"><h2>依頼先 <span class="apr">必須</span></h2></div><div class="grp"><button class="gr tint" data-pick="1"><span>' + (pid ? '<b>' + esc(nm(pid)) + '</b>' + (pid === d.lastApprover ? '<span class="muted" style="display:block;font-size:14px">前回の依頼先</span>' : '') : '依頼先を選ぶ') + '</span><span class="chev" style="margin-left:auto"></span></button></div>'
+        + (warn && warn.length ? '<div class="todo" style="margin-top:12px"><h3>確認してください</h3>' + warn.map(w => '<div class="ti">・' + esc(w) + '</div>').join('') + '</div>' : '')
+        + (of ? '<div class="gh"><h2>報告書出力形式</h2></div>' + (chg
+          ? '<div class="grp">' + OUTF.map(o => '<button class="gr' + (o.id === out ? ' sel' : '') + '" data-of="' + o.id + '"><span><b>' + o.name + '</b><small class="org">検査実施機関名称：<span>' + o.org + '</span></small></span><span class="ck">' + (o.id === out ? '✓' : '') + '</span></button>').join('') + '</div>'
+          : '<div class="grp"><div class="gr"><span><b>' + of.name + '</b><small class="org">検査実施機関名称：<span>' + of.org + '</span></small></span><button class="tb" id="ofc" style="margin-left:auto;flex:none;white-space:nowrap">変更</button></div></div>')
+          + (d.fmtDef && out !== d.fmtDef ? '<p class="muted" style="margin:8px 6px">この会社はふだん「' + OUTF.find(o => o.id === d.fmtDef).name + '」です。この検査だけ変えて出します。</p>' : '') : '')
+        + '<div class="gh"><h2>コメント</h2></div><textarea id="apc" maxlength="1000" placeholder="承認する人に伝えたいことがあれば書いてください"></textarea><div class="apn" id="apn">0/1000</div>'
+        + '<div class="gh"><h2>依頼先 <span class="apr">必須</span></h2></div><div class="grp"><button class="gr tint" data-pick="1"><span>' + (pid ? '<b>' + (self ? '自分で承認する' : esc(nm(pid))) + '</b>' + (pid === d.lastApprover ? '<span class="muted" style="display:block;font-size:14px">前回の依頼先</span>' : '') : '依頼先を選ぶ') + '</span><span class="chev" style="margin-left:auto"></span></button></div>'
         + (ppl.length ? '' : '<p class="muted">依頼先の一覧を読めませんでした。電波のよい所で開き直してください。</p>')
-        + '<div style="height:120px"></div></div><div class="cbar"><button id="apsend"' + (pid ? '' : ' disabled') + '>承認依頼を送る</button></div>';
+        + '<div style="height:120px"></div></div><div class="cbar"><button id="apsend"' + (pid ? '' : ' disabled') + '>' + (self ? '承認する' : '承認依頼を送る') + '</button></div>';
       const ta = el.querySelector('#apc'); ta.value = el._cm || '';
       ta.oninput = () => { el._cm = ta.value; el.querySelector('#apn').textContent = ta.value.length + '/1000'; };
       ta.oninput();
       el.querySelector('[data-x]').onclick = () => close(null);
-      el.querySelectorAll('[data-kd]').forEach(b => b.onclick = () => { const y = el.scrollTop; kind = b.dataset.kd; draw(); el.scrollTop = y; });
+      const keepY = f => { const y = el.scrollTop; f(); draw(); el.scrollTop = y; };
+      if (el.querySelector('#ofc')) el.querySelector('#ofc').onclick = () => keepY(() => { chg = true; });
+      el.querySelectorAll('[data-of]').forEach(b => b.onclick = () => keepY(() => { out = b.dataset.of; chg = false; touched = true; }));
       el.querySelector('[data-pick]').onclick = pick;
-      el.querySelector('#apsend').onclick = () => { if (pid) close({ pid: pid, comment: (el._cm || '').trim(), kind: kind }); };
+      el.querySelector('#apsend').onclick = () => { if (pid) close({ pid: pid, comment: (el._cm || '').trim(), self: self, out: d.fmtDef || touched ? out : '' }); };
     };
     const pick = () => {
       let q = '';
       const drawP = () => {
-        const L = ppl.filter(p => !q || (p.name + (p.kana || '')).includes(q));
-        el.querySelector('#apl').innerHTML = L.length ? L.map(p => '<button class="gr' + (p.pid === pid ? ' sel' : '') + '" data-pid="' + esc(p.pid) + '"><span>' + esc(p.name) + (p.pid === d.lastApprover ? '<span class="muted" style="display:block;font-size:14px">前回の依頼先</span>' : '') + '</span><span class="ck">' + (p.pid === pid ? '✓' : '') + '</span></button>').join('') : '<div class="gr muted">見つかりません</div>';
+        const L = ppl.filter(p => !p.self && (!q || (p.name + (p.kana || '')).includes(q)));
+        el.querySelector('#apl').innerHTML = (me && !q ? '<button class="gr' + (me.pid === pid ? ' sel' : '') + '" data-pid="' + esc(me.pid) + '"><span><b>自分で承認する</b></span><span class="ck">' + (me.pid === pid ? '✓' : '') + '</span></button>' : '') + (L.length ? L.map(p => '<button class="gr' + (p.pid === pid ? ' sel' : '') + '" data-pid="' + esc(p.pid) + '"><span>' + esc(p.name) + (p.pid === d.lastApprover ? '<span class="muted" style="display:block;font-size:14px">前回の依頼先</span>' : '') + '</span><span class="ck">' + (p.pid === pid ? '✓' : '') + '</span></button>').join('') : '<div class="gr muted">見つかりません</div>');
         el.querySelectorAll('#apl [data-pid]').forEach(b => b.onclick = () => { pid = b.dataset.pid; draw(); window.scrollTo(0, 0); el.scrollTop = 0; });
       };
       el.innerHTML = '<div class="in"><div class="lt"><button class="tb" data-x="1">‹ 承認依頼</button></div><h1 class="large">依頼先を選ぶ</h1>'
-        + '<input id="apq" class="aps" placeholder="名前でさがす"><div class="grp" id="apl"></div><p class="muted" style="margin:10px 6px">市村塾の社員が出ます。1人だけ選べます。</p></div>';
+        + '<input id="apq" class="aps" placeholder="名前でさがす"><div class="grp" id="apl"></div></div>';
       el.querySelector('[data-x]').onclick = draw;
       el.querySelector('#apq').oninput = e => { q = e.target.value.trim(); drawP(); };
       drawP(); el.scrollTop = 0;
