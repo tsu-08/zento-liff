@@ -108,6 +108,7 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 .tag{font-size:12px;border-radius:10px;padding:2px 8px;background:var(--line);color:var(--muted);white-space:nowrap;font-family:var(--f-mono)}.tag.own{background:#fff3c4;color:#6b5200;font-family:var(--f-body)}
 .btn.x{color:var(--bad);border-color:transparent;background:transparent}.btn.big{font-size:16px;padding:10px 18px}
 .mtabs #tsheet{font-weight:700}
+.wt button{font-size:16px;padding:9px 18px;min-height:44px}
 .simr{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.chips2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #dlg:has(#on){max-width:620px}
 </style>
@@ -133,6 +134,7 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 <div class="msg" id="msg"></div>
 <script src="app-auth.js?v=5"></script>
 <script src="app-nav.js?v=4"></script>
+<script src="bunseki.js?v=1"></script>
 <script>
 // 管理（アプリ化 段階2） v1 2026-12-09
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
@@ -140,7 +142,8 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
 // 報告書出力形式（12/22 鶴岡）：id は受け口の fmtDef・outFmt と同じ
 const OUTF = [['B1', 'B検査・点数あり', '市村塾'], ['B0', 'B検査・点数なし', '市村塾'], ['C', 'C検査・点数なし', '住まいと土地の総合相談センター']];
-const ADM_VER = 11;  // v11（12/22）：報告書出力形式を3つに（作り直し・工務店の初期値）。
+const ADM_VER = 12;  // v12（12/22）：集計に「工務店の分析」（会社全体・監督。計算と画面は bunseki.js、受け口は admBunseki＝取り込み v52.39）。工務店の比較は見本で確認中
+// v11（12/22）：報告書出力形式を3つに（作り直し・工務店の初期値）。
 // v10（12/22）：報告書の作り直しで B検査／C検査を選べる。工務店マスタの「依頼区分（初期値）」は選ぶ形
 // v9：v7（検査シートの設定、本番では出さない）と v8（承認依頼）を合わせた版
 const ADM_VER_8 = 8;   // v8（12/17 鶴岡）：承認依頼。承認タブは自分に頼まれた分（apprTo）と、依頼先のない古い分（○の人）。依頼コメントを出す
@@ -188,20 +191,21 @@ const LOAD = {
   log: async () => await call('apiLog', ''),
   people: async () => await call('apiPeople'),
   week: async () => await call('apiWeekly'),
+  bunseki: async () => await call('apiBunseki'),
   sheets: async () => normSheets(await call('apiSheets')),
   master: async () => { MS = await call('apiMasters'); MR = await call('apiMasterRows', MTAB); return { MS, MR }; }
 };
 const DRAW = {
   list: d => { LIST = d; (ME.adm && !narrow()) ? drawList() : drawMine(); }, news: d => drawNews(d), appr: d => { LIST = d; drawAppr(); }, detail: d => { CUR = d; drawDetail(); },
-  log: d => drawLog(d), sheets: d => drawSheets(d), people: d => drawPeople(d), week: d => drawWeek(d), master: d => { MS = d.MS; MR = d.MR; drawMaster(); }
+  log: d => drawLog(d), sheets: d => drawSheets(d), people: d => drawPeople(d), week: d => drawWeek(d), bunseki: d => drawBunseki(d), master: d => { MS = d.MS; MR = d.MR; drawMaster(); }
 };
 let GOSEQ = 0, LASTV = 'appr';
 async function go(v, kid){
   if (v !== 'detail') LASTV = v;
   if (!(v === 'appr' || v === 'news' || (v === 'list' && (!ME.adm || narrow())) || (v === 'detail' && (!ME.adm || narrow())))) document.body.classList.remove('hig');
   document.querySelectorAll('.abar').forEach(x => x.remove());
-  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? LASTV : (v === 'log' || v === 'sheets') ? 'master' : v); $('#ttl').textContent = { news: '知らせ', appr: '承認', list: '報告書', detail: LASTV === 'list' ? '報告書' : '承認', week: '集計', master: 'マスタ', sheets: '検査シート', log: '修正履歴', people: '人' }[v] || '全棟品質';
-  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v) ? 'page' : 'false'));
+  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? LASTV : (v === 'log' || v === 'sheets') ? 'master' : v === 'bunseki' ? 'week' : v); $('#ttl').textContent = { news: '知らせ', appr: '承認', list: '報告書', detail: LASTV === 'list' ? '報告書' : '承認', week: '集計', bunseki: '集計', master: 'マスタ', sheets: '検査シート', log: '修正履歴', people: '人' }[v] || '全棟品質';
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v === 'bunseki' ? 'week' : v) ? 'page' : 'false'));
   const k = CK(v, kid), old = cget(k);
   let shown = '';
   if (old) { try { DRAW[v](old); shown = JSON.stringify(old); } catch (e) { shown = ''; } }
@@ -444,6 +448,13 @@ function drawMaster(){
   if ($('#vdrop')) $('#vdrop').onclick = () => ask('案を取り消す', '<p>30v' + v.draft + ' の案をやめて、30v' + v.cur + ' のままにします。案の中身は「取り消した案」で残ります。</p><textarea id="rsn" rows="2" placeholder="理由" required></textarea>', '取り消す', 'rsn', async r => { MS = await call('apiVerDrop', r); loadM(MTAB); toast('案を取り消しました'); });
   if ($('#vback')) $('#vback').onclick = () => ask('前の版に戻す', '<p>30v' + v.prev + ' と同じ中身で新しい版を作って使い始めます。30v' + v.cur + ' は「旧版」で残ります。</p><p class="small">確定前の検査は、読み取ったときの版のままです（直すときは確認画面で）。</p><textarea id="rsn" rows="2" placeholder="理由" required></textarea>', '戻す', 'rsn', async r => { MS = await call('apiVerRollback', r); loadM(MTAB); toast('前の版の中身に戻しました'); });
 }
+// 集計の切り替え（v12）：週の集計／工務店の分析
+const weekTabs = v => '<div class="mtabs wt">' + [['week', '週の集計'], ['bunseki', '工務店の分析']].map(x => '<button data-wt="' + x[0] + '" aria-pressed="' + (x[0] === v) + '">' + x[1] + '</button>').join('') + '</div>';
+const weekTabsOn = () => document.querySelectorAll('[data-wt]').forEach(b => b.onclick = () => go(b.dataset.wt));
+function drawBunseki(D){
+  if (!$('#bk')) { $('#main').innerHTML = weekTabs('bunseki') + '<div id="bk"></div>'; weekTabsOn(); }
+  BUNSEKI.draw($('#bk'), BUNSEKI.unpack(D), { parts: ['company', 'kantoku'] });
+}
 function drawWeek(D){
   const n = v => v === '' || v === null || v === undefined ? '—' : v;
   const pct = (r, h, t) => r === '' || r === null || r === undefined ? '—' : Math.round(Number(r) * 100) + '%' + (t !== undefined ? ' <span class="small">' + h + '/' + t + '</span>' : '');
@@ -453,10 +464,10 @@ function drawWeek(D){
     ['AIの当たり率', o => pct(o['当たり率'], o['当たり数'], o['指摘数'])], ['読み取り費用（円）<br><span class="small">合計／1件</span>', o => n(o['読み取り費用（合計円）']) + '／' + n(o['読み取り費用（1件円）'])],
     ['素点<br><span class="small">平均／最低</span>', o => n(o['素点（平均）']) + '／' + n(o['素点（最低）'])], ['工事担当／協力会社<br><span class="small">入った件数</span>', o => n(o['工事担当IDが入った件数']) + '／' + n(o['協力会社が入った件数'])],
     ['写真の当たり', o => pct(o['（試行）写真の当たり率'])], ['差し戻し', o => n(o['（試行）差し戻しの件数'])], ['追記', o => n(o['（試行）追記の件数'])]];
-  $('#main').innerHTML = '<div class="panel"><div class="filters"><b>週の集計</b><button class="btn ic" id="rel" title="最新にする">⟳</button><span class="small">' + esc(D.at) + '</span></div><div class="tbl"><table><thead><tr>' + C.map(c => '<th>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
+  $('#main').innerHTML = weekTabs('week') + '<div class="panel"><div class="filters"><b>週の集計</b><button class="btn ic" id="rel" title="最新にする">⟳</button><span class="small">' + esc(D.at) + '</span></div><div class="tbl"><table><thead><tr>' + C.map(c => '<th>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
   + (D.rows.length ? D.rows.map(o => '<tr title="' + esc('対象：' + (o['（試行）対象の検査ID'] || 'なし') + (o['（試行）除いた検査ID'] ? '／除いた：' + o['（試行）除いた検査ID'] : '') + '／集計：' + o['集計日時']) + '">' + C.map((c, i) => '<td' + (i === 0 ? ' class="id"' : '') + '>' + c[1](o) + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + C.length + '" class="small">まだありません（毎週月曜の朝に前の週の行ができます）</td></tr>') + '</tbody></table></div>'
   + '<p class="small">毎週月曜の朝に、前の週（月〜日）に確定した検査を1行にまとめます（DBの W_週次集計）。取りやめ・集計から外す・評価しないは除き、「除いた」に数えます。報告書まで：検査日から最初の報告書ができた日までの日数。手直し：検査員・事務がデータ化のために直した時間と、修正履歴の件数（自動の読み取りは除く）。AIの当たり率：指摘（取消・重複・人の追記を除く）のうち、項目・指摘内容・程度のどれも人が直さなかった割合。読み取り費用：記録書の読み取り・読み直し・写真の振り分けの概算。行にマウスを置くと対象の検査IDが出ます。</p></div>';
-  $('#rel').onclick = () => go('week');
+  $('#rel').onclick = () => go('week'); weekTabsOn();
 }
 function drawLog(L){
   $('#main').innerHTML = '<div class="panel"><div class="filters"><input id="lq" placeholder="検査ID・種類・理由" style="width:260px"><button class="btn ic" id="rel" title="最新にする">⟳</button></div><div class="tbl"><table><thead><tr><th>日時</th><th>した人</th><th>対象</th><th>種類</th><th>列</th><th>前 → 後</th><th>理由</th></tr></thead><tbody id="lb"></tbody></table></div></div>';
@@ -625,7 +636,20 @@ async function demoCall(fn, a){
     Object.assign(o, { name: s.name, group: s.group, process: s.process, company: s.company, items: s.items, ver: o.ver + 1 }); return { sheetId: o.id, ver: o.ver }; }
   if (fn === 'apiMasters') return { tabs: ['M_評価項目'], ver: { cur: 11 } };
   if (fn === 'apiMasterRows') return { head: ['項目ID', '項目名'], show: ['項目ID', '項目名'], key: ['項目ID'], ver: { cur: 11 }, rows: DEMO_D.items.map(i => ({ _k: i.id, 項目ID: i.id, 項目名: i.name })) };
+  if (fn === 'apiWeekly') return { at: '見本', rows: [] };
+  if (fn === 'apiBunseki') return demoBunseki();
   throw new Error('見本では使えません');
+}
+// ?demo=1 の工務店の分析：架空の数字。受け口 admBunseki と同じ形
+function demoBunseki(){
+  const N = ['基礎配筋', '上棟', '防水'], items = N.flatMap((p, i) => Array.from({ length: 12 }, (_, j) => [p + '-' + (j + 1), p + 'の項目' + (j + 1), j % 3 ? 0 : 1, 'P' + i])), now = new Date(), rows = [];
+  let z = 7; const r = () => (z = z * 16807 % 2147483647) / 2147483647;
+  for (let m = 13; m >= 0; m--) ['C00001', 'C00001', 'C00002'].concat(m ? [] : ['C00003']).forEach(co => N.forEach((p, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - m, 1), ok = [], ng = []; let sc = 100;
+    for (let j = 0; j < 12; j++) { const x = i * 12 + j; if (r() < .05) continue; if (r() < .06 + .02 * (j % 5)) { ng.push(x); sc -= items[x][2] ? 5 : 3; } else ok.push(x); }
+    rows.push([co, r() < .1 ? '' : co === 'C00001' ? (r() < .5 ? 'H1' : 'H2') : 'H3', 'P' + i, d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), sc, ng.length, ok, ng, m > 11 ? 1 : 0]);
+  }));
+  return { at: '見本', cos: [['C00001', 'A工務店'], ['C00002', 'B工務店'], ['C00003', 'C工務店']], sup: { H1: '監督1', H2: '監督2', H3: '監督3' }, procs: N.map((p, i) => ['P' + i, p]), items, rows, skip: { c: 2, noCo: 1 } };
 }
 $('#dlgf').addEventListener('submit', e => { const s = e.submitter; if (s && s.value === 'ok') { const t = $('#rsn'); if (t && t.required && !t.value.trim()) { e.preventDefault(); t.focus(); } } });
 $('#gear').onclick = () => ask('設定', '<p>この端末からログアウトします。もう一度使うときは、管理者から新しい招待コードをもらいます。</p>', 'ログアウト', null, async () => ZAPP.logout());
@@ -640,7 +664,7 @@ async function boot(){
   document.querySelectorAll('#nav [data-r]').forEach(b => { if (b.dataset.r === 'adm' && !ME.adm) b.remove(); if (b.dataset.r === 'appr' && !ME.appr) b.remove(); });
   if (!ME.adm) document.body.classList.add('apOnly');
   document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.v));
-  const H = ['appr', 'list', 'news', 'week', 'master', 'sheets', 'log', 'people'];
+  const H = ['appr', 'list', 'news', 'week', 'bunseki', 'master', 'sheets', 'log', 'people'];
   const byHash = () => { const h = location.hash.slice(1); return H.includes(h) && (h === 'appr' ? ME.appr : (h === 'list' || h === 'news') ? true : ME.adm) ? h : ''; };
   window.addEventListener('hashchange', () => { const h = byHash(); if (h) go(h); });
   if (KID0) go('detail', KID0); else go(byHash() || (ME.adm && !matchMedia('(max-width:760px)').matches ? 'list' : (ME.appr ? 'appr' : 'news')));
