@@ -13,7 +13,7 @@
 <meta name="description" content="全棟品質評価の確認画面">
 <meta property="og:title" content="記録書の確認">
 <meta property="og:description" content="全棟品質評価の確認画面">
-<!-- 全棟品質評価 確認画面 v53 2026-12-22（判定の決定 v7：受け口が rule＝○✕ を返す検査だけ、指摘の「重大」の印を出さず、直す欄に「項目の見る範囲の外（減点しない）」を出す。保存の edits に oos。○✕でない検査は今までと同じ。受け口 v52.36）
+<!-- 全棟品質評価 確認画面 v54 2026-12-22（判定の決定 v7：受け口が rule＝○✕ を返す検査だけ、指摘の「重大」の印を出さず、直す欄に「項目の見る範囲の外（減点しない）」を出す。保存の edits に oos。○✕でない検査は今までと同じ。受け口 v52.36）
      全棟品質評価 確認画面 v52 2026-12-22（12/22 鶴岡：承認依頼の画面。報告書出力形式は3つで、ふだんは表示だけ・「変更」で選ぶ。代理承認可の人は「自分で承認する」。受け口 v52.35）
      v51 2026-12-22（12/22 鶴岡「読み込みが長い」「アイコンはモノクロで統一」：前回・先読みの中身をすぐ出し、裏で最新にする。絵文字を白黒の線画に）
      v50 2026-12-22（12/22 鶴岡：承認依頼の画面に「報告書の形」B検査／C検査。会社ごとの初期値（マスタ）が最初から選ばれ、違うときだけ押し替える。報告書ができたあとの「別の形で作る」にも。受け口 v52.33 の kindDef がないときは出さない）
@@ -323,7 +323,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 53;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 54;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
