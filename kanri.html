@@ -142,7 +142,8 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
 // 報告書出力形式（12/22 鶴岡）：id は受け口の fmtDef・outFmt と同じ
 const OUTF = [['B1', 'B検査・点数あり', '市村塾'], ['B0', 'B検査・点数なし', '市村塾'], ['C', 'C検査・点数なし', '住まいと土地の総合相談センター']];
-const ADM_VER = 14;  // v14（12/22 鶴岡）：報告書はドライブのリンクでなく hokoku.html で開く（ドライブの権限が要らない。取り込み v52.40 の admFile）
+const ADM_VER = 15;  // v15（12/22 鶴岡）：C検査のExcelもドライブのリンクでなく受け口（admFile の cx、取り込み v52.41）からもらって保存する
+// v14（12/22 鶴岡）：報告書はドライブのリンクでなく hokoku.html で開く（ドライブの権限が要らない。取り込み v52.40 の admFile）
 // v13（12/22）：工務店の分析に「工務店の比較」（社内だけ・管理者だけ。工務店の順位は検査5件以上、監督の順位は付けない。12/22 鶴岡）
 // v12（12/22）：集計に「工務店の分析」（会社全体・監督。計算と画面は bunseki.js、受け口は admBunseki＝取り込み v52.39）
 // v11（12/22）：報告書出力形式を3つに（作り直し・工務店の初期値）。
@@ -244,7 +245,7 @@ function drawList(){
   + '<select id="fi"><option value="">検査員</option>' + uniq('insp').map(p => '<option' + (F.insp === p ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select>'
   + '<button class="btn ic" id="clr" title="絞り込みを外す">×</button><button class="btn ic" id="rel" title="最新にする">⟳</button><span class="small">' + LIST.at + '</span></div>'
   + '<div class="tbl"><table><thead><tr><th>検査ID</th><th>案件名</th><th>工程</th><th>検査日</th><th>検査員</th><th>状態</th><th>報告書</th></tr></thead><tbody class="click">'
-  + (rows.length ? rows.map(r => '<tr data-kid="' + esc(r.kid) + '"><td class="id">' + esc(r.kid) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.proc) + '</td><td>' + esc(r.date) + '</td><td>' + esc(r.insp) + '</td><td><span class="pill p-' + r.sk + '">' + esc(r.st) + '</span>' + (r.hours != null ? ' <span class="' + (r.hours >= 12 ? 'late' : 'small') + '">' + r.hours + '時間</span>' : '') + '</td><td>' + (r.url ? '<a href="' + esc(rptUrl(r.kid)) + '" target="_blank" onclick="event.stopPropagation()" title="報告書を開く">' + esc(r.rv || '開く') + '</a>' : esc(r.rv)) + (r.kind === 'C' ? ' <span class="small">C</span>' : '') + (r.cx ? ' <a href="' + esc(r.cx) + '" target="_blank" onclick="event.stopPropagation()" title="C検査Excelをダウンロード">' + zi('down') + '</a>' : '') + '</td></tr>').join('') : '<tr><td colspan="7" class="small">ありません</td></tr>')
+  + (rows.length ? rows.map(r => '<tr data-kid="' + esc(r.kid) + '"><td class="id">' + esc(r.kid) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.proc) + '</td><td>' + esc(r.date) + '</td><td>' + esc(r.insp) + '</td><td><span class="pill p-' + r.sk + '">' + esc(r.st) + '</span>' + (r.hours != null ? ' <span class="' + (r.hours >= 12 ? 'late' : 'small') + '">' + r.hours + '時間</span>' : '') + '</td><td>' + (r.url ? '<a href="' + esc(rptUrl(r.kid)) + '" target="_blank" onclick="event.stopPropagation()" title="報告書を開く">' + esc(r.rv || '開く') + '</a>' : esc(r.rv)) + (r.kind === 'C' ? ' <span class="small">C</span>' : '') + (r.cx ? ' <a href="#" data-cx="' + esc(r.kid) + '" title="C検査Excelをダウンロード">' + zi('down') + '</a>' : '') + '</td></tr>').join('') : '<tr><td colspan="7" class="small">ありません</td></tr>')
   + '</tbody></table></div></div>';
   document.querySelectorAll('.tile').forEach(b => b.onclick = () => { F.k = b.dataset.k; drawList(); });
   $('#q').oninput = e => { F.q = e.target.value; const p = e.target.selectionStart; drawList(); $('#q').focus(); $('#q').setSelectionRange(p, p); };
@@ -258,6 +259,21 @@ const narrow = () => matchMedia('(max-width:760px)').matches;
 // v14：報告書を開く。PCは新しいタブ、スマホ・iPad は同じ画面（左上の「‹ 戻る」で一覧へ）
 const rptUrl = kid => 'hokoku.html?kid=' + encodeURIComponent(kid);
 const openRpt = kid => { if (narrow() || matchMedia('(pointer:coarse)').matches) location.href = rptUrl(kid); else window.open(rptUrl(kid), '_blank'); };
+// v15：C検査のExcelを受け口からもらって保存する（一覧の行を開く操作より先に受ける）
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-cx]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.dataset.busy) return;
+  b.dataset.busy = '1'; b.classList.add('busy');
+  const m = $('#msg'); clearTimeout(toast.t); m.textContent = 'C検査Excelをダウンロードしています…'; m.style.display = 'block';   // 終わるまで出しておく
+  try {
+    const f = await call('apiFile', b.dataset.cx, 'cx'), bin = atob(f.data), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const a = document.createElement('a'), u = URL.createObjectURL(new Blob([u8], { type: f.type }));
+    a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    toast('ダウンロードしました');
+  } catch (x) { toast(x.message || x); } finally { delete b.dataset.busy; b.classList.remove('busy'); }
+}, true);
 // v6：報告書（スマホ・iPad、または管理しない人）：自分の検査の一覧。報告書ができていれば押すとPDFが開く
 function drawMine(){
   document.body.classList.add('hig');
@@ -341,7 +357,7 @@ function drawDetail(){
   + '<dt>報告書</dt><dd>' + esc(d.rp || '—') + ' ' + esc(d.rv) + (d.url ? '　<a class="btn" href="' + esc(rptUrl(d.kid)) + '" target="_blank">報告書を開く</a>' : '') + (d.folder ? '　<a href="' + esc(d.folder) + '" target="_blank" title="書き出しのフォルダ">' + zi('folder') + '</a>' : '') + '</dd>'
   + '<dt>ANDPAD</dt><dd>' + esc(d.ad || '—') + '</dd>'
   + '<dt>依頼区分</dt><dd>' + esc(d.kind || '未設定') + (d.noIq ? '　<span class="small">IQ形式は作らない</span>' : '') + '</dd>'
-  + (d.kind === 'C' || d.cx || d.cxSt ? '<dt>C検査Excel</dt><dd>' + (d.cx ? '<a class="btn" href="' + esc(d.cx.url) + '" target="_blank">' + zi('down') + 'C検査Excelをダウンロード</a> <span class="small">' + esc(d.cx.ver) + '　' + esc(d.cx.name) + '　<a href="' + esc(d.cx.view) + '" target="_blank">ドライブで見る</a></span>' : '—') + (d.cxSt ? '<br><span class="small">' + esc(d.cxSt) + '</span>' : '') + '</dd>' : '')
+  + (d.kind === 'C' || d.cx || d.cxSt ? '<dt>C検査Excel</dt><dd>' + (d.cx ? '<button type="button" class="btn" data-cx="' + esc(d.kid) + '">' + zi('down') + 'C検査Excelをダウンロード</button> <span class="small">' + esc(d.cx.ver) + '</span>' : '—') + (d.cxSt ? '<br><span class="small">' + esc(d.cxSt) + '</span>' : '') + '</dd>' : '')
   + (d.tokki.rows.length ? '<dt>特記</dt><dd>' + d.tokki.rows.length + '件（未処理 ' + d.tokki.rows.filter(t => !t.done).length + '）　市村塾の確認：' + esc(d.tokki.st || '—') + (d.tokki.agg !== '' ? '　集計の素点 ' + esc(d.tokki.agg) : '') + '</dd>' : '')
   + '<dt>送付</dt><dd>' + (d.send.at ? esc(d.send.at) + '　' + esc(d.send.sentTo) + '（' + esc(d.send.sentVer) + '）' + (d.send.chk && d.send.chk !== '一致' ? ' <span class="pill p-wait">' + esc(d.send.chk) + '</span>' : '') : '—') + '</dd>'
   + (d.backN ? '<dt>差し戻し</dt><dd>' + esc(d.backN) + '回　' + esc(d.back) + '</dd>' : '') + (d.off ? '<dt>外した</dt><dd>' + esc(d.offWhy) + '</dd>' : '') + '</dl>'
