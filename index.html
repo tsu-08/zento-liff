@@ -13,7 +13,8 @@
 <meta name="description" content="全棟品質評価の確認画面">
 <meta property="og:title" content="記録書の確認">
 <meta property="og:description" content="全棟品質評価の確認画面">
-<!-- 全棟品質評価 確認画面 v52 2026-12-22（12/22 鶴岡：承認依頼の画面。報告書出力形式は3つで、ふだんは表示だけ・「変更」で選ぶ。代理承認可の人は「自分で承認する」。受け口 v52.35）
+<!-- 全棟品質評価 確認画面 v54 2026-12-22（判定の決定 v7：受け口が rule＝○✕ を返す検査だけ、指摘の「重大」の印を出さず、直す欄に「項目の見る範囲の外（減点しない）」を出す。保存の edits に oos。○✕でない検査は今までと同じ。受け口 v52.36）
+     全棟品質評価 確認画面 v52 2026-12-22（12/22 鶴岡：承認依頼の画面。報告書出力形式は3つで、ふだんは表示だけ・「変更」で選ぶ。代理承認可の人は「自分で承認する」。受け口 v52.35）
      v51 2026-12-22（12/22 鶴岡「読み込みが長い」「アイコンはモノクロで統一」：前回・先読みの中身をすぐ出し、裏で最新にする。絵文字を白黒の線画に）
      v50 2026-12-22（12/22 鶴岡：承認依頼の画面に「報告書の形」B検査／C検査。会社ごとの初期値（マスタ）が最初から選ばれ、違うときだけ押し替える。報告書ができたあとの「別の形で作る」にも。受け口 v52.33 の kindDef がないときは出さない）
      v49 2026-12-17（12/17 鶴岡：ANDPADと同じ「承認依頼」。下のボタンは「承認依頼」。押すと承認依頼の画面（対象の検査・コメント1000字・依頼先は社員から1人で前回の人を最初から選ぶ）。承認待ちの間は作成者がいつでも理由なしで「引き戻す」。受け口は confirm に approver・comment、pullBack、データに apprPeople・lastApprover・done.apprName・done.comment）
@@ -322,7 +323,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 53;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 54;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -444,14 +445,16 @@ function render(d, fromCache) {
 
 function issueHtml(s, isMemo) {   // isMemo：申し送り（内容・写真・直すだけ。項目と是正は出さない）
   const p = pend[s.id] || {};
-  const v = { kind: p.kind ?? s.kind, item: p.item ?? s.itemId, places: p.places ?? placesKey(s), fix: p.fix ?? (s.fix || ''), kz: p.kz ?? (s.kz || ''), cancel: p.cancel ?? s.cancelled, rtext: p.rtext ?? (s.rtext || '') };
+  const v = { kind: p.kind ?? s.kind, item: p.item ?? s.itemId, places: p.places ?? placesKey(s), fix: p.fix ?? (s.fix || ''), kz: p.kz ?? (s.kz || ''), cancel: p.cancel ?? s.cancelled, rtext: p.rtext ?? (s.rtext || ''), oos: p.oos ?? !!s.oos };
   const changed = !!pend[s.id];
+  const mb = last && last.rule === '○✕';   // ○✕・対象外の採点（判定の決定 v7）：重大の印は出さない。見る範囲の外は減点しない
   const plLabel = (PLACES.find(x => x[0] === v.places) || PLACES[0])[1];
   // v17：印は 種別（指摘以外）・か所数（2以上）・要確認・重大・取消 だけ
   const tags = (v.kind !== '指摘' && !isMemo ? '<span class="tag' + (v.kind === '特記' ? ' warn' : '') + '">' + esc(v.kind) + '</span>' : '')
     + (v.places !== '1' ? '<span class="tag' + (v.places === '3+' ? ' warn' : '') + '">' + esc(plLabel) + '</span>' : '')
     + (s.ask ? '<span class="tag warn">要確認</span>' : '')
-    + (s.severe ? '<span class="tag warn">重大</span>' : '')
+    + (s.severe && !mb ? '<span class="tag warn">重大</span>' : '')
+    + (v.oos ? '<span class="tag">範囲の外・減点なし</span>' : '')
     + (v.cancel ? '<span class="tag">取消</span>' : '');
   const shown = v.rtext && !isMemo ? v.rtext : s.text;   // 報告書に出す文があればそれを見せ、記録書の原文は下に小さく
   const text = (v.cancel ? '<s>' + esc(shown) + '</s>' : esc(shown)) + (s.place ? '<span class="l2">（' + esc(s.place) + '）</span>' : '')
@@ -482,6 +485,7 @@ function issueHtml(s, isMemo) {   // isMemo：申し送り（内容・写真・�
       + '<div class="fixin open" id="fi-' + k + '"><label>是正指示</label><input type="text" id="fx-' + k + '" value="' + esc(v.fix) + '" onchange="fixTyped(\'' + k + '\',\'' + esc(v.item) + '\',this.value)" oninput="setq(\'' + k + '\',\'fix\',this.value)"></div>'
       + fixOpts(v.item, v.kz, isCustomFix(v.item, v.kz, v.fix), k))
       + '<label><input type="checkbox"' + (v.cancel ? ' checked' : '') + ' onchange="setp(\'' + k + '\',\'cancel\',this.checked)"> 取消（' + (isMemo ? 'この申し送りを外す' : 'この指摘は数えない') + '）</label>'
+      + ((mb || v.oos) && !isMemo ? '<label><input type="checkbox"' + (v.oos ? ' checked' : '') + ' onchange="setp(\'' + k + '\',\'oos\',this.checked)"> 項目の見る範囲の外（報告書には載せる・減点しない）</label>' : '')
       + '<button type="button" class="sec small edclose" onclick="toggle(\'' + k + '\')">閉じる（直したところは保存されています）</button>'
       + '</div>';
   }
@@ -547,7 +551,7 @@ function setp(id, key, val) {
   // 元と同じに戻したら未保存から外す
   const p = pend[id], same = (p.kind ?? s.kind) === s.kind && (p.item ?? s.itemId) === s.itemId && (p.places ?? placesKey(s)) === placesKey(s)
     && (p.fix ?? (s.fix || '')) === (s.fix || '') && (p.kz ?? (s.kz || '')) === (s.kz || '') && (p.cancel ?? s.cancelled) === s.cancelled
-    && (p.rtext ?? (s.rtext || '')) === (s.rtext || '');
+    && (p.rtext ?? (s.rtext || '')) === (s.rtext || '') && (p.oos ?? !!s.oos) === !!s.oos;
   if (same) delete pend[id];
   rerender();
   schedule();
@@ -589,7 +593,8 @@ function updateBar(msg) {
 function snapshot() {
   const edits = Object.keys(pend).map(id => {
     const s = last.shiteki.find(x => x.id === id), p = pend[id];
-    return { id: id, kind: p.kind ?? s.kind, item: p.item ?? s.itemId, places: p.places ?? placesKey(s), fix: p.fix ?? (s.fix || ''), kz: p.kz ?? (s.kz || ''), cancel: p.cancel ?? s.cancelled, rtext: p.rtext ?? (s.rtext || '') };
+    return { id: id, kind: p.kind ?? s.kind, item: p.item ?? s.itemId, places: p.places ?? placesKey(s), fix: p.fix ?? (s.fix || ''), kz: p.kz ?? (s.kz || ''), cancel: p.cancel ?? s.cancelled, rtext: p.rtext ?? (s.rtext || ''),
+      ...((last.rule === '○✕' || s.oos || p.oos !== undefined) ? { oos: p.oos ?? !!s.oos } : {}) };
   });
   return { edits: edits, adds: adds.slice() };
 }
