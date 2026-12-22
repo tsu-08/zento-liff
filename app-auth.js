@@ -1,3 +1,4 @@
+// v5 2026-12-22：報告書作成の画面の中身を端末に覚える ZREP（すぐ出すため。ログアウト・端末停止で消す）。招待コードのあとは開こうとしていた画面へ
 // ホーム画面のアプリ（LINEなし）の本人確認  v4 2026-12-15（v4：LINEの中で開く形をやめた。LIFFは読み込まない）／v3 2026-12-09（v2：ログアウト。v3：管理の画面の覚え adm_ もログアウト・端末停止で消す）
 // 12/9 鶴岡：「ログインはアプリで1回。LINEは不要」。最初の1回だけ管理者が出す招待コードを入れ、
 // 受け口が返す端末の合言葉（sk）をこの端末に覚える。以後は開くだけ。管理者が名簿で止めれば使えなくなる。
@@ -13,7 +14,7 @@ const ZAPP = (() => {
     // 送るときの本人確認の値
     cred() { return app() ? { sk: sk() } : { t: liff.getIDToken() }; },
     // 返事が「この端末は使えない」なら合言葉を捨てて、招待コードの画面へ
-    check(d) { if (d && d.ok === false && d.relogin && app()) { try { Object.keys(localStorage).filter(x => x === KEY || x.indexOf('adm_') === 0).forEach(x => localStorage.removeItem(x)); } catch (e) { } this.join(d.error); return true; } return false; },
+    check(d) { if (d && d.ok === false && d.relogin && app()) { try { Object.keys(localStorage).filter(x => x === KEY || x.indexOf('adm_') === 0).forEach(x => localStorage.removeItem(x)); } catch (e) { } ZREP.clear(); this.join(d.error); return true; } return false; },
     // 画面のあいだの移動（アプリのときは LINE を通さない）
     url(page, f) {
       if (app()) return page + (f ? '?f=' + encodeURIComponent(f) : '');
@@ -30,6 +31,7 @@ const ZAPP = (() => {
       const k = sk();
       if (k) { try { fetch(API_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ liff: true, a: 'appLogout', sk: k }) }).catch(() => { }); } catch (e) { } }
       try { Object.keys(localStorage).filter(x => x === KEY || x.indexOf('tk_') === 0 || x.indexOf('adm_') === 0).forEach(x => localStorage.removeItem(x)); } catch (e) { }
+      ZREP.clear();
       this.join('ログアウトしました。');
     },
     // 招待コードの画面
@@ -48,13 +50,30 @@ const ZAPP = (() => {
         try {
           const d = await (await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ liff: true, a: 'appJoin', code: code, dev: navigator.userAgent.slice(0, 120) }) })).json();
-          if (d && d.ok && d.sk) { localStorage.setItem(KEY, d.sk); location.replace(location.pathname); return; }
+          if (d && d.ok && d.sk) { localStorage.setItem(KEY, d.sk); location.reload(); return; }
           m.textContent = (d && d.error) || 'コードが違うか期限切れです。管理者に新しいコードをもらってください。';
         } catch (e) { m.textContent = 'つながりませんでした。電波のよいところでもう一度押してください。'; }
         btn.disabled = false;
       };
       btn.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
     }
+  };
+})();
+// 報告書作成の画面（index.html）の中身の覚え。記録書のファイルIDごとに1つ、新しい12件まで
+// pre：取り込みの一覧から先に読んでおいた分（PRE_MS の間はそのまま作業できる。一度使ったら false）
+const ZREP = (() => {
+  const NAME = 'zento-rep', MAX = 12, PRE_MS = 300000, key = f => 'rep/' + encodeURIComponent(f);
+  const run = async fn => { try { return ('caches' in window) ? await fn(await caches.open(NAME)) : null; } catch (e) { return null; } };
+  return {
+    PRE_MS,
+    get: f => run(async c => { const r = await c.match(key(f)); return r ? await r.json() : null; }),   // { at, pre, d }
+    put: (f, d, pre) => run(async c => {
+      await c.delete(key(f));
+      await c.put(key(f), new Response(JSON.stringify({ at: Date.now(), pre: !!pre, d: d })));
+      const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - MAX))) await c.delete(k);
+    }),
+    del: f => run(c => c.delete(key(f))),
+    clear() { try { if ('caches' in window) caches.delete(NAME).catch(() => { }); } catch (e) { } }
   };
 })();
 (() => {   // 招待コードの画面の見た目（大きい文字・大きいボタン）

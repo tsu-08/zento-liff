@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>取り込み</title>
-<!-- 取り込みの画面 v14 2026-12-09（12/9 鶴岡：アプリ・PCとも右上の⚙からログアウト）v13 2026-12-09（12/9 鶴岡「段階1」「ログインはアプリで1回、LINEは不要」：ホーム画面のアイコンから開くアプリにも。最初の1回だけ招待コード→端末の合言葉。報告書作成へもLINEを通さない）v10 2026-12-09（12/9 鶴岡 A：記録書を読み終えた確定前の案件は、押したら報告書作成の画面（確認画面 v46）を直接開く。写真・音声はそちらの上の「入れる」から）v9 2026-12-09（12/9 鶴岡：「入れ終わったら…確認画面へで確定」の文をなくす。ボタンは「報告書作成へ →」。古い画面のままにならないよう、開いたときに新しい版があれば読み直す）v8 2026-12-09（12/9 鶴岡：この画面は「これから入れるものの箱」。前に入れた写真・音声は数だけ出し、今回入れた分だけ並べて ✕ で取り消せる。✕ は白丸。消すのはまとめて1回で送る）v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
+<!-- 取り込みの画面 v17 2026-12-22（12/22 鶴岡「読み込みが長い」「アイコンはモノクロで統一」：案件を押したら一覧を通らず直接その検査を開く・作業できる案件の中身を先に読んでおく・絵文字を白黒の線画に）v14 2026-12-09（12/9 鶴岡：アプリ・PCとも右上の⚙からログアウト）v13 2026-12-09（12/9 鶴岡「段階1」「ログインはアプリで1回、LINEは不要」：ホーム画面のアイコンから開くアプリにも。最初の1回だけ招待コード→端末の合言葉。報告書作成へもLINEを通さない）v10 2026-12-09（12/9 鶴岡 A：記録書を読み終えた確定前の案件は、押したら報告書作成の画面（確認画面 v46）を直接開く。写真・音声はそちらの上の「入れる」から）v9 2026-12-09（12/9 鶴岡：「入れ終わったら…確認画面へで確定」の文をなくす。ボタンは「報告書作成へ →」。古い画面のままにならないよう、開いたときに新しい版があれば読み直す）v8 2026-12-09（12/9 鶴岡：この画面は「これから入れるものの箱」。前に入れた写真・音声は数だけ出し、今回入れた分だけ並べて ✕ で取り消せる。✕ は白丸。消すのはまとめて1回で送る）v7 2026-12-09（写真は4枚ずつまとめて送る（受け口 v52.5）。12/9 鶴岡「送信に時間がかかる」）v6 2026-12-09（12/9 鶴岡：写真・音声は ✕ を押したらすぐ消す。別の案件へ移す選択はなくす）v5 2026-12-09（待たせない作り：押したらすぐ画面に出し、送るのは裏で。下に「送っています n件」を出し、送り終わるまで画面を閉じない・確認画面へ移らないよう知らせる。12/8 鶴岡「両方（画面が先、Bはあと）」）v4 2026-12-08（前回の画面をすぐ出し裏で差し替え（さくさく）。12/8 鶴岡：①記録書→②写真→③音声の順に案内・入ったらその場で表示・押して外す／移す・ボタンは全部大きく・PCはドラッグ＆ドロップ可・閉じるはその作業だけを閉じる・次にやることと警告は出す。選んだらすぐ入れる・確認と「入れました」と閉じるをなくす・文字は少なく大きく。v1：見本 v18） -->
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="全棟品質">
 <meta name="theme-color" content="#1f7a6d">
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
-<script src="app-auth.js?v=4"></script>
-<script src="app-nav.js?v=3"></script>
+<script src="app-auth.js?v=5"></script>
+<script src="app-nav.js?v=4"></script>
 <style>
   :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --new:#e8f4f1; --last:#fff7d6; }
   @media (prefers-color-scheme: dark) { :root { --bg:#111614; --card:#1a201d; --ink:#e8eeeb; --sub:#9aa8a1; --line:#2c3531; --acc:#4fb8a6; --warn:#f0a36b; --warnbg:#2b2018; --new:#17302b; --last:#2e2a14; } }
@@ -92,7 +92,7 @@
   .item.wait { opacity:.65; }
   /* v16（12/9 鶴岡「B：HIG寄せ。各行のアイコンは不要、作業に要る印・注目させる印だけ」）：一覧は状態ごとのまとまり＋行、右に次の行き先と › */
   body.hig { background:#f2f2f7; } @media (prefers-color-scheme: dark) { body.hig { background:#000; } }
-  .lt { display:flex; align-items:center; min-height:44px; gap:4px; } .lt .sp { flex:1; }
+  .lt { display:flex; align-items:center; min-height:44px; gap:4px; } .lt .sp { flex:1; } .lt .tb { color:var(--sub); }
   .tb { all:unset; cursor:pointer; color:var(--acc); font-size:20px; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
   h1.large { font-size:34px; font-weight:700; margin:0 0 10px; }
   .seg { display:flex; background:rgba(118,118,128,.14); border-radius:10px; padding:3px; margin:0 0 16px; }
@@ -163,7 +163,7 @@ const b64 = blob => new Promise((ok, ng) => { const r = new FileReader(); r.onlo
 const tagsHtml = ts => ts.map(t => '<span class="tag ' + esc(t) + '">' + esc(t) + '</span>').join('');
 function closeSheet() { sheetEl.innerHTML = ''; }
 function openSheet(html) { sheetEl.innerHTML = '<div class="sheet" onclick="if(event.target===this)closeSheet()"><div class="in">' + html + '<button class="x" onclick="closeSheet()">✕ 閉じる</button></div></div>'; }
-function msg(t) { openSheet('<p class="err" style="font-size:18px">⚠ ' + esc(t) + '</p>'); }
+function msg(t) { openSheet('<p class="err" style="font-size:18px">' + zi('warn') + esc(t) + '</p>'); }
 
 // ===== 一覧 =====
 // 速さ（12/8 鶴岡「さくさく」）：前回の一覧・案件の画面をこの端末に覚えておき、すぐ出す。新しい中身は裏で取って差し替える
@@ -172,14 +172,15 @@ let nav = 0;   // 画面を移ったら、古い返事で描き直さない
 async function loadList() {
   clearTimeout(pollT); cur = null; const my = ++nav;
   const old = LS.get('list');
-  if (old) { cases = old; drawList(); } else app.innerHTML = '<p class="sub">読み込み中…</p>';
+  if (old) { cases = old; drawList(); }
+  else { document.body.classList.add('hig'); ZNAV.render(); app.innerHTML = '<div class="lt"></div><h1 class="large">' + (isWork() ? '報告書作成' : '取り込み') + '</h1><p class="sub">案件の一覧を読み込んでいます…</p><div class="zload"><i></i></div>'; }
   const d = await post3({ a: 'tkList' });
   if (my !== nav) return;   // 待っている間に案件を開いた
   if (d && d.relogin) return;   // v13：招待コードの画面を出した
   if (!d || !d.ok) { if (!old) app.innerHTML = '<p class="err">' + esc(d && d.error || 'つながりません') + '</p><button onclick="loadList()">やり直す</button>'; return; }
   cases = d.cases; LS.set('list', cases.map(c => Object.assign({}, c))); drawList();
   if (cases.some(c => c.rec === 'reading' && !c.done)) pollT = setTimeout(() => { if (my === nav && !cur) loadList(); }, 20000);   // v11：読みとり中があれば20秒ごとに見直す
-  scanDrive(my);
+  scanDrive(my); prefetchRep();
 }
 // v12（12/9 鶴岡「見回りをなくし、開いたら読む」）：一覧を開いたら、ドライブの「01_納品」に入った記録書を受け付けて、その場で読む
 let readFired = 0, scanReload = 0;
@@ -189,6 +190,22 @@ async function scanDrive(my) {
   const shown = cases.filter(c => c.rec === 'reading' && !c.done).length;
   if (d.wait > 0 && Date.now() - readFired > 90000) { readFired = Date.now(); post({ a: 'tkReadNow' }, true).catch(() => {}); }
   if (d.wait > shown && Date.now() - scanReload > 60000) { scanReload = Date.now(); loadList(); }
+}
+// v17（12/22 鶴岡「読み込みが長い」）：作業できる案件（前回の案件が先、3件まで）の報告書作成の中身を、裏で1件ずつ先に読んでおく。押したらすぐ出る
+let preBusy = false, opened = 0;   // opened：案件を開いた回数（開いたあとに届いた古い中身は覚えない）
+async function prefetchRep() {
+  if (preBusy || !ZAPP.app) return; preBusy = true; const o0 = opened;
+  try {
+    const W = cases.filter(c => c.work && !c.done && c.f).sort((a, b) => (b.last ? 1 : 0) - (a.last ? 1 : 0)).slice(0, 3);
+    for (const c of W) {
+      if (cur || pend || document.visibilityState === 'hidden') break;   // 案件を開いた・画面を離れたら続きは読まない
+      const o = await ZREP.get(c.f);
+      if (o && o.pre && Date.now() - o.at < ZREP.PRE_MS) continue;
+      const d = await post({ f: c.f });   // a なし＝見るだけ
+      if (d && d.relogin) return;
+      if (d && d.ok && d.state === '完了' && !cur && !pend && opened === o0) await ZREP.put(c.f, d, true);
+    }
+  } catch (e) { } finally { preBusy = false; }
 }
 // v16：一覧の1行。右には次の行き先（作業できる→「報告書へ」）だけ。アイコンは付けない
 function nextOf(c) {
@@ -212,8 +229,8 @@ let seg = 'act';
 const isWork = () => location.hash === '#work';
 window.addEventListener('hashchange', () => { if (cur) { cur = null; nav++; } drawList(); });
 function head(title) {
-  return '<div class="lt"><span class="sp"></span>' + (isWork() ? '' : '<button class="tb" aria-label="さがす" onclick="toggleSearch()">🔍</button><button class="tb" aria-label="言葉の説明" onclick="tagHelp()">？</button>')
-    + (ZAPP.app ? '<button class="tb" aria-label="設定" onclick="settings()">⚙︎</button>' : '') + '</div><h1 class="large">' + title + '</h1>';
+  return '<div class="lt"><span class="sp"></span>' + (isWork() ? '' : '<button class="tb" aria-label="さがす" onclick="toggleSearch()">' + zi('search', 26) + '</button><button class="tb" aria-label="言葉の説明" onclick="tagHelp()">' + zi('help', 26) + '</button>')
+    + (ZAPP.app ? '<button class="tb" aria-label="設定" onclick="settings()">' + zi('gear', 26) + '</button>' : '') + '</div><h1 class="large">' + title + '</h1>';
 }
 function drawList() {
   document.body.classList.add('hig');
@@ -258,7 +275,7 @@ function tagHelp() {
 
 // ===== 新しい案件 =====
 function newCase() {
-  openSheet('<h3>新しい案件</h3><button class="wide" onclick="document.getElementById(\'nrec\').click()">📄 記録書を選んで作る</button><input id="nrec" type="file" accept="application/pdf,.pdf" style="display:none" onchange="newFromRec(this)">'
+  openSheet('<h3>新しい案件</h3><button class="wide" onclick="document.getElementById(\'nrec\').click()">' + zi('doc') + '記録書を選んで作る</button><input id="nrec" type="file" accept="application/pdf,.pdf" style="display:none" onchange="newFromRec(this)">'
     + '<p class="sub" style="margin:8px 0 4px">記録書がまだなら、名前で作る</p><input type="text" id="nn" placeholder="例：山田様邸">'
     + '<button class="wide sec" onclick="makeHand()">名前で作る</button><div id="nm"></div>');
 }
@@ -286,7 +303,8 @@ async function newFromRec(input) {
 
 // ===== 案件の画面 =====
 async function openCase(id) {
-  clearTimeout(pollT); const my = ++nav;
+  clearTimeout(pollT); const my = ++nav; opened++;
+  const f0 = (cases.find(c => c.id === id) || {}).f; if (f0) ZREP.del(f0);   // ここで写真などを足すかもしれないので、先に読んだ中身は捨てる
   if (!cur || cur.id !== id) {
     const old = LS.get('c_' + id) || (cases.find(c => c.id === id) ? Object.assign({ photos: [], audio: [] }, cases.find(c => c.id === id)) : null);
     if (old) { cur = old; drawCase(); } else { cur = null; app.innerHTML = '<p class="sub">読み込み中…</p>'; }
@@ -307,28 +325,29 @@ function pendAdd(n) {
   pend = Math.max(0, pend + n);
   let el = document.getElementById('pend');
   if (!el) { el = document.createElement('div'); el.id = 'pend'; el.className = 'pend'; document.body.appendChild(el); }
-  el.textContent = '⏳ 送っています ' + pend + '件　終わるまで画面を閉じないでください';
+  el.textContent = '送っています ' + pend + '件　終わるまで画面を閉じないでください';
   el.classList.toggle('on', pend > 0); document.body.classList.toggle('pending', pend > 0);
   if (!pend && cur && !(rec && rec.state === 'recording')) setTimeout(() => { if (!pend && cur) openCase(cur.id); }, 300);
 }
 window.addEventListener('beforeunload', e => { if (pend) { e.preventDefault(); e.returnValue = ''; } });
-function goKakunin(f) {
+async function goKakunin(f) {
   if (pend) { msg('まだ送っています（' + pend + '件）。下の表示が消えてから押してください。'); return; }
-  location.href = ZAPP.url('index.html', f);   // アプリのときは LINE を通さない
+  if (cur) await ZREP.del(f);   // この画面で写真などを足したあとは、先に読んだ中身を使わない
+  location.href = ZAPP.url('index.html', f) + '&h=0';   // h=0：案件はもう選んであるので、検査を選ぶ画面を通らない（v17）
 }
 const busy = () => pend > 0 || jobs.rec || jobs.ph || jobs.au || (rec && rec.state === 'recording');
 function drawCase() {
   const c = cur, dis = c.locked ? ' disabled' : '';
   let notes = '';
   if (c.locked) notes += '<div class="note">確定済み（入れられません）</div>';
-  if (c.rec === 'error') notes += '<div class="note">⚠ 記録書が読めませんでした。もう一度入れてください。</div>';
+  if (c.rec === 'error') notes += '<div class="note">' + zi('warn') + '記録書が読めませんでした。もう一度入れてください。</div>';
   if (c.link && c.link.st === '一覧にない') notes += '<div class="note">データベースの案件一覧にないので、報告書はまだ作れません。作業はそのまま続けられます。</div>';
   if (c.link && c.link.st === '候補あり') notes += '<div class="note info">この案件ですか？<br><b>' + esc(c.link.cand) + '</b><br><button onclick="linkAns(1)">はい</button><button class="sec" onclick="linkAns(0)">ちがう</button></div>';
   const isK = String(c.id).indexOf('K:') === 0;
   const canRec = !c.nRec && !isK;
   // いまの段（12/8 鶴岡 A：①記録書→②写真→③音声の順に案内。ほかの段にも入れられる）
   const now = c.locked ? 0 : !c.nRec ? 1 : !c.nPh ? 2 : !c.nAu ? 3 : 4;
-  const head = (n, icon, title, done, extra) => '<div class="hd"><span class="num' + (done ? ' done' : '') + '">' + (done ? '✓' : n) + '</span><b>' + icon + ' ' + title + '</b>' + extra + '</div>'
+  const head = (n, icon, title, done, extra) => '<div class="hd"><span class="num' + (done ? ' done' : '') + '">' + (done ? '✓' : n) + '</span><b>' + icon + title + '</b>' + extra + '</div>'
     + (now === n ? '<div class="here">▲ いまここ：' + ({ 1: '記録書を入れてください', 2: '写真を入れてください', 3: '音声・メモがあれば入れてください（なくてもよい）' })[n] + '</div>' : '');
   const step = n => '<div class="box' + (now === n ? ' now' : '') + '">';
   let nextLine = '';
@@ -340,15 +359,15 @@ function drawCase() {
   app.innerHTML = '<button class="back" onclick="loadList()">← 一覧</button>'
     + '<h2>' + esc(c.name) + '</h2><div class="sub">' + esc(c.date) + (c.process ? '　' + esc(c.process) : '') + '</div><div style="margin:4px 0 12px">' + tagsHtml(c.tags) + '</div>'
     + notes
-    + step(1) + head(1, '📄', '記録書', c.nRec > 0, '<span class="n">' + (c.rec === 'reading' ? '読みとり中' : c.nRec ? '' : '') + '</span>'
+    + step(1) + head(1, zi('doc'), '記録書', c.nRec > 0, '<span class="n">' + (c.rec === 'reading' ? '読みとり中' : c.nRec ? '' : '') + '</span>'
       + (canRec ? '<button class="big" aria-label="記録書を入れる" onclick="document.getElementById(\'frec\').click()"' + dis + '>＋</button><input id="frec" type="file" accept="application/pdf,.pdf" style="display:none" onchange="pickRec(this)">' : ''))
     + '<div class="st" id="st-rec">' + jobs.rec + '</div></div>'
-    + step(2) + head(2, '📷', '写真', c.nPh > 0, '<span class="n" id="n-ph">' + c.nPh + '枚</span>'
+    + step(2) + head(2, zi('cam'), '写真', c.nPh > 0, '<span class="n" id="n-ph">' + c.nPh + '枚</span>'
       + '<button class="big" aria-label="写真を入れる" onclick="document.getElementById(\'fph\').click()"' + dis + '>＋</button><input id="fph" type="file" accept="image/*" multiple style="display:none" onchange="pickPhotos(this)">')
     + '<div class="st" id="st-ph">' + jobs.ph + '</div>'
     + (thumbs.length ? '<div class="thumbs" style="gap:10px;padding-top:8px">' + thumbs.join('') + '</div>' : '')
     + (c.nPh > thumbs.length && c.f && !c.locked ? '<div class="sub">前に入れた写真は確認画面で直せます</div>' : '') + '</div>'
-    + step(3) + head(3, '🎤', '音声・メモ', c.nAu > 0, '<span class="n" id="n-au">' + c.nAu + '件</span>')
+    + step(3) + head(3, zi('mic'), '音声・メモ', c.nAu > 0, '<span class="n" id="n-au">' + c.nAu + '件</span>')
     + '<div class="btns"><button id="recBtn" onclick="toggleRec()"' + dis + '>● 録音</button>'
     + '<button class="sec" onclick="document.getElementById(\'fau\').click()"' + dis + '>ファイル</button><input id="fau" type="file" accept="audio/*,.m4a,.mp3,.wav,.txt,text/plain" multiple style="display:none" onchange="pickAudio(this)">'
     + '<button class="sec" onclick="pasteSheet()"' + dis + '>貼り付け</button></div>'
@@ -434,7 +453,7 @@ async function sendPhotos(list, id) {
   if (done) toast('✓ 写真' + done + '枚が入りました');
   failed = failed.filter(x => x.st === 'ng');
   window._phRetry = () => { setSt('ph', ''); failed.forEach(x => x.st = 'wait'); if (cur && cur.id === id) { cur.nPh += failed.length; drawCase(); } sendPhotos(failed, id); };
-  setSt('ph', failed.length ? '<span class="err">⚠ ' + failed.length + '枚 送れませんでした</span> <button class="sec" onclick="_phRetry()">もう一度</button>' : '');
+  setSt('ph', failed.length ? '<span class="err">' + zi('warn') + failed.length + '枚 送れませんでした</span> <button class="sec" onclick="_phRetry()">もう一度</button>' : '');
 }
 
 // 記録書（案件の画面から）
@@ -442,7 +461,7 @@ async function pickRec(input) {
   const f = input.files[0]; input.value = '';
   if (!f) return;
   const id = cur.id;
-  setSt('rec', '⏳ 送っています。写真や音声はそのまま入れられます');
+  setSt('rec', '送っています。写真や音声はそのまま入れられます');
   pendAdd(1);
   const d = await post3({ a: 'tkRecord', id: id, data: await b64(new Blob([await f.arrayBuffer()], { type: 'application/pdf' })) });
   setSt('rec', '');
@@ -472,7 +491,7 @@ async function sendPaste() {
   const v = document.getElementById('tx').value.trim();
   closeSheet();
   if (!v) return;
-  const ok = await sendAu({ a: 'tkMemo', text: v }, '📝 ' + v.slice(0, 20));
+  const ok = await sendAu({ a: 'tkMemo', text: v }, v.slice(0, 20));
   if (ok) toast('✓ メモが入りました');
 }
 async function pickAudio(input) {
@@ -480,7 +499,7 @@ async function pickAudio(input) {
   if (!files.length) return;
   const items = await Promise.all(files.map(async f => /\.txt$/i.test(f.name) || f.type === 'text/plain'
     ? { memo: true, text: await f.text() } : { memo: false, name: f.name, mime: f.type || 'audio/mp4', blob: new Blob([await f.arrayBuffer()], { type: f.type || 'audio/mp4' }) }));
-  const rs = await Promise.all(items.map(async x => x.memo ? sendAu({ a: 'tkMemo', text: x.text }, '📝 ' + x.text.trim().slice(0, 20)) : sendAu({ a: 'tkAudio', mime: x.mime, label: x.name, data: await b64(x.blob) }, '🎤 ' + x.name)));
+  const rs = await Promise.all(items.map(async x => x.memo ? sendAu({ a: 'tkMemo', text: x.text }, x.text.trim().slice(0, 20)) : sendAu({ a: 'tkAudio', mime: x.mime, label: x.name, data: await b64(x.blob) }, x.name)));
   const done = rs.filter(Boolean).length;
   if (done) toast('✓ 音声・メモ' + done + '件が入りました');
 }
@@ -499,7 +518,7 @@ async function toggleRec() {
       const sec = Math.round((Date.now() - recStart) / 1000);
       rec = null;
       const bb = document.getElementById('recBtn'); if (bb) { bb.textContent = '● 録音'; bb.classList.remove('rec'); }
-      const ok = await sendAu({ a: 'tkAudio', mime: type, label: '録音 ' + sec + '秒', data: await b64(blob) }, '🎤 録音 ' + sec + '秒');
+      const ok = await sendAu({ a: 'tkAudio', mime: type, label: '録音 ' + sec + '秒', data: await b64(blob) }, '録音 ' + sec + '秒');
       if (ok) toast('✓ 録音（' + sec + '秒）が入りました');
     };
     rec.start(1000); recStart = Date.now();
@@ -535,7 +554,7 @@ document.addEventListener('drop', e => {
 });
 
 // v9：この画面の版。置き場の方が新しければ読み直す（LINEが古い画面を覚えていることがあるため）
-const TK_VER = 16;   // v15（12/9）：共通メニュー（下のタブ／PCは左）。#work は「報告書作成」＝作業できる案件だけ
+const TK_VER = 17;   // v15（12/9）：共通メニュー（下のタブ／PCは左）。#work は「報告書作成」＝作業できる案件だけ
 fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
   const m = t.match(/const TK_VER = (\d+)/), n = m ? Number(m[1]) : 0, q = new URLSearchParams(location.search);
   if (n > TK_VER && Number(q.get('v') || 0) < n) location.replace(location.pathname + '?v=' + n + '&t=' + Date.now() + location.hash);

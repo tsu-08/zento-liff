@@ -13,7 +13,8 @@
 <meta name="description" content="全棟品質評価の確認画面">
 <meta property="og:title" content="記録書の確認">
 <meta property="og:description" content="全棟品質評価の確認画面">
-<!-- 全棟品質評価 確認画面 v50 2026-12-22（12/22 鶴岡：承認依頼の画面に「報告書の形」B検査／C検査。会社ごとの初期値（マスタ）が最初から選ばれ、違うときだけ押し替える。報告書ができたあとの「別の形で作る」にも。受け口 v52.33 の kindDef がないときは出さない）
+<!-- 全棟品質評価 確認画面 v51 2026-12-22（12/22 鶴岡「読み込みが長い」「アイコンはモノクロで統一」：前回・先読みの中身をすぐ出し、裏で最新にする。絵文字を白黒の線画に）
+     v50 2026-12-22（12/22 鶴岡：承認依頼の画面に「報告書の形」B検査／C検査。会社ごとの初期値（マスタ）が最初から選ばれ、違うときだけ押し替える。報告書ができたあとの「別の形で作る」にも。受け口 v52.33 の kindDef がないときは出さない）
      v49 2026-12-17（12/17 鶴岡：ANDPADと同じ「承認依頼」。下のボタンは「承認依頼」。押すと承認依頼の画面（対象の検査・コメント1000字・依頼先は社員から1人で前回の人を最初から選ぶ）。承認待ちの間は作成者がいつでも理由なしで「引き戻す」。受け口は confirm に approver・comment、pullBack、データに apprPeople・lastApprover・done.apprName・done.comment）
      v47 2026-12-09（12/9 鶴岡「段階1」「ログインはアプリで1回、LINEは不要」：ホーム画面のアイコンから開くアプリでも開ける。招待コード→端末の合言葉（app-auth.js）。「← 一覧」もLINEを通さない）
      全棟品質評価 確認画面（LIFF）v46 2026-12-09（12/9 鶴岡 A：記録書を読み終えた案件は取り込みの画面から直接ここを開く。上に「← 一覧」と「入れる」（写真・録音・音声ファイル・貼り付け）を出す）v45 2026-12-09（12/9 鶴岡「送信待ちが長い。さも登録されたように見せて裏で送って」：写真は選んだらすぐ普通の写真として並べ、指摘へ動かす・削除・拡大もすぐできる。送るのは裏で2枚ずつ。送り終わる前に閉じようとしたときだけ知らせる）v44 2026-12-08（v43 から：12/8 鶴岡。①文字・ボタンを大きく ②「物件はこれでよいですか？」「検査員はあなたでいいですか？」をやめ、記録書から読めなかったときだけ確定を押したときにポップアップで聞く ③文字起こしの欄・「外した文字起こし」をなくす（新しい文字起こしがあるときの「読み直す」だけ「やること」に出す）。選ぶ画面のカードから写真・文字起こしの頭をなくす ④ゴミ箱は「🗑 削除」。入れたら削除（確かめない） ⑤写真は開いたあと裏で大きい写真を先に読んでおき、押したらすぐ大きく出す（「読み込んでいます」は出さない） ⑥「＋ 全景（表紙）」はANDPAD検査を使わない会社の案件だけ（取り込み側が andpad:false を返す）。v43 2026-12-04：指摘を追加するときに写真を付けられる）
@@ -297,19 +298,21 @@ body.hig .bar{bottom:160px;border-radius:12px;margin:0 12px}
 .apq .cbar{bottom:0;left:0;z-index:96}
 .apq .cbar button:disabled{opacity:.4}
 @media (prefers-color-scheme: dark){.apq{background:#000}.apq .aps{background:#2c2c2e}}
+.fresh{display:none;position:sticky;top:0;z-index:30;background:var(--card);color:var(--ink);border-radius:12px;padding:12px 16px;margin:0 0 10px;font-size:17px;box-shadow:0 1px 6px rgba(0,0,0,.15)}.fresh.on{display:block}
 @media (prefers-color-scheme: dark){body.hig{background:#000}.cbar{background:rgba(28,28,30,.95)}body.hig .inb.sec{background:#2c2c2e;border-color:#2c2c2e}}
 </style>
 </head>
 <body>
 <main>
+  <div id="fresh" class="fresh"></div>
   <div id="app" class="card">読み込み中…</div>
 </main>
 <div class="pv" id="pv" onclick="if(event.target===this||this.classList.contains('tc'))closePv()"><img id="pvImg" alt=""><div class="pm" id="pvMsg"></div><div class="pb"><button id="pvPick" onclick="pvPick()">選ぶ（動かす・削除）</button><button class="sec" style="color:#fff;border-color:#fff" onclick="closePv()">閉じる</button></div></div>
 <div class="busy" id="busy"><div class="bx"><div class="sp"></div><b id="busyText">処理中…</b><div class="muted" id="busySec"></div><div class="sl" id="busySlow"></div></div></div>
-<div class="trash" id="trash" data-drop="__trash">🗑 削除</div>
+<div class="trash" id="trash" data-drop="__trash"><i data-zi="trash"></i>削除</div>
 <div class="bar" id="bar"><div class="in"><span id="barText"></span><span><button class="sec small" id="retryBtn" onclick="retryAll()" style="display:none">もう一度送る</button></span></div></div>
-<script src="app-auth.js?v=4"></script>
-<script src="app-nav.js?v=3"></script>
+<script src="app-auth.js?v=5"></script>
+<script src="app-nav.js?v=4"></script>
 <script>
 // ===== 設定（鍵ではない。公開されても困らない値だけ） =====
 const LIFF_ID = '2012275755-X1vUnCK8';
@@ -319,7 +322,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 50;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 51;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -401,8 +404,9 @@ function itemList(k, cur, q) {
 function itFilter(k, q) { const s0 = last.shiteki.find(x => x.id === k); const cur = s0 ? ((pend[k] || {}).item ?? s0.itemId) : ''; const el = document.getElementById('il-' + k); if (el) el.innerHTML = itemList(k, cur, q); }
 function itemName(id) { const i = (last.items || []).find(x => x.id === id); return i ? i.name : ''; }
 
-function render(d) {
+function render(d, fromCache) {
   last = d;
+  if (!fromCache && d.ok && d.state === '完了') ZREP.put(fileId, d, false);   // v51：次に開いたとき、すぐ出すために覚える
   if (!d.ok) { app.innerHTML = '<p class="err">' + esc(d.error) + '</p>'; updateBar(); return; }
   if (d.state !== '完了') {
     app.innerHTML = '<p>' + esc(d.message) + '</p>' + (d.hold ? '<button onclick="holdChoice(\'over\')">上書きする</button><button class="sec" onclick="holdChoice(\'stop\')">やめる</button><div class="muted">上書き：前の記録書は消さずに「重複」として集計から外します。</div>'
@@ -435,7 +439,7 @@ function render(d) {
   openSet.forEach(id => { const e = document.getElementById('ed-' + id); if (e) e.classList.add('open'); });
   document.body.classList.toggle('picking', selPh.size > 0);
   updateBar();
-  setTimeout(prefetchBig, 1500);   // 44：大きい写真を裏で先に読んでおく
+  if (!fromCache) setTimeout(prefetchBig, 1500);   // 44：大きい写真を裏で先に読んでおく
 }
 
 function issueHtml(s, isMemo) {   // isMemo：申し送り（内容・写真・直すだけ。項目と是正は出さない）
@@ -504,7 +508,7 @@ function newForm() {
     + '<div class="fixin open" id="fi-new"><label>是正指示</label><input type="text" id="n-fix" onchange="const z=document.getElementById(\'n-kz\'),it=document.getElementById(\'n-item\');if(z)z.value=((it?fixesOf(it.value):[]).find(f=>f.how===this.value)||{}).id||\'\'"></div>'
     + '<div id="n-fixsel"></div>'
     + '<label>写真（任意）</label><div class="photos" id="n-ph">' + newPh.map(x => '<div class="ph">' + img64(x.thumb) + '</div>').join('')
-    + '<label class="newph">📷 写真を付ける<input type="file" accept="image/*" multiple style="display:none" onchange="newPhotos(this)"></label></div>'
+    + '<label class="newph">' + zi('cam') + '写真を付ける<input type="file" accept="image/*" multiple style="display:none" onchange="newPhotos(this)"></label></div>'
     + '<button onclick="addNew()">一覧に加える</button><span class="muted">（加えると自動で保存します）</span></div>';
 }
 
@@ -573,7 +577,7 @@ function updateBar(msg) {
   const text = msg ? msg : upFailed ? (upErr ? '写真を送れませんでした（残り' + upq.length + '枚）：' + upErr + '　「もう一度送る」を押してください。' : '写真を送れませんでした（残り' + upq.length + '枚）。電波のよい所で「もう一度送る」を押してください。')
     : failed ? '保存できませんでした（' + n + '件）。電波のよい所で「もう一度送る」を押してください。'
     : assigning ? 'AIが写真を指摘に振り分け中…（作業は続けられます）'
-    : upq.length ? '⏳ 写真を送っています 残り' + upq.length + '枚（作業は続けられます。終わるまで閉じないでください）'
+    : upq.length ? '写真を送っています 残り' + upq.length + '枚（作業は続けられます。終わるまで閉じないでください）'
     : sending ? '保存中…（このまま作業を続けられます）'
     : n ? '保存待ち ' + n + '件（数秒後に自動で保存）'
     : photoMsg ? photoMsg
@@ -647,7 +651,7 @@ function img64(b) { return b ? '<img alt="" draggable="false" src="data:image/jp
 function tile(x) {
   const i = esc(x.id);
   return '<span class="ph' + (selPh.has(x.id) ? ' sel' : '') + '" onpointerdown="phDown(event,\'' + i + '\')" onpointermove="phMove(event)" onpointerup="phUp(event)" onpointercancel="phCancel()" ondragstart="return false" oncontextmenu="return false">' + img64(x.thumb)
-    + (x.how === 'AI仮振り分け' ? '<span class="phai">AI</span>' : '') + (x.pending ? '<span class="phai">⏳</span>' : '')
+    + (x.how === 'AI仮振り分け' ? '<span class="phai">AI</span>' : '') + (x.pending ? '<span class="phai">送信中</span>' : '')
     + '</span>';
 }
 function upTile(x) { return '<span class="ph up">' + img64(x.thumb) + '<span class="phs">送信待ち</span></span>'; }
@@ -664,8 +668,8 @@ function trayHtml() {       // まとめて追加・未割当
   const list = photosWhere(x => !x.good && !x.zen && !x.sid), up = [];
   if (!list.length && !up.length && !last.editable) return '';
   return '<div class="tray" data-drop=""><div class="muted">未割当の写真' + (list.length ? '（' + list.length + '枚）' + (last.editable ? '：押さえて指摘へ動かす' : '：確定済みのため動かせません') : '') + '</div><div class="photos">' + list.map(tile).join('') + up.map(upTile).join('')
-    + addBtn('', '📷 写真をまとめて追加') + moveBtn('', '未割当に戻す') + '</div>'
-    + (selPh.size ? '<div class="pickbar"><span class="muted">' + selPh.size + '枚を選択中</span><button class="sec small" onclick="clearPick()">選択をやめる</button><button class="sec small" onclick="delSelected()">🗑 削除</button>'
+    + addBtn('', zi('cam') + '写真をまとめて追加') + moveBtn('', '未割当に戻す') + '</div>'
+    + (selPh.size ? '<div class="pickbar"><span class="muted">' + selPh.size + '枚を選択中</span><button class="sec small" onclick="clearPick()">選択をやめる</button><button class="sec small" onclick="delSelected()">' + zi('trash') + '削除</button>'
       + ((last.others || []).length ? '<select onchange="toOther(this.value)" style="font:inherit;font-size:13px;max-width:60%"><option value="">別の検査へ移す…</option>' + last.others.map(o => '<option value="' + esc(o.kid) + '">' + esc(o.label) + '</option>').join('') + '</select>' : '')
       + '</div>' : '') + '</div>';
 }
@@ -674,14 +678,14 @@ function zenHtml() {        // 全景（表紙。1枚・任意）：押すと写
   if (!list.length && !up.length && last.andpad !== false) return '';   // 44（12/8 鶴岡）：全景を足す案内は、ANDPAD検査を使わない会社の案件だけ
   if (!list.length && !up.length) return last.editable ? '<div data-drop="__zen"><label class="phadd">＋ 全景（表紙）<input type="file" accept="image/*" style="display:none" onchange="addPhotos(\'__zen\', this)"></label>' + moveBtn('__zen', '選んだ写真を全景へ') + '</div>' : '';
   return '<div data-drop="__zen"><div class="k">全景（表紙）</div><div class="photos">' + list.map(tile).join('') + up.map(upTile).join('')
-    + addBtn('__zen', '📷 選び直す') + moveBtn('__zen', '選んだ写真を全景へ') + '</div></div>';
+    + addBtn('__zen', zi('cam') + '選び直す') + moveBtn('__zen', '選んだ写真を全景へ') + '</div></div>';
 }
 function goodHtml() {       // 好例（任意）。42（12/4 鶴岡）：チェックしたもの（初期はすべて）を報告書の「よかった点」にコメント付きで載せる。点数には関係しない
   const list = photosWhere(x => x.good), up = [];
   if (!list.length && !up.length && !last.editable) return '';
   if (!list.length && !up.length && !helpOpen.has('good')) return last.editable ? '<div><button class="sec small" onclick="helpOpen.add(\'good\');rerender()">＋ 好例（その他）を追加</button></div>' : '';
   let h = '<div data-drop="__good"><div class="k">好例（その他）・✓を付けたものは報告書の「よかった点」に載ります（点数には関係しません）</div><div class="photos">' + list.map(tile).join('') + up.map(upTile).join('')
-    + addBtn('__good', '📷 好例を貼る') + moveBtn('__good', '選んだ写真を好例へ') + '</div>';
+    + addBtn('__good', zi('cam') + '好例を貼る') + moveBtn('__good', '選んだ写真を好例へ') + '</div>';
   list.forEach(x => {
     const dis = last.editable ? '' : ' disabled';
     h += '<div class="goodrow"><label class="gchk"><input type="checkbox"' + (x.hide ? '' : ' checked') + ' onchange="setGood(\'' + esc(x.id) + '\',null,null,!this.checked)"' + dis + '>載せる</label>' + img64(x.thumb)
@@ -713,7 +717,7 @@ async function newPhotos(input) {   // 43：追加する指摘の写真（addPho
   }
   reading = false;
   const box = document.getElementById('n-ph');
-  if (box) box.innerHTML = newPh.map(x => '<div class="ph">' + img64(x.thumb) + '</div>').join('') + '<label class="newph">📷 写真を付ける<input type="file" accept="image/*" multiple style="display:none" onchange="newPhotos(this)"></label>';
+  if (box) box.innerHTML = newPh.map(x => '<div class="ph">' + img64(x.thumb) + '</div>').join('') + '<label class="newph">' + zi('cam') + '写真を付ける<input type="file" accept="image/*" multiple style="display:none" onchange="newPhotos(this)"></label>';
   if (bad) flashPhoto(bad + '枚は読み込めませんでした。その写真だけ、もう一度選んでください');
   if (renderLater && !typing()) { renderLater = false; rerender(); }
 }
@@ -983,11 +987,11 @@ function toggleHelp(id) { if (helpOpen.has(id)) helpOpen.delete(id); else helpOp
 // 46（12/9 鶴岡）：この画面の上で、写真・音声メモを入れる（入れる画面を通らなくてよい）
 function inHtml() {
   return '<div class="inbox"><div class="k">入れる</div><div class="inbtns">'
-    + '<label class="inb">📷 写真<input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos(\'\', this)"></label>'
+    + '<label class="inb">' + zi('cam') + '写真<input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos(\'\', this)"></label>'
     + '<button class="inb" id="recBtn" onclick="toggleRec()">' + (rec && rec.state === 'recording' ? '■ ' + Math.round((Date.now() - recStart) / 1000) + '秒' : '● 録音') + '</button>'
     + '<label class="inb sec">音声ファイル<input type="file" accept="audio/*,.m4a,.mp3,.wav,.txt,text/plain" multiple style="display:none" onchange="pickAudio(this)"></label>'
     + '<button class="inb sec" onclick="pasteOpen()">貼り付け</button></div>'
-    + (auPend ? '<div class="muted">⏳ 音声・メモを送っています（' + auPend + '件）</div>' : '')
+    + (auPend ? '<div class="muted">音声・メモを送っています（' + auPend + '件）</div>' : '')
     + (openSet.has('paste') ? '<div><textarea id="pasteTx" placeholder="ここを長押しして文字起こしを貼り付け" style="width:100%;min-height:120px;font-size:17px"></textarea><button onclick="pasteSend()">入れる</button> <button class="sec" onclick="openSet.delete(\'paste\');rerender()">やめる</button></div>' : '')
     + '</div>';
 }
@@ -1002,7 +1006,7 @@ async function sendAuK(body, label) {
     if (d && !d.ok) break;
   }
   auPend--;
-  flashPhoto(d && d.ok ? '✓ ' + label + 'が入りました。指摘に反映するときは「読み直す」を押してください' : '⚠ ' + label + 'を送れませんでした。もう一度入れてください' + (d && d.error ? '（' + d.error + '）' : ''));
+  flashPhoto(d && d.ok ? '✓ ' + label + 'が入りました。指摘に反映するときは「読み直す」を押してください' : label + 'を送れませんでした。もう一度入れてください' + (d && d.error ? '（' + d.error + '）' : ''));
   refreshSoon();
 }
 function pasteOpen() { openSet.add('paste'); refreshSoon(); setTimeout(() => { const t = document.getElementById('pasteTx'); if (t) t.focus(); }, 50); }
@@ -1083,7 +1087,7 @@ function waitHtml(d) {
     + helpBox('wait', '押して選び「選んだものを入れる」。全部この検査の分なら「全部入れる」。ほかの検査の分は、その検査の画面（上の切り替え）で入れます。')
     + '<div class="photos wl">' + wl.map(x => x.type === 'photo'
       ? '<span class="ph' + (selW.has(x.id) ? ' sel' : '') + '" onclick="pickW(\'' + esc(x.id) + '\')">' + img64(x.thumb) + '<span class="at">' + esc(x.at) + '</span></span>'
-      : '<button class="' + (selW.has(x.id) ? '' : 'sec ') + 'small" onclick="pickW(\'' + esc(x.id) + '\')">' + (x.type === 'audio' ? '🎙 音声' : '📝 ' + esc(String(x.text).slice(0, 12))) + '</button>').join('') + '</div>'
+      : '<button class="' + (selW.has(x.id) ? '' : 'sec ') + 'small" onclick="pickW(\'' + esc(x.id) + '\')">' + (x.type === 'audio' ? zi('mic') + '音声' : zi('doc') + esc(String(x.text).slice(0, 12))) + '</button>').join('') + '</div>'
     + '<div>' + (selW.size ? '<button class="small" onclick="claimWaiting(true)">選んだものを入れる（' + selW.size + '）</button>' : '') + '<button class="sec small" onclick="claimWaiting(false)">全部入れる</button></div>';
 }
 function pickW(id) { if (selW.has(id)) selW.delete(id); else selW.add(id); refreshSoon(); }
@@ -1146,15 +1150,15 @@ function filesHtml() {
     return '<div><button class="sec small" onclick="toggle(\'txt\')">＋ 文字起こしを追加</button><div class="edit" id="ed-txt"><textarea class="txtin" id="txtin" placeholder="文字起こしを貼り付け"></textarea><button class="small" onclick="addText()">追加する</button></div></div>';
   }
   const open = helpOpen.has('files');
-  return '<div><span class="ok fold" onclick="toggleFiles()">📝 文字起こしデータあり（' + f.length + '件）' + (open ? ' ▴' : ' ▾') + '</span>'
-    + (open ? '<ul class="files">' + f.map(x => '<li>' + (x.kind === '音声' ? '🎙 音声' : esc(x.text || '文字起こし'))
+  return '<div><span class="ok fold" onclick="toggleFiles()">' + zi('doc') + '文字起こしデータあり（' + f.length + '件）' + (open ? ' ▴' : ' ▾') + '</span>'
+    + (open ? '<ul class="files">' + f.map(x => '<li>' + (x.kind === '音声' ? zi('mic') + '音声' : esc(x.text || '文字起こし'))
       + (last.editable ? ' <button class="sec small" onclick="fileDel(\'' + esc(x.id) + '\')">外す</button>' : '') + '</li>').join('') + '</ul>' : '') + '</div>';
 }
 // 文字起こし（11/13 鶴岡）：いちばん上に1行。開くと一覧と「別の検査へ移す」（丸ごと）。新しい文字起こしがあるときだけ「読み直す」
 function txHtml() {
   const f = last.files || [], ed = last.editable, open = helpOpen.has('files');
   if (!f.length && !ed) return '';
-  let h = '<div class="tx"><div class="hd"><button class="op" onclick="toggleFiles()">🎙 <b>文字起こし</b><span class="cnt">' + (f.length ? f.length + '件' : 'なし') + '</span>'
+  let h = '<div class="tx"><div class="hd"><button class="op" onclick="toggleFiles()">' + zi('mic') + '<b>文字起こし</b><span class="cnt">' + (f.length ? f.length + '件' : 'なし') + '</span>'
     + (f.length ? '<span class="muted" style="margin-left:auto">' + (open ? '閉じる' : '見る') + '</span>' : '') + '</button>'
     + (ed ? '<button class="sec small" style="margin:0" onclick="toggle(\'txt\')">＋ 入れ直す</button>' : '') + '</div>'
     + (ed ? '<div class="edit" id="ed-txt" style="margin:0 10px 10px"><textarea class="txtin" id="txtin" placeholder="文字起こしを貼り付け"></textarea><button class="small" onclick="addText()">入れる</button></div>' : '');
@@ -1163,19 +1167,19 @@ function txHtml() {
     const gap = x => { if (!x.t || !last.recvT) return ''; const m = Math.round((x.t - last.recvT) / 60000); return m >= 0 ? '（記録書の' + (m < 60 ? m + '分' : Math.floor(m / 60) + '時間' + (m % 60) + '分') + '後）' : '（記録書の' + (-m < 60 ? -m + '分' : Math.floor(-m / 60) + '時間' + (-m % 60) + '分') + '前）'; };
     if (last.recvAt) h += '<div class="li muted">この検査の記録書を受けた時刻：' + esc(last.recvAt) + '</div>';
     h += f.map(x => '<div class="li"><div class="muted"><b>' + esc(x.at || '時刻不明') + '</b> 受付' + gap(x) + '</div><div class="row2">'
-      + (x.kind === '音声' ? '<span style="flex:1">🎙 音声</span>'
+      + (x.kind === '音声' ? '<span style="flex:1">' + zi('mic') + '音声</span>'
         : '<button class="op2" onclick="toggleTx(\'' + esc(x.id) + '\')"><b>' + esc(x.title || '文字起こし') + '</b>'
           + (txOpen.has(x.id) ? '<div class="tbody">' + esc(x.body || x.text) + '</div>' : (x.text ? '<div class="tprev">' + esc(x.text) + '</div>' : '')) + '</button>')
       + del(x) + '</div></div>').join('');
   }
   if (ed && f.length && (last.moveCands || []).length) h += '<div class="li" style="text-align:center"><button class="sec small" onclick="toggle(\'mv\')">⇄ 別の検査へ移す</button><div class="edit" id="ed-mv" style="text-align:left">'
-    + '<div id="mvlist">' + mvItems() + '</div><input type="text" id="mvq" placeholder="🔍 探す（物件名）" value="' + esc(mvQ) + '" oninput="mvQ=this.value;mvRefresh()" style="margin-top:6px"></div></div>';
+    + '<div id="mvlist">' + mvItems() + '</div><input type="text" id="mvq" placeholder="探す（物件名）" value="' + esc(mvQ) + '" oninput="mvQ=this.value;mvRefresh()" style="margin-top:6px"></div></div>';
   const xo = last.txOut || [];
   if (ed && xo.length) {
     h += '<div class="li"><button class="op" onclick="toggle(\'txo\')"><span class="muted">外した文字起こし（' + xo.length + '）▼ 押すと一覧</span></button><div class="edit" id="ed-txo">'
       + '<div class="muted" style="font-size:12px;margin-bottom:4px">ほかの検査から外したものです。この検査の分なら「この検査に入れる」を押してください。</div>'
       + xo.map(x => '<div class="li" style="padding-left:0;padding-right:0"><div class="muted"><b>' + esc(x.at || '時刻不明') + '</b> 受付' + (x.from ? '　外した元：' + esc(x.from) : '') + '</div><div class="row2">'
-        + (x.kind === '音声' ? '<span style="flex:1">🎙 音声</span>'
+        + (x.kind === '音声' ? '<span style="flex:1">' + zi('mic') + '音声</span>'
           : '<button class="op2" onclick="toggleTx(\'' + esc(x.id) + '\')"><b>' + esc(x.title || '文字起こし') + '</b>'
             + (txOpen.has(x.id) ? '<div class="tbody">' + esc(x.body || x.text) + '</div>' : (x.text ? '<div class="tprev">' + esc(x.text) + '</div>' : '')) + '</button>')
         + '<button class="small" onclick="txIn(\'' + esc(x.id) + '\')">この検査に入れる</button></div></div>').join('')
@@ -1400,16 +1404,36 @@ function needReload(d) {
   return true;
 }
 
+// v51（12/22 鶴岡「読み込みが長い」）：前に見た中身・取り込みの一覧で先に読んだ中身をすぐ出し、裏で最新にする。
+//   先に読んだ分（5分以内・まだ開いていない）はそのまま作業できる。前に見た中身は、最新が届くまで見るだけ（古い中身を直さないように）
+function freshBar(html) { const el = document.getElementById('fresh'); el.innerHTML = html || ''; el.classList.toggle('on', !!html); }
+function lockApp(on) { app.inert = on; app.style.pointerEvents = on ? 'none' : ''; }
+function loadingHtml() {
+  let c = null; try { c = (JSON.parse(localStorage.getItem('tk_list') || '[]') || []).find(x => x.f === fileId); } catch (e) { }
+  return (skipHome && c ? '<h1 class="large">' + esc(c.name) + (c.process ? '　' + esc(c.process) : '') + '</h1>' : '') + '<div>記録書と写真を読み込んでいます…</div><div class="zload"><i></i></div>';
+}
 async function load() {
-  app.textContent = '読み込み中…';
+  freshBar(''); lockApp(false);
+  let shown = false;
+  if (skipHome) {
+    const o = await ZREP.get(fileId);
+    if (o && o.d && !(o.d.appVersion > APP_VER)) {
+      render(o.d, true); shown = true;
+      if (o.pre && Date.now() - o.at < ZREP.PRE_MS) { ZREP.put(fileId, o.d, false); setTimeout(prefetchBig, 1500); autoAssign(); return; }
+      lockApp(true); freshBar('最新の内容を確かめています…（終わるまでは見るだけです）<div class="zload"><i></i></div>');
+    }
+  }
+  if (!shown) { document.body.classList.add('hig'); app.innerHTML = loadingHtml(); try { ZNAV.render('work'); } catch (e) { } }
   try {
     if (!skipHome) {
       const hd = await postData({ a: 'home' });
       if (needReload(hd)) return;
       if (hd.ok && hd.home && ((hd.cards || []).length >= 2 || (hd.waiting || []).length)) { renderHome(hd); return; }
     }
-    const d = await getData(); if (needReload(d)) return; render(d); autoAssign();
-  } catch (e) { if (/招待コード/.test(e && e.message)) return; app.innerHTML = '<p class="err">通信できませんでした。もう一度開いてください。</p>'; }
+    const d = await getData(); if (needReload(d)) return; const y = window.scrollY; lockApp(false); freshBar(''); render(d); if (shown) window.scrollTo(0, y); autoAssign();
+  } catch (e) { if (/招待コード/.test(e && e.message)) { lockApp(false); freshBar(''); return; }
+    if (shown) { freshBar('通信できませんでした。いまは前に見た内容です（見るだけ）。<button onclick="load()">もう一度読み込む</button>'); return; }
+    app.innerHTML = '<p class="err">通信できませんでした。もう一度開いてください。</p>'; }
 }
 // ===== 選ぶ画面（v32） =====
 const skipHome = qs.get('h') === '0';
@@ -1428,9 +1452,9 @@ function renderHome(h) {
     w.forEach((x, i) => {
       const sel = hSel[i] ?? x.guess ?? '';
       s += '<div class="hw"><div class="muted">' + esc(x.at || '') + '</div>';
-      if (x.type === 'photo') s += '<div><b>📷 写真 ' + x.n + '枚</b></div><div class="hth">' + x.thumbs.map((b, j) => '<span class="ph" onclick="openPv(\'' + esc(x.ids[j] || '') + '\', false, homeD.waiting[' + i + '].thumbs[' + j + '])">' + img64(b) + '</span>').join('') + (x.n > x.thumbs.length ? '<span class="more">ほか' + (x.n - x.thumbs.length) + '枚</span>' : '') + '</div>';
-      else if (x.type === 'audio') s += '<div><b>🎙 音声</b></div>';
-      else s += '<button class="op2" onclick="toggleHtx(' + i + ')"><b>📝 ' + esc(x.title || '文字起こし') + '</b>'
+      if (x.type === 'photo') s += '<div><b>' + zi('cam') + '写真 ' + x.n + '枚</b></div><div class="hth">' + x.thumbs.map((b, j) => '<span class="ph" onclick="openPv(\'' + esc(x.ids[j] || '') + '\', false, homeD.waiting[' + i + '].thumbs[' + j + '])">' + img64(b) + '</span>').join('') + (x.n > x.thumbs.length ? '<span class="more">ほか' + (x.n - x.thumbs.length) + '枚</span>' : '') + '</div>';
+      else if (x.type === 'audio') s += '<div><b>' + zi('mic') + '音声</b></div>';
+      else s += '<button class="op2" onclick="toggleHtx(' + i + ')"><b>' + zi('doc') + esc(x.title || '文字起こし') + '</b>'
         + (hOpen.has(i) ? '<div class="tbody">' + esc(x.body || x.text) + '</div>' : (x.text ? '<div class="tprev">' + esc(x.text) + '</div>' : ''))
         + '<div class="muted">' + (hOpen.has(i) ? '▲ たたむ' : '▼ 押すと全文') + '</div></button>';
       s += '<div class="hmv"><select id="hs-' + i + '" onchange="hSel[' + i + ']=this.value"><option value="">入れる検査を選ぶ</option>'
