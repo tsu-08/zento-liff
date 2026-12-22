@@ -23,8 +23,8 @@
 <meta name="apple-mobile-web-app-title" content="全棟品質">
 <meta name="theme-color" content="#1f7a6d">
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
-<script src="app-auth.js?v=4"></script>
-<script src="app-nav.js?v=3"></script>
+<script src="app-auth.js?v=5"></script>
+<script src="app-nav.js?v=4"></script>
 <style>
   :root { --bg:#f2f2f7; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --ok:#2e7d32; --ng:#c62828; --blue:#1a73e8; }
   @media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1a201d; --ink:#e8eeeb; --sub:#9aa8a1; --line:#2c3531; --acc:#4fb8a6; --warn:#f0a36b; --warnbg:#2b2018; } }
@@ -239,7 +239,7 @@ async function drawList() {
   const row = i => { const s = st(i); return '<button class="row" onclick="openInsp(\'' + esc(i.key) + '\')"><div class="tx"><div class="t">' + esc(i.name) + '</div><div class="s">' + esc(i.tpl || i.procName) + '・' + esc(i.start.slice(5, 16)) + '・' + s[2] + '</div></div><span class="chip ' + s[1] + '">' + s[0] + '</span><span class="chev"></span></button>'; };
   const mst = master ? 'マスタ ' + esc(master.ver) + ' 取得済み' : '<span class="err">マスタがまだです。電波のよいところで開いてください</span>';
   const ph = phs.filter(x => !x.sent && !x.gone && x.blob);
-  app.innerHTML = '<div class="lt"><span class="sp"></span>' + (ZAPP.app ? '<button class="tb" aria-label="設定" onclick="settings()">⚙︎</button>' : '') + '</div>'
+  app.innerHTML = '<div class="lt"><span class="sp"></span>' + (ZAPP.app ? '<button class="tb" aria-label="設定" style="color:var(--sub)" onclick="settings()">' + zi('gear', 26) + '</button>' : '') + '</div>'
     + '<h1 class="large">検査</h1><div class="sub" style="margin:0 4px 12px">' + mst + (DEMO ? '　<b>見本（送りません）</b>' : '') + '</div>'
     + (act.length ? '<div class="gh">入力中・送信待ち（7日さわらないと消えます）</div><div class="grp">' + act.map(row).join('') + '</div>' : '')
     + '<div class="gh">案件（選ぶと検査を追加できます）</div><input type="search" id="cq" placeholder="案件名で探す" value="' + esc(caseQ) + '" oninput="caseQ=this.value;drawCases()"><div id="cl"></div>'
@@ -815,7 +815,7 @@ setInterval(() => { if (navigator.onLine) kick(); }, 120000);
 // ===== 共通 =====
 function openSheet(html) { sheetEl.innerHTML = '<div class="sheet" onclick="if(event.target===this)closeSheet()"><div class="in"><button class="tb" aria-label="戻る" onclick="closeSheet()" style="margin:-6px 0 4px -6px">' + BACK + '</button>' + html + '</div></div>'; }   // 12/16：閉じるはなくし、左上の ← で戻る
 function closeSheet() { sheetEl.innerHTML = ''; }
-function msg(t) { openSheet('<p class="err" style="font-size:18px">⚠ ' + esc(t) + '</p><button class="big" onclick="closeSheet()">OK</button>'); }
+function msg(t) { openSheet('<p class="err" style="font-size:18px">' + zi('warn') + esc(t) + '</p><button class="big" onclick="closeSheet()">OK</button>'); }
 let toastT = null;
 function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2500); }
 
