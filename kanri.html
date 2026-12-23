@@ -134,7 +134,7 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 <div class="msg" id="msg"></div>
 <script src="app-auth.js?v=5"></script>
 <script src="app-nav.js?v=4"></script>
-<script src="bunseki.js?v=2"></script>
+<script src="bunseki.js?v=3"></script>
 <script>
 // 管理（アプリ化 段階2） v1 2026-12-09
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
@@ -142,7 +142,8 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
 // 報告書出力形式（12/22 鶴岡）：id は受け口の fmtDef・outFmt と同じ
 const OUTF = [['B1', 'B検査・点数あり', '市村塾'], ['B0', 'B検査・点数なし', '市村塾'], ['C', 'C検査・点数なし', '住まいと土地の総合相談センター']];
-const ADM_VER = 15;  // v15（12/22 鶴岡）：C検査のExcelもドライブのリンクでなく受け口（admFile の cx、取り込み v52.41）からもらって保存する
+const ADM_VER = 16;  // v16（12/23）：工務店の分析の会社全体に、部位ごとの減点の内訳（部位の案 v2。M_評価項目は変えていない）
+// v15（12/22 鶴岡）：C検査のExcelもドライブのリンクでなく受け口（admFile の cx、取り込み v52.41）からもらって保存する
 // v14（12/22 鶴岡）：報告書はドライブのリンクでなく hokoku.html で開く（ドライブの権限が要らない。取り込み v52.40 の admFile）
 // v13（12/22）：工務店の分析に「工務店の比較」（社内だけ・管理者だけ。工務店の順位は検査5件以上、監督の順位は付けない。12/22 鶴岡）
 // v12（12/22）：集計に「工務店の分析」（会社全体・監督。計算と画面は bunseki.js、受け口は admBunseki＝取り込み v52.39）
@@ -474,7 +475,7 @@ const weekTabs = v => '<div class="mtabs wt">' + [['week', '週の集計'], ['bu
 const weekTabsOn = () => document.querySelectorAll('[data-wt]').forEach(b => b.onclick = () => go(b.dataset.wt));
 function drawBunseki(D){
   if (!$('#bk')) { $('#main').innerHTML = weekTabs('bunseki') + '<div id="bk"></div>'; weekTabsOn(); }
-  BUNSEKI.draw($('#bk'), BUNSEKI.unpack(D), { parts: ['company', 'kantoku', 'hikaku'] });
+  BUNSEKI.draw($('#bk'), BUNSEKI.unpack(D), { parts: ['company', 'kantoku', 'hikaku'], bui: true });
 }
 function drawWeek(D){
   const n = v => v === '' || v === null || v === undefined ? '—' : v;
@@ -663,7 +664,7 @@ async function demoCall(fn, a){
 }
 // ?demo=1 の工務店の分析：架空の数字。受け口 admBunseki と同じ形
 function demoBunseki(){
-  const N = ['基礎配筋', '上棟', '防水'], items = N.flatMap((p, i) => Array.from({ length: 12 }, (_, j) => [p + '-' + (j + 1), p + 'の項目' + (j + 1), j % 3 ? 0 : 1, 'P' + i])), now = new Date(), rows = [];
+  const N = ['基礎配筋', '上棟', '防水'], items = N.flatMap((p, i) => Array.from({ length: 12 }, (_, j) => [p + '-' + String(j + 1).padStart(2, '0'), p + 'の項目' + (j + 1), j % 3 ? 0 : 1, 'P' + i])), now = new Date(), rows = [];
   let z = 7; const r = () => (z = z * 16807 % 2147483647) / 2147483647;
   for (let m = 13; m >= 0; m--) ['C00001', 'C00001', 'C00002'].concat(m ? [] : ['C00003']).forEach(co => N.forEach((p, i) => {
     const d = new Date(now.getFullYear(), now.getMonth() - m, 1), ok = [], ng = []; let sc = 100;

@@ -1,4 +1,5 @@
-// 工務店の分析 v2 2026-12-22（比較の監督は順位を付けない：12/22 鶴岡）
+// 工務店の分析 v3 2026-12-23（会社全体に、工程の減点の内訳を部位ごとに出す。部位は BUI＝評価項目の部位_案_20261223_v2）
+// v2 2026-12-22（比較の監督は順位を付けない：12/22 鶴岡）
 // v1 2026-12-22（管理 › 集計 › 工務店の分析。PCだけ・管理者だけ）
 // 決まり：定期評価_中身の案 v3（3章の計算）と 12/22 鶴岡決定（重大の割合はなし・★に「重大」・参考は順位に混ぜず下に分ける）。
 // 使い方：BUNSEKI.draw(置き場, 中身, { parts:[タブ], bui:部位を出すか, note:協力会社の説明を出すか })。中身は BUNSEKI.unpack（受け口 admBunseki の返事）で作る。
@@ -7,6 +8,21 @@
 const BUNSEKI = (() => {
   const REF = { co: 5, person: 10, partner: 5, pair: 5, item: 5, base: 30 };   // 参考にする件数（これ未満）。監督の10件は職方と同じにした仮決め。base＝偏差値を出し始める工程の件数（仮決め。17 No.43）
   const PT = { std: 3, star: 5 };                                     // ✕の減点（12/22 決定 v7）。部位と協力会社の点だけで使う
+  // 部位と項目番号（工程-番号）。迷った11項目は単独の部位（12/23 鶴岡）。M_評価項目「中分類」に入れたら、受け口の値に替える
+  const BUI = {
+    '遣り方': { '配置・寸法': '01 02 03 04 05' },
+    '基礎配筋': { '配置・寸法': '01', '鉄筋の種類・本数': '02 04 05 06', '継手・定着・端部': '07 08 09 10 11 17', '交差部のST・フック': '16', 'かぶり厚さ': '03 12 13', '人通口': '14', 'スリーブ': '15', '組立・結束': '19 81', '型枠・打設前の準備': '18 20' },
+    'アンカー': { '立上り鉄筋・かぶり': '01 03', '結束線の向き': '09', 'アンカーボルト': '05 06 07 08', '型枠・立上り幅': '02 11', 'スリーブ': '10', 'コンクリート面': '04 81' },
+    '基礎完成': { '寸法・レベル': '01 02 03 04 05 06', 'アンカー・ホールダウン': '07 12', 'コンクリートの仕上がり': '08 09 10 81', '人通口・周辺': '11 82 83' },
+    '上棟': { '屋根の防水': '01 02 03 04 05 06', '先行防水紙': '12', '耐力壁・面材': '07 08 09 11 15 16 17 18 19 24 25 81', '筋かい': '26 27', '金物': '10 14 22 23 28 30', 'かすがい': '20', '床・小屋組': '13 21 29 33 34 45 46 48', '鉄骨の傷・補修': '47', '精度・材料': '31 32 35 36 43 44 55 56 58', '柱・梁の接合（鉄骨）': '37 38 39 40 41', '外壁・屋根パネル（鉄骨・ユニット）': '42 49 50 51 52 53 54', '内部（ユニット）': '57 89' },
+    '防水': { '防水紙': '01 03 04 05 06', '窓・開口部まわり': '10 11 12 13 14', '配管などの貫通部': '15 16', '最上部・取合い': '07 08 09 18', '3面交差': '17', '通気経路': '02', '胴縁': '82', '屋上・バルコニー（鉄骨・ユニット）': '19 20 21 22 23 24', 'シーリング（鉄骨・ユニット）': '25 26 27' },
+    '断熱': { '天井・屋根': '01', '壁': '02', '床・基礎': '03', '外気に面する部分': '04', '防湿層・留め付け': '05 06', '設備・金物・貫通部まわり': '08 09 10', 'ダクト': '11 12' },
+    '内部造作下地': { '下地の精度': '01 02 03 04', '耐力壁・構造材': '05 06 07 08', '準耐火': '09 10 11 12 13 14 15 16' },
+    '内部造作完了': { '仕上げ下地の精度': '02 07 08 10 81', 'ボードの留め付け・隙間': '01 03 04 05 06', '準耐火': '11 12 13 14 15', '床・サッシ・設備まわり': '09 82 83', '天井下地の切断': '84' },
+    '外装完了': { '屋根・軒': '01 82', '板金・雨樋': '03 04', '外壁・サッシ・シーリング': '02 81 83', '養生の剥がし忘れ': '06', '貫通部の止水': '05 07', '基礎': '84' },
+    '竣工': { '外部': '81 90 96', '床・階段': '82 86', '内装仕上げ': '83 84 85', '建具・点検口': '87 88 89', '設備': '91 92 93 94', '室外機': '95', '構造・防耐火': '97 98' }
+  };
+  const BUI_OF = {}; Object.keys(BUI).forEach(p => Object.keys(BUI[p]).forEach(b => BUI[p][b].split(' ').forEach(n => { BUI_OF[p + '-' + n] = b; })));
   const TABS = { company: '会社全体', kantoku: '監督', kyoryoku: '協力会社', hikaku: '工務店の比較' };
   const S = { co: '', a: null, b: null, tab: '', proc: '', sup: '', tr: '', hp: '', hs: 'hv', hc: '', all: false, note: true };
   let D = null, O = {}, EL = null, NOW = 0, MIN = 0;
@@ -87,7 +103,7 @@ const BUNSEKI = (() => {
       const PL = L.filter(d => d.p === S.proc), bu = {}, k = id => (D.items[id] || [])[3] || 'その他';
       PL.forEach(d => { d.ok.forEach(id => { bu[k(id)] = bu[k(id)] || 0; }); d.ng.forEach(id => { bu[k(id)] = (bu[k(id)] || 0) + pts(id); }); });
       const L2 = Object.entries(bu).map(([x, v]) => [x, v / PL.length]).sort((x, y) => y[1] - x[1]), mx = Math.max(...L2.map(x => x[1]), .1), r = PL.length < REF.co;
-      sub = '<section class="p' + (r ? ' ref' : '') + '"><h2>' + esc(S.proc) + 'の減点の内訳 ' + (r ? R : '') + '</h2><p class="s">部位ごと・検査1回あたりの減点</p><table>' + L2.map(x => '<tr><td>' + esc(x[0]) + '</td><td style="width:38%"><div class="b"><i style="width:' + x[1] / mx * 100 + '%"></i></div></td><td class="n">' + r1(x[1]) + '点</td></tr>').join('') + '</table></section>';
+      sub = '<section class="p' + (r ? ' ref' : '') + '"><h2>' + esc(S.proc) + 'の減点の内訳 ' + (r ? R : '') + '</h2><p class="s">部位ごと・検査1回あたりの減点' + (PL.some(d => d.old) ? '。前の採点の検査も、今の点数（標準3・★5）で数え直しています。' : '') + '</p><table>' + L2.map(x => '<tr><td>' + esc(x[0]) + '</td><td style="width:38%"><div class="b"><i style="width:' + x[1] / mx * 100 + '%"></i></div></td><td class="n">' + r1(x[1]) + '点</td></tr>').join('') + '</table></section>';
     }
     return '<section class="p"><div class="k' + (rf ? ' ref' : '') + '"><div>検査数<b>' + n + '<small> 件</small></b>' + (rf ? R : '<span class="s">' + (okp ? '前の期間 ' + Q.length + '件' : '') + '</span>') + '</div><div>平均点<b>' + r1(a) + '<small> 点</small></b><span class="s">' + (okp ? '前の期間より ' + diff(a, scs(Q), true) : '') + '</span></div><div>改善点<b>' + r1(f) + '<small> 件／検査</small></b><span class="s">' + (okp ? '前の期間より ' + diff(f, fis(Q), false) : '') + '</span></div></div>' + (rf ? '<p class="s" style="margin-top:8px">検査が' + REF.co + '件未満なので、数字は参考です。</p>' : '') + '</section>'
       + '<section class="p"><h2>よくある指摘ランキング</h2><p class="s">' + KEY + '</p>' + (top.length ? '<table class="rk">' + CG + '<thead><tr><th></th><th>項目</th><th class="bc">発生率</th><th></th><th class="n">✕／採点した検査</th></tr></thead><tbody>' + top.map(row).join('') + '</tbody></table>' : '<p>' + (RK.length ? REF.item + '件以上採点した項目に、指摘はまだありません。' : 'この期間の指摘はありません。') + '</p>')
@@ -206,7 +222,7 @@ const BUNSEKI = (() => {
   function unpack(r) {
     const ids = r.items.map(i => i[0]), P = Object.fromEntries(r.procs), seen = {};
     const rows = r.rows.map(x => { seen[x[0]] = 1; return { co: x[0], sup: x[1], p: P[x[2]] || x[2], m: +x[3].slice(0, 4) * 12 + +x[3].slice(5, 7) - 1, sc: x[4], fi: x[5], ok: x[6].map(i => ids[i]), ng: x[7].map(i => ids[i]), old: !!x[8] }; });
-    return { at: r.at, cos: r.cos.filter(c => seen[c[0]]).map(c => ({ id: c[0], name: c[1] })).sort((a, b) => ja(a.name, b.name)), sup: r.sup, procs: r.procs.map(p => p[1]), items: Object.fromEntries(r.items.map(i => [i[0], [i[1], i[2], P[i[3]] || i[3]]])), rows, skip: r.skip };
+    return { at: r.at, cos: r.cos.filter(c => seen[c[0]]).map(c => ({ id: c[0], name: c[1] })).sort((a, b) => ja(a.name, b.name)), sup: r.sup, procs: r.procs.map(p => p[1]), items: Object.fromEntries(r.items.map(i => [i[0], [i[1], i[2], P[i[3]] || i[3], BUI_OF[i[0]]]])), rows, skip: r.skip };
   }
   function css() {
     if (document.getElementById('bk-css')) return;
@@ -239,5 +255,5 @@ const BUNSEKI = (() => {
 @media (max-width:760px){.bk .g{grid-template-columns:minmax(0,1fr)}.bk .p{padding:14px}.bk .k{gap:8px}.bk .k b{font-size:24px}.bk .k small{font-size:13px}.bk .seg button{padding:0 11px}.bk .rk thead,.bk .rk .bc{display:none}.bk .rk col{width:auto!important}.bk .rk .nm{font-size:16px}.bk .tabs button{padding:0 12px;font-size:16px}}`;
     document.head.appendChild(s);
   }
-  return { draw, unpack, state: S, _t: { rank: (d, L) => { D = d; return rank(L); }, place: (d, L, k, n) => { D = d; return place(L, devs(L), k, n); } } };
+  return { draw, unpack, buiOf: BUI_OF, state: S, _t: { rank: (d, L) => { D = d; return rank(L); }, place: (d, L, k, n) => { D = d; return place(L, devs(L), k, n); } } };
 })();
