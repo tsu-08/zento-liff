@@ -1,3 +1,4 @@
+// アプリの共通メニュー v5 2026-12-24（v5：「人」の名前を「利用者」に。12/24 鶴岡「人って名前はおかしい」）
 // アプリの共通メニュー v4 2026-12-22（v4：画面の中のアイコンもここの白黒の線画にそろえる zi('名前')。絵文字は使わない。12/9・12/22 鶴岡）
 // アプリの共通メニュー v3 2026-12-15（v3：検査タブ（防水試作）を一番左に。試作の間は管理できる人だけ）
 // アプリの共通メニュー v2 2026-12-09（v2：知らせのタブ。報告書のタブは全員に）
@@ -41,7 +42,7 @@ const ZNAV = (() => {
     { k: 'news', t: '知らせ', href: 'kanri.html#news', ic: 'bell' },
     { k: 'week', t: '集計', href: 'kanri.html#week', ic: 'chart', need: 'adm', pc: true },
     { k: 'master', t: 'マスタ', href: 'kanri.html#master', ic: 'db', need: 'adm', pc: true },
-    { k: 'people', t: '人', href: 'kanri.html#people', ic: 'ppl', need: 'adm', pc: true }
+    { k: 'people', t: '利用者', href: 'kanri.html#people', ic: 'ppl', need: 'adm', pc: true }
   ];
   const svg = k => '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + '</svg>';
   const get = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
