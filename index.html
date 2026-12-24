@@ -323,7 +323,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 54;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 55;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -1078,6 +1078,7 @@ function todoItems(d) {
   if (!d.editable) return t;
   if (d.prop && d.prop.how === '案件一覧待ち') t.push('<b>ANDPADの案件一覧にないので、報告書はまだ作れません</b>（確定はできます）<div>次：一覧に入ったら、下の候補からこの案件を押してください。</div>' + ankenHtml(d, false));
   (d.checks || []).filter(c => !c.done && c.type === 'note').forEach(c => t.push(esc(c.text)));
+  if ((d.markMm || []).length) t.push(markMmHtml(d.markMm));   // v55：○✕の記録書で印と指摘が合わない項目（判定の決定 v9）
   if ((d.dup || []).length) t.push('<b>同じ物件・同じ工程の記録書がもうあります</b>（' + d.dup.map(x => esc(x.kid) + (x.date ? '・' + esc(x.date) : '')).join('、') + '）' + qBtn('dup')
     + helpBox('dup', '上書き：前の記録書を「重複」として集計から外します。複数登録：範囲違いや別の検査員の分として両方残します。やめる：この記録書を集計から外します。どれも消しません。')
     + '<div><button class="small" onclick="dupChoice(\'over\')">上書き</button><button class="sec small" onclick="dupChoice(\'multi\')">複数登録</button><button class="sec small" onclick="dupChoice(\'stop\')">やめる</button></div>');
@@ -1085,6 +1086,18 @@ function todoItems(d) {
   if (d.fresh) t.push('<b>新しい文字起こしがあります</b><div><button class="small" onclick="reread()">AIで読み直す</button></div>');
   return t;
 }
+// v55：印と指摘が合っていない項目。今はどちらも✕で採点している。印を直すか、指摘の「項目」を直す
+function markMmHtml(L) {
+  return '<b>印と指摘が合っていません（' + L.length + '件）</b>' + qBtn('markmm')
+    + helpBox('markmm', '今は✕で採点しています。記録書の印が正しければ印のボタンを押す。指摘の項目が違うときは、下の指摘の「項目」を直す。')
+    + L.map(x => '<div style="margin:8px 0;padding:8px 0;border-top:1px solid var(--line)"><div style="font-weight:700">' + esc(x.name) + '</div>'
+      + '<div class="l2">' + esc(x.why) + '（印：' + esc(x.mark === '空欄' ? 'なし' : x.mark) + '・指摘 ' + x.n + '件）</div><div>'
+      + (x.mark === '✕' || x.mark === '否'
+        ? '<button class="small" onclick="setMark(\'' + esc(x.item) + '\',\'空欄\')">✕を外す（○）</button><button class="sec small" onclick="setMark(\'' + esc(x.item) + '\',\'対象外\')">対象外にする</button>'
+        : '<button class="small" onclick="setMark(\'' + esc(x.item) + '\',\'✕\')">✕にする</button>')
+      + '</div></div>').join('');
+}
+function setMark(item, mark) { act({ a: 'setMark', item: item, mark: mark }); }
 const selW = new Set();
 function waitHtml(d) {
   const wl = d.waitList || [];
