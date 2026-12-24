@@ -125,7 +125,7 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 <button data-v="week" data-r="adm">集計</button>
 <button data-v="master" data-r="adm">マスタ</button>
 <button data-v="log" data-r="adm" class="sub">修正履歴</button>
-<button data-v="people" data-r="adm">人</button>
+<button data-v="people" data-r="adm">利用者</button>
 </nav>
 <main id="main"><div class="panel">読み込み中…</div></main>
 </div>
@@ -133,7 +133,7 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 <dialog id="dlg"><form method="dialog" id="dlgf"><h2 id="dlgt"></h2><div id="dlgb"></div><div class="btns" style="margin-top:12px;justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>キャンセル</button><button class="btn pri" value="ok" id="dlgok"></button></div></form></dialog>
 <div class="msg" id="msg"></div>
 <script src="app-auth.js?v=5"></script>
-<script src="app-nav.js?v=4"></script>
+<script src="app-nav.js?v=5"></script>
 <script src="bunseki.js?v=3"></script>
 <script>
 // 管理（アプリ化 段階2） v1 2026-12-09
@@ -142,7 +142,8 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
 // 報告書出力形式（12/22 鶴岡）：id は受け口の fmtDef・outFmt と同じ
 const OUTF = [['B1', 'B検査・点数あり', '市村塾'], ['B0', 'B検査・点数なし', '市村塾'], ['C', 'C検査・点数なし', '住まいと土地の総合相談センター']];
-const ADM_VER = 16;  // v16（12/23）：工務店の分析の会社全体に、部位ごとの減点の内訳（部位の案 v2。M_評価項目は変えていない）
+const ADM_VER = 17;  // v17（12/24 鶴岡）：メニューと題の「人」を「利用者」に
+// v16（12/23）：工務店の分析の会社全体に、部位ごとの減点の内訳（部位の案 v2。M_評価項目は変えていない）
 // v15（12/22 鶴岡）：C検査のExcelもドライブのリンクでなく受け口（admFile の cx、取り込み v52.41）からもらって保存する
 // v14（12/22 鶴岡）：報告書はドライブのリンクでなく hokoku.html で開く（ドライブの権限が要らない。取り込み v52.40 の admFile）
 // v13（12/22）：工務店の分析に「工務店の比較」（社内だけ・管理者だけ。工務店の順位は検査5件以上、監督の順位は付けない。12/22 鶴岡）
@@ -208,7 +209,7 @@ async function go(v, kid){
   if (v !== 'detail') LASTV = v;
   if (!(v === 'appr' || v === 'news' || (v === 'list' && (!ME.adm || narrow())) || (v === 'detail' && (!ME.adm || narrow())))) document.body.classList.remove('hig');
   document.querySelectorAll('.abar').forEach(x => x.remove());
-  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? LASTV : (v === 'log' || v === 'sheets') ? 'master' : v === 'bunseki' ? 'week' : v); $('#ttl').textContent = { news: '知らせ', appr: '承認', list: '報告書', detail: LASTV === 'list' ? '報告書' : '承認', week: '集計', bunseki: '集計', master: 'マスタ', sheets: '検査シート', log: '修正履歴', people: '人' }[v] || '全棟品質';
+  view = v; const seq = ++GOSEQ; try { history.replaceState(null, '', v === 'detail' ? location.pathname + location.search : '#' + v); } catch (e) { } ZNAV.render(v === 'detail' ? LASTV : (v === 'log' || v === 'sheets') ? 'master' : v === 'bunseki' ? 'week' : v); $('#ttl').textContent = { news: '知らせ', appr: '承認', list: '報告書', detail: LASTV === 'list' ? '報告書' : '承認', week: '集計', bunseki: '集計', master: 'マスタ', sheets: '検査シート', log: '修正履歴', people: '利用者' }[v] || '全棟品質';
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === (v === 'detail' ? (ME.adm ? 'list' : 'appr') : v === 'bunseki' ? 'week' : v) ? 'page' : 'false'));
   const k = CK(v, kid), old = cget(k);
   let shown = '';
@@ -426,7 +427,7 @@ function drawPeople(P){
       } catch (e) { toast(e.message || e); } finally { busy(false); } }); };
   const KINDS = ['検査員','委託検査員','事務','承認者'];
   const edit = p => { p = p || { kind: '検査員', org: '市村塾', st: '有効' };
-    ask(p.pid ? '直す：' + p.pid : '人を足す', '<p><input id="pn" placeholder="氏名（例：山田 太郎）" value="' + esc(p.name || '') + '" style="width:100%"></p><p><select id="pk">' + KINDS.map(k => '<option' + (p.kind === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select>　<input id="po" value="' + esc(p.org || '市村塾') + '" style="width:140px" title="所属"></p>'
+    ask(p.pid ? '直す：' + p.pid : '利用者を足す', '<p><input id="pn" placeholder="氏名（例：山田 太郎）" value="' + esc(p.name || '') + '" style="width:100%"></p><p><select id="pk">' + KINDS.map(k => '<option' + (p.kind === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select>　<input id="po" value="' + esc(p.org || '市村塾') + '" style="width:140px" title="所属"></p>'
       + '<p><label><input type="checkbox" id="pa"' + (p.admin ? ' checked' : '') + '> 管理画面を使う</label>　<label><input type="checkbox" id="pc"' + (p.noCount ? ' checked' : '') + '> 同行を数えない</label>　<label><input type="checkbox" id="px"' + (p.proxy ? ' checked' : '') + '> 自分の検査を自分で承認できる（代理承認可）</label></p><p><select id="pap"><option value="">承認者：—</option>' + P.filter(x => x.st !== '無効' && (x.kind === '承認者' || x.proxy)).map(x => '<option value="' + esc(x.pid) + '"' + (p.appr === x.pid ? ' selected' : '') + '>承認者：' + esc(x.name) + '</option>').join('') + '</select></p><p><input id="pg" placeholder="Googleアカウント（任意）" value="' + esc(p.google || '') + '" style="width:100%"></p>'
       + (p.pid ? '<p><label><input type="checkbox" id="ps"' + (p.st === '無効' ? ' checked' : '') + '> 無効にする（消さずに使わない）</label></p>' : '<p class="small">足すと、招待コードが出ます。本人に直接伝えてください。</p>'), p.pid ? '直す' : '足す', null,
       async () => { const r = await call('apiPersonSave', { pid: p.pid || '', name: $('#pn').value, kind: $('#pk').value, org: $('#po').value, admin: $('#pa').checked, noCount: $('#pc').checked, google: $('#pg').value, proxy: $('#px').checked, appr: $('#pap').value, st: p.pid && $('#ps').checked ? '無効' : '有効' }); P = r.people; fill(); toast(r.added ? r.added + ' を足しました。招待コード：' + r.code : '直しました'); }); };
