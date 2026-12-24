@@ -142,8 +142,9 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
 // 報告書出力形式（12/22 鶴岡）：id は受け口の fmtDef・outFmt と同じ
 const OUTF = [['B1', 'B検査・点数あり', '市村塾'], ['B0', 'B検査・点数なし', '市村塾'], ['C', 'C検査・点数なし', '住まいと土地の総合相談センター']];
-const ADM_VER = 18;  // v18（12/24）：工務店の分析の部位に、評価項目 30v10 の新しい項目を足す（bunseki.js v4）
-// v17（12/24 鶴岡）：メニューと題の「人」を「利用者」に
+const ADM_VER = 19;  // v19（12/24）：工務店の分析の部位に、評価項目 30v10 の新しい項目を足す（bunseki.js v4）
+// v18（12/24 鶴岡）：評価項目は文だけの直しならすぐ反映（版は上げない）。★・減点値・追加・廃止や「次の版へ」に印を付けた直しは次の版の案へ
+const ADM_VER_17 = 17;  // v17（12/24 鶴岡）：メニューと題の「人」を「利用者」に
 // v16（12/23）：工務店の分析の会社全体に、部位ごとの減点の内訳（部位の案 v2。M_評価項目は変えていない）
 // v15（12/22 鶴岡）：C検査のExcelもドライブのリンクでなく受け口（admFile の cx、取り込み v52.41）からもらって保存する
 // v14（12/22 鶴岡）：報告書はドライブのリンクでなく hokoku.html で開く（ドライブの権限が要らない。取り込み v52.40 の admFile）
@@ -451,7 +452,10 @@ function drawMaster(){
   if ($('#tsheet')) $('#tsheet').onclick = () => go('sheets');   // 本番では隠す（12/16 作り直し待ち）
   $('#mq').oninput = e => { MQ = e.target.value; const p = e.target.selectionStart; drawMaster(); $('#mq').focus(); $('#mq').setSelectionRange(p, p); };
   $('#rel').onclick = () => go('master');
-  const note = ver ? '<p class="small">評価項目・改善策は「案」に入り、「この版を使い始める」まで検査には使いません。</p>' : '<p class="small">すぐに反映します。</p>';
+  const note = MTAB === 'M_評価項目' ? '<p class="small">項目名・確認内容・撮影の注意などの文だけの直しは、すぐ反映します（版は上げません）。★・減点値・状態・項目の追加は次の版の案に入り、「この版を使い始める」まで検査には使いません。</p>'
+    : ver ? '<p class="small">評価項目・改善策は「案」に入り、「この版を使い始める」まで検査には使いません。</p>' : '<p class="small">すぐに反映します。</p>';
+  const toDraft = MTAB === 'M_評価項目' ? '<p><label><input type="checkbox" id="todraft"> 基準の数字など、合否が変わる直しなので次の版の案に入れる</label></p>' : '';
+  const savedMsg = () => MR.saved === 'now' ? '直しました（すぐ反映）' : MR.saved === 'draft' ? '次の版の案に入れました' : '直しました';
   // 工務店：B／C と点数の2つの列は「報告書出力形式（初期値）」1つで選ぶ（v11）。変えたときだけ2つの列に入れる
   const KC = '依頼区分（初期値）', PC = '報告書の点数（初期値）', both = MR.head.includes(KC) && MR.head.includes(PC);
   const ofOf = r => { const k = String(r ? r[KC] : ''), p = String(r ? r[PC] : ''); return k === 'C' ? 'C' : k === 'B' ? (p === 'あり' ? 'B1' : 'B0') : p === 'あり' ? 'keep' : ''; };
@@ -459,7 +463,7 @@ function drawMaster(){
   const form = r => '<div class="fl">' + MR.head.filter(c => c !== '版' && c.indexOf('（試行）') !== 0 && !(both && c === PC)).map(c => both && c === KC ? ofSel(r) : '<label>' + esc(c) + '</label><input data-f="' + esc(c) + '" value="' + esc(r ? r[c] : '') + '"' + (r && MR.key.includes(c) ? ' readonly' : '') + '>').join('') + '</div>';
   const grab = () => { const o = {}; document.querySelectorAll('[data-f]').forEach(i => o[i.dataset.f] = i.value); const f = $('#ofd'); if (f && f.value !== f.dataset.was) { o[KC] = f.value.charAt(0); o[PC] = f.value === 'B1' ? 'あり' : f.value ? 'なし' : ''; } return o; };
   $('#madd').onclick = () => ask('足す：' + MNAME[MTAB], form(null) + note, '足す', null, async () => { MR = await call('apiMasterSave', MTAB, grab(), '管理画面'); MS.ver = MR.ver; drawMaster(); toast('足しました'); });
-  document.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { const r = MR.rows.find(x => x._k === b.dataset.me); ask('直す：' + r._k, form(r) + note, '直す', null, async () => { const o = grab(); o._k = r._k; MR = await call('apiMasterSave', MTAB, o, '管理画面'); MS.ver = MR.ver; drawMaster(); toast('直しました'); }); });
+  document.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { const r = MR.rows.find(x => x._k === b.dataset.me); ask('直す：' + r._k, form(r) + toDraft + note, '直す', null, async () => { const o = grab(); o._k = r._k; if ($('#todraft') && $('#todraft').checked) o._toDraft = true; MR = await call('apiMasterSave', MTAB, o, '管理画面'); MS.ver = MR.ver; drawMaster(); toast(savedMsg()); }); });
   document.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => ask('廃止：' + b.dataset.mo, '<p>消さずに使わない印を付けます。</p>' + note + '<textarea id="rsn" rows="2" placeholder="理由" required></textarea>', '廃止にする', 'rsn', async r => { MR = await call('apiMasterOff', MTAB, b.dataset.mo, r); MS.ver = MR.ver; drawMaster(); toast('廃止にしました'); }));
   $('#mexp').onclick = async () => { busy(true); try { const r = await call('apiMasterExport', MTAB); ask('書き出しました', '<p>' + esc(r.name) + '（' + r.n + '行）</p><p><a href="' + esc(r.url) + '" target="_blank">表を開く ↗︎</a></p><p class="small">この表を直して、⤒ で取り込めます。IDの列は変えないでください。行を足すときは新しいIDで。</p>', 'OK', null, async () => {}); } catch (e) { toast(e.message || e); } finally { busy(false); } };
   $('#mimp').onclick = () => ask('まとめて取り込む：' + MNAME[MTAB], '<p><input id="murl" placeholder="直した表のURLを貼る" style="width:100%"></p><p class="small">反映する前に、足す・変えるの一覧を出します。</p>', '確かめる', null, async () => {
