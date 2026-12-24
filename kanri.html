@@ -133,7 +133,7 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 <dialog id="dlg"><form method="dialog" id="dlgf"><h2 id="dlgt"></h2><div id="dlgb"></div><div class="btns" style="margin-top:12px;justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>キャンセル</button><button class="btn pri" value="ok" id="dlgok"></button></div></form></dialog>
 <div class="msg" id="msg"></div>
 <script src="app-auth.js?v=5"></script>
-<script src="app-nav.js?v=5"></script>
+<script src="app-nav.js?v=6"></script>
 <script src="bunseki.js?v=4"></script>
 <script>
 // 管理（アプリ化 段階2） v1 2026-12-09
@@ -142,7 +142,8 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
 // 報告書出力形式（12/22 鶴岡）：id は受け口の fmtDef・outFmt と同じ
 const OUTF = [['B1', 'B検査・点数あり', '市村塾'], ['B0', 'B検査・点数なし', '市村塾'], ['C', 'C検査・点数なし', '住まいと土地の総合相談センター']];
-const ADM_VER = 19;  // v19（12/24）：工務店の分析の部位に、評価項目 30v10 の新しい項目を足す（bunseki.js v4）
+const ADM_VER = 20;  // v20（12/24）：報告書の画面から、記録書作成で作った記録書の一覧（kirokusho.html#list）へ。見てよいのは管理者と社員
+// v19（12/24）：工務店の分析の部位に、評価項目 30v10 の新しい項目を足す（bunseki.js v4）
 // v18（12/24 鶴岡）：評価項目は文だけの直しならすぐ反映（版は上げない）。★・減点値・追加・廃止や「次の版へ」に印を付けた直しは次の版の案へ
 const ADM_VER_17 = 17;  // v17（12/24 鶴岡）：メニューと題の「人」を「利用者」に
 // v16（12/23）：工務店の分析の会社全体に、部位ごとの減点の内訳（部位の案 v2。M_評価項目は変えていない）
@@ -247,7 +248,7 @@ function drawList(){
   + '<div class="panel"><div class="filters"><input id="q" placeholder="さがす" value="' + esc(F.q) + '" style="width:200px">'
   + '<select id="fp"><option value="">工程</option>' + uniq('proc').map(p => '<option' + (F.proc === p ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select>'
   + '<select id="fi"><option value="">検査員</option>' + uniq('insp').map(p => '<option' + (F.insp === p ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select>'
-  + '<button class="btn ic" id="clr" title="絞り込みを外す">×</button><button class="btn ic" id="rel" title="最新にする">⟳</button><span class="small">' + LIST.at + '</span></div>'
+  + '<button class="btn ic" id="clr" title="絞り込みを外す">×</button><button class="btn ic" id="rel" title="最新にする">⟳</button><a class="btn" href="kirokusho.html#list" style="text-decoration:none">記録書</a><span class="small">' + LIST.at + '</span></div>'
   + '<div class="tbl"><table><thead><tr><th>検査ID</th><th>案件名</th><th>工程</th><th>検査日</th><th>検査員</th><th>状態</th><th>報告書</th></tr></thead><tbody class="click">'
   + (rows.length ? rows.map(r => '<tr data-kid="' + esc(r.kid) + '"><td class="id">' + esc(r.kid) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.proc) + '</td><td>' + esc(r.date) + '</td><td>' + esc(r.insp) + '</td><td><span class="pill p-' + r.sk + '">' + esc(r.st) + '</span>' + (r.hours != null ? ' <span class="' + (r.hours >= 12 ? 'late' : 'small') + '">' + r.hours + '時間</span>' : '') + '</td><td>' + (r.url ? '<a href="' + esc(rptUrl(r.kid)) + '" target="_blank" onclick="event.stopPropagation()" title="報告書を開く">' + esc(r.rv || '開く') + '</a>' : esc(r.rv)) + (r.kind === 'C' ? ' <span class="small">C</span>' : '') + (r.cx ? ' <a href="#" data-cx="' + esc(r.kid) + '" title="C検査Excelをダウンロード">' + zi('down') + '</a>' : '') + '</td></tr>').join('') : '<tr><td colspan="7" class="small">ありません</td></tr>')
   + '</tbody></table></div></div>';
@@ -284,7 +285,7 @@ function drawMine(){
   const R = LIST.rows.filter(r => r.sk !== 'off');
   const row = r => '<button class="row" data-kid="' + esc(r.kid) + '"' + (r.url ? ' data-url="' + esc(r.url) + '"' : '') + '><div class="tx"><div class="t">' + esc(r.name) + '　' + esc(r.proc) + '</div><div class="s">' + esc(r.date) + '・' + esc(r.st) + (r.rv ? '・' + esc(r.rv) : '') + '</div></div>' + (r.url ? '<span style="color:var(--accent);font-weight:700;white-space:nowrap">報告書</span>' : '') + '<span class="chev"></span></button>';
   const done = R.filter(r => r.url), yet = R.filter(r => !r.url);
-  $('#main').innerHTML = '<div class="hg"><h1>報告書</h1>'
+  $('#main').innerHTML = '<div class="hg"><h1>報告書</h1>' + (ME.adm || ME.staff ? '<div class="grp"><a class="row" href="kirokusho.html#list" style="text-decoration:none;color:inherit"><div class="tx"><div class="t">記録書</div><div class="s">現場で書き込む、表紙と図面のPDF</div></div><span class="chev"></span></a></div>' : '')
   + (done.length ? '<div class="gh">できた報告書 ' + done.length + '件</div><div class="grp">' + done.map(row).join('') + '</div>' : '')
   + (yet.length ? '<div class="gh">まだ ' + yet.length + '件</div><div class="grp">' + yet.map(row).join('') + '</div>' : '')
   + (!R.length ? '<p>まだ報告書はありません。</p>' : '') + '</div>';

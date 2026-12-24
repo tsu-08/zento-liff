@@ -27,16 +27,18 @@ iframe{position:fixed;left:0;right:0;bottom:0;width:100%;border:0}
 <div id="bar"><button id="back">‹ 戻る</button><div id="ttl">検査報告書</div><button id="save" disabled>保存</button></div>
 <div id="app"></div>
 <script src="app-auth.js?v=5"></script>
-<script src="app-nav.js?v=5"></script>
+<script src="app-nav.js?v=6"></script>
 <script>
+// v2 2026-12-24：記録書作成で作った記録書も開く（what=kir、kid＝記録書ID）
 // 報告書を開く画面 v1 2026-12-22（鶴岡）：ドライブのリンクは使わず、受け口（admFile）から中身をもらって出す。ドライブの権限は要らない。
 // 見てよい人かは受け口が決める。中身は端末に残さない（保存を押したときだけ）。
 // PC：ブラウザのPDF表示（拡大・印刷・検索）。スマホ・iPad：pdf.js で全ページを縦に並べる（iPhone・iPad は枠の中のPDFが1ページ目しか出ないため）
-const HK_VER = 1;
+const HK_VER = 2;
 const LIFF_ID = '2012275755-X1vUnCK8';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyljjXpJ46GLpiUFloQ3nnCi0ASy2Mhc88gn8C3z_kJo04ncJ8uJ5QWS-blT58K4ebM/exec';
 const Q = new URLSearchParams(location.search), KID = Q.get('kid') || '', WHAT = Q.get('what') || 'rep';
 const MOB = /iPhone|iPad|Android/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));   // iPad は Mac と名乗る
+if (WHAT === 'kir') document.getElementById('ttl').textContent = document.title = '記録書';
 const app = document.getElementById('app'), $id = s => document.getElementById(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 $id('back').onclick = () => {
@@ -50,10 +52,10 @@ function fail(msg, retry) {
 }
 async function load() {
   if (!KID) return fail('開き方が違います。一覧から開いてください。');
-  app.innerHTML = '<div class="st">報告書を開いています<div class="zload"><i></i></div></div>';
+  app.innerHTML = '<div class="st">' + (WHAT === 'kir' ? '記録書' : '報告書') + 'を開いています<div class="zload"><i></i></div></div>';
   let d;
   try {
-    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ liff: true, a: 'admFile', args: [KID, WHAT] }, ZAPP.cred())) });
+    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ liff: true, a: WHAT === 'kir' ? 'admKrFile' : 'admFile', args: [KID, WHAT] }, ZAPP.cred())) });
     d = await res.json();
   } catch (e) { return fail('つながりませんでした。電波のよいところでもう一度押してください。', true); }
   if (ZAPP.check(d)) return;

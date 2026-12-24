@@ -1,3 +1,4 @@
+// アプリの共通メニュー v6 2026-12-24（v6：PCだけのメニューに「記録書作成」。12/22 鶴岡）
 // アプリの共通メニュー v5 2026-12-24（v5：「人」の名前を「利用者」に。12/24 鶴岡「人って名前はおかしい」）
 // アプリの共通メニュー v4 2026-12-22（v4：画面の中のアイコンもここの白黒の線画にそろえる zi('名前')。絵文字は使わない。12/9・12/22 鶴岡）
 // アプリの共通メニュー v3 2026-12-15（v3：検査タブ（防水試作）を一番左に。試作の間は管理できる人だけ）
@@ -17,6 +18,7 @@ const ZNAV = (() => {
     db: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
     bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>',
     ppl: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 8h5M16 12h5M17 16h4"/>',
+    make: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M12.5 11.5v6M9.5 14.5h6"/>',
     search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.8 2.8 0 115 1.7c-.9.9-2.2 1.3-2.2 2.8M12 17.2v.1"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.9 2.9l-.1-.1a1.7 1.7 0 00-2.8 1.2V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.9l.1-.1a1.7 1.7 0 00-1.2-2.8H3a2 2 0 110-4h.1a1.7 1.7 0 001.2-2.9l-.1-.1a2 2 0 112.9-2.8l.1.1a1.7 1.7 0 002.8-1.2V3a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.9l-.1.1a1.7 1.7 0 001.2 2.8h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
@@ -40,6 +42,7 @@ const ZNAV = (() => {
     { k: 'appr', t: '承認', href: 'kanri.html#appr', ic: 'ok', need: 'appr' },
     { k: 'list', t: '報告書', href: 'kanri.html#list', ic: 'doc' },
     { k: 'news', t: '知らせ', href: 'kanri.html#news', ic: 'bell' },
+    { k: 'kiroku', t: '記録書作成', href: 'kirokusho.html', ic: 'make', need: 'adm', pc: true },
     { k: 'week', t: '集計', href: 'kanri.html#week', ic: 'chart', need: 'adm', pc: true },
     { k: 'master', t: 'マスタ', href: 'kanri.html#master', ic: 'db', need: 'adm', pc: true },
     { k: 'people', t: '利用者', href: 'kanri.html#people', ic: 'ppl', need: 'adm', pc: true }
@@ -53,6 +56,7 @@ const ZNAV = (() => {
     const p = location.pathname.split('/').pop() || 'torikomi.html', h = location.hash.replace('#', '');
     if (p === 'torikomi.html' || p === '') return h === 'work' ? 'work' : 'in';
     if (p === 'kensa.html') return 'kensa';
+    if (p === 'kirokusho.html') return h === 'list' ? 'list' : 'kiroku';
     if (p === 'kanri.html') return ['appr', 'list', 'news', 'week', 'master', 'people', 'log'].indexOf(h) >= 0 ? (h === 'log' ? 'master' : h) : active;
     return active;
   }
