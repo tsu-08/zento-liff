@@ -1,0 +1,7 @@
+このフォルダに入れているほかの人の作ったもの
+pdf-lib.min.js / fontkit.umd.min.js … MIT License（pdf-lib 1.17.1、@pdf-lib/fontkit 1.1.1）
+tesseract.min.js / worker.min.js / tesseract-core-simd-lstm.wasm.js … Apache License 2.0（tesseract.js・tesseract.js-core）
+jpn.traineddata.gz … Apache License 2.0（tessdata_fast の日本語）
+BIZUDPGothic-Regular.ttf … SIL Open Font License 1.1（OFL.txt）
+
+fontkit.umd.min.js は1か所だけ直してある（2026-12-24）：フォントの一部だけを入れるとき、文字の形のデータを偶数の長さにそろえる。直さないと、文字が少ないPDFで字が抜ける。
