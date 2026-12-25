@@ -1,0 +1,7 @@
+{
+  "name": "zento-build",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "acorn": "8.19.2", "terser": "5.51.4" }
+}
