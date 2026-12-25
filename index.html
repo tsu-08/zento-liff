@@ -1139,7 +1139,7 @@ function reportAs(fmt) { act({ a: 'report', fmt: fmt }); }
 function topHtmlOld(d) {
   let h = '';
   if (d.done) h += '<div class="topbox"><b>' + (d.done.state === '確定' ? '確定しました' : '登録完了（承認待ち）') + '</b>　' + esc(d.done.at)
-    + (d.done.approver ? '<div class="muted">承認：' + esc(d.done.approver) + '（試行：鶴岡さんの承認とみなす）</div>' : '<div class="muted">承認の仕組みができるまで、報告書は出しません。</div>')
+    + (d.done.approver ? '<div class="muted">承認：' + esc(d.done.approver) + '（試行）</div>' : '<div class="muted">承認の仕組みができるまで、報告書は出しません。</div>')
     + (d.done.url ? '<div><a href="' + esc(d.done.url) + '" target="_blank">書き出したデータ（09_試行）</a></div>' : '<div class="muted">書き出しは数分以内に自動で行います。</div>') + '</div>';
   if (d.stopped) h += '<div class="topbox warnbox">この記録書は登録をやめました（消してはいません）。</div>';
   const how = (d.prop && d.prop.how) || '';

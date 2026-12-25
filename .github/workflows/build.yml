@@ -1,0 +1,29 @@
+# 公開用の画面が作れるかを確かめる（公開はしない。公開は tools/publish.sh）
+name: 公開用の画面を作れるか
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        working-directory: tools
+      - run: node build.mjs
+        working-directory: tools
