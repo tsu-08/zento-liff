@@ -1,3 +1,4 @@
+// アプリの共通メニュー v7 2026-12-25（v7：検査タブをログインした人みんなに。2月から現場の検査は検査アプリ（12/25 鶴岡））
 // アプリの共通メニュー v6 2026-12-24（v6：PCだけのメニューに「記録書作成」。12/22 鶴岡）
 // アプリの共通メニュー v5 2026-12-24（v5：「人」の名前を「利用者」に。12/24 鶴岡「人って名前はおかしい」）
 // アプリの共通メニュー v4 2026-12-22（v4：画面の中のアイコンもここの白黒の線画にそろえる zi('名前')。絵文字は使わない。12/9・12/22 鶴岡）
@@ -36,7 +37,7 @@ const ZNAV = (() => {
     down: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>'
   };
   const ITEMS = [
-    { k: 'kensa', t: '検査', href: 'kensa.html', ic: 'cam', need: 'adm' },
+    { k: 'kensa', t: '検査', href: 'kensa.html', ic: 'cam' },
     { k: 'in', t: '取り込み', href: 'torikomi.html', ic: 'in' },
     { k: 'work', t: '報告書作成', href: 'torikomi.html#work', ic: 'pen' },
     { k: 'appr', t: '承認', href: 'kanri.html#appr', ic: 'ok', need: 'appr' },
