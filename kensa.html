@@ -56,7 +56,7 @@
   .rdet .k { font-size:14px; color:var(--sub); margin-top:8px; } .rdet .v { font-size:17px; line-height:1.5; white-space:pre-wrap; }
   .jd { all:unset; cursor:pointer; flex:none; width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; border:3px solid #b9c0bd; color:#8a938f; background:var(--card); }
   .jd.合格 { background:var(--ok); border-color:var(--ok); color:#fff; }
-  .jd.不合格 { border-color:var(--ng); color:var(--ng); }
+  .jd.不合格 { border-color:var(--ng); color:var(--ng); font-size:15px; }
   .jd.該当なし { border-color:#b9c0bd; color:#8a938f; background:#eceeed; }
   .jd.none { cursor:default; border-style:dashed; }
   .irow .tx { cursor:pointer; }
@@ -157,7 +157,8 @@
 <div id="penv"><div class="prail"><button class="pb" aria-label="やめる" title="やめる" onclick="penClose()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="pb" aria-label="1つ戻す" title="1つ戻す" onclick="penUndo()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="pb ps" aria-label="保存" title="保存" onclick="penSave()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></button></div><canvas id="pcv"></canvas><div class="ptool"><button data-t="pen" class="on" onclick="penTool('pen')" aria-label="手描き" title="手描き"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></b></button><button data-t="arrow" onclick="penTool('arrow')" aria-label="矢印" title="矢印"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg></b></button><button data-t="circle" onclick="penTool('circle')" aria-label="丸" title="丸"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg></b></button><button data-t="erase" onclick="penTool('erase')" aria-label="消しゴム" title="消しゴム"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17l9-9 6 6-6 6H6z"/><path d="M12 20h9"/><path d="M9 11l6 6"/></svg></b></button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 19;   // v19（12/19 鶴岡）：2本指で拡大・ずらし（つまんだときに塗りつぶしになる不具合を直す）。拡大したまま書ける
+const KN_VER = 20;   // v20（12/25 鶴岡）：判定の表記「✕」「不合格」を「不適」に（データの値は「不合格」のまま）
+const KN_VER_19 = 19;   // v19（12/19 鶴岡）：2本指で拡大・ずらし（つまんだときに塗りつぶしになる不具合を直す）。拡大したまま書ける
 const KN_VER_18 = 18;   // v18（12/19 鶴岡）：書く画面は上に ✕・戻す・✓保存（アイコン）、下に書く道具
 const KN_VER_17 = 17;   // v17（12/19 鶴岡）：書く画面は説明文なし・ボタンはアイコンだけ
 const KN_VER_16 = 16;   // v16（12/19 鶴岡）：「写真の画面を開く」をやめる（指摘だけ「指摘ごとに見る」）。行の下にライブラリから追加
@@ -173,7 +174,7 @@ const app = document.getElementById('app'), sheetEl = document.getElementById('s
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const J = { ok: '合格', ng: '不合格', na: '該当なし' };
 const JLABEL = v => v === '該当なし' ? '対象外' : v;   // 画面は「対象外」、データは「該当なし」
-const JMARK = { '合格': '✓', '不合格': '✕', '該当なし': '－' };
+const JMARK = { '合格': '✓', '不合格': '不適', '該当なし': '－' };
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate());
 const ymdhm = d => ymd(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -345,7 +346,7 @@ function drawInsp() {
     if (r.id === '__Z') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '/1枚'; }
     else if (r.id === '__O') { jd = '<button class="jd ' + j + '" aria-label="判定：' + (JNAME[j] || '未検査') + '" onclick="cycleJudge(' + i + ')"' + (done ? ' disabled' : '') + '>' + (JMARK[j] || '') + '</button>'; sub = j === '該当なし' ? '対象外' : '写真：' + ph.length + '枚　判定：' + (JNAME[j] || '未検査'); }   // 12/16：その他も判定できる
     else if (r.id === '__R') { jd = '<span class="jd none" aria-hidden="true">' + (ph.length ? '✓' : '') + '</span>'; sub = '写真：' + ph.length + '枚（報告書に載せるかは後で選べます。選ばなければ載りません）'; }
-    else if (r.id === '__S') { const g = new Set(ph.filter(p => p.kind === '指摘').map(p => p.grp)); jd = '<span class="jd none ' + (g.size ? '不合格' : '') + '" aria-hidden="true">' + (g.size ? '✕' : '') + '</span>'; sub = '指摘：' + g.size + '件　' + '写真：' + ph.length + '枚'; }
+    else if (r.id === '__S') { const g = new Set(ph.filter(p => p.kind === '指摘').map(p => p.grp)); jd = '<span class="jd none ' + (g.size ? '不合格' : '') + '" aria-hidden="true">' + (g.size ? '不適' : '') + '</span>'; sub = '指摘：' + g.size + '件　' + '写真：' + ph.length + '枚'; }
     else { const na = j === '該当なし';   // v5（12/16 鶴岡）：左の丸で 合格・不合格・対象外 を選ぶ（引き継ぎの見本どおり）。アプリの判定は参考、採点は記録書
       jd = '<button class="jd ' + j + '" aria-label="判定：' + (JNAME[j] || '未検査') + '" onclick="cycleJudge(' + i + ')"' + (done ? ' disabled' : '') + '>' + (JMARK[j] || '') + '</button>';
       sub = na ? '対象外' : '写真：' + ph.length + '/1枚　判定：' + (JNAME[j] || '未検査'); }
@@ -360,7 +361,7 @@ function drawInsp() {
         + (cur.locked ? '<p class="hint">報告書が出たので、もう直せません</p>' : '<button class="big sec" onclick="reopen()">入力に戻す（撮り直す）</button><p class="hint">報告書が出るまでは、戻して撮り直せます</p>')
       : '<button class="big" id="fin" onclick="finish()">検査おわり</button>');
 }
-const JNAME = { 合格: '合格', 不合格: '不合格', 該当なし: '対象外' };
+const JNAME = { 合格: '合格', 不合格: '不適', 該当なし: '対象外' };
 // 12/16 鶴岡：押すたびに 合格✓ → 不合格✕ → 対象外－ → 空 と順に変わる（確認なし）
 function cycleJudge(i) { const it = rowsOf()[i], L = ['', '合格', '不合格', '該当なし']; setJudge(i, L[(L.indexOf(cur.judge[it.id] || '') + 1) % L.length]); }
 function judgeSheet(i) {   // 3つから選ぶ（確認なし。同じものを押すと未検査に戻す）

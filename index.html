@@ -323,7 +323,7 @@ const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 const fileId = qs.get('f') || new URLSearchParams((qs.get('liff.state') || '').replace(/^\?/, '')).get('f');
 const sessionStart = Date.now();   // 手直しの時間の記録用（画面を開いた時刻）
-const APP_VER = 56;                 // この画面の版。サーバーの方が新しければ自動で読み直す
+const APP_VER = 57;                 // この画面の版。サーバーの方が新しければ自動で読み直す
 // 操作していた時間（3分以上の空白は数えない。11/3 鶴岡 Q13）
 let actMs = 0, lastAct = Date.now();
 ['pointerdown', 'keydown', 'input', 'change'].forEach(ev => document.addEventListener(ev, () => { const n = Date.now(); if (n - lastAct < 180000) actMs += n - lastAct; lastAct = n; }, true));
@@ -1089,12 +1089,12 @@ function todoItems(d) {
 // v55：印と指摘が合っていない項目。今はどちらも✕で採点している。印を直すか、指摘の「項目」を直す
 function markMmHtml(L) {
   return '<b>印と指摘が合っていません（' + L.length + '件）</b>' + qBtn('markmm')
-    + helpBox('markmm', '指摘と印が食い違う項目は✕で採点しています。「未施工」の項目は、✕か対象外かを現場の判断で選んでください。指摘の項目が違うときは、下の指摘の「項目」を直す。')
+    + helpBox('markmm', '指摘と印が食い違う項目は不適で採点しています。「未施工」の項目は、不適か対象外かを現場の判断で選んでください。指摘の項目が違うときは、下の指摘の「項目」を直す。')
     + L.map(x => '<div style="margin:8px 0;padding:8px 0;border-top:1px solid var(--line)"><div style="font-weight:700">' + esc(x.name) + '</div>'
-      + '<div class="l2">' + esc(x.why) + '（印：' + esc(x.mark === '空欄' ? 'なし' : x.mark) + '・' + (x.mi ? '未施工 ' + x.mi : '指摘 ' + x.n) + '件）</div><div>'
-      + (x.mark === '✕' || x.mark === '否'
-        ? '<button class="small" onclick="setMark(\'' + esc(x.item) + '\',\'空欄\')">✕を外す（○）</button><button class="sec small" onclick="setMark(\'' + esc(x.item) + '\',\'対象外\')">対象外にする</button>'
-        : '<button class="small" onclick="setMark(\'' + esc(x.item) + '\',\'✕\')">✕にする</button>'
+      + '<div class="l2">' + esc(x.why) + '（印：' + esc(x.mark === '空欄' ? 'なし' : (x.mark === '✕' ? '不適' : x.mark)) + '・' + (x.mi ? '未施工 ' + x.mi : '指摘 ' + x.n) + '件）</div><div>'
+      + (x.mark === '不適' || x.mark === '✕' || x.mark === '否'
+        ? '<button class="small" onclick="setMark(\'' + esc(x.item) + '\',\'空欄\')">不適を外す</button><button class="sec small" onclick="setMark(\'' + esc(x.item) + '\',\'対象外\')">対象外にする</button>'
+        : '<button class="small" onclick="setMark(\'' + esc(x.item) + '\',\'不適\')">不適にする</button>'
           + (x.mi ? '<button class="sec small" onclick="setMark(\'' + esc(x.item) + '\',\'対象外\')">対象外にする</button>' : ''))
       + '</div></div>').join('');
 }
