@@ -1,3 +1,4 @@
+// 記録書作成の画面 v2 2026-12-25（鶴岡が使ってみて：1画面に1つの作業で順に進む／できたらアプリに保存と分かる／作った記録書をあとで直せる／図面名の読み方を直す）
 // 記録書作成の画面 v1 2026-12-24（鶴岡「一気に全部実装しちゃっていいよ」。17 No.192）
 // PCで：案件を選ぶ → 工務店の図面（PDF・画像）を入れる → 検査ごとに要る図面を自動で選ぶ → 直す → 表紙を付けて1つのPDFに
 // 図面名の読み取り（PDFの文字 → ファイル名 → OCR）もPDFづくりも、このPCの中でする。図面はほかのサービスに送らない（置き場は受け口のGoogleドライブだけ）
@@ -52,6 +53,16 @@ const KR = (() => {
   const url = (c, type, q) => new Promise(r => c.toBlob(b => { c.width = c.height = 0; r(URL.createObjectURL(b)); }, type || 'image/jpeg', q || .8));
 
   // ---- 図面名を読む ----
+  // 表題欄の罫線を消す。罫線があると文字を絵や表の一部と取り違えて読めない（12/25 実際の図面で確認）
+  function noLines(c) {
+    const g = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height, im = g.getImageData(0, 0, W, H), d = im.data, n = W * H;
+    const dk = new Uint8Array(n), er = new Uint8Array(n); for (let i = 0; i < n; i++) dk[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11 < 170 ? 1 : 0;
+    const run = (len, cnt, step, line, min) => { for (let l = 0; l < cnt; l++) { let s = -1; for (let i = 0; i <= len; i++) { const on = i < len && dk[l * line + i * step]; if (on) { if (s < 0) s = i; } else if (s >= 0) { if (i - s >= min) for (let k = s; k < i; k++) er[l * line + k * step] = 1; s = -1; } } } };
+    run(W, H, 1, W, Math.round(W * .022)); run(H, W, W, 1, Math.round(W * .017));   // 横線・縦線：いちばん大きい字より長いもの
+    const white = i => { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!er[i]) continue; white(i); if (x) white(i - 1); if (x < W - 1) white(i + 1); if (y) white(i - W); if (y < H - 1) white(i + W); }
+    g.putImageData(im, 0, 0); return c;
+  }
   async function pageText(page) {
     const v = page.getViewport({ scale: 1 }), t = await page.getTextContent(), m = v.transform;
     let full = '', title = '';
@@ -72,10 +83,11 @@ const KR = (() => {
         for (let p; (p = queue.shift());) {
           try {
             const rd = async c => { const t = (await w.recognize(c)).data.text; c.width = c.height = 0; return t; };
-            const title = await rd(await canvas(p.page, 4900, .86));
-            let [k, n] = KRC.kind(await rd(await canvas(p.page, 3300)), title);
-            if (!k) [k, n] = KRC.kind('', await rd(await canvas(p.page, 2400, .86)));   // 大きい字は、細かくしすぎると絵と間違えて読まない
-            if (!p.k) k ? setKind(p, k, n, 'OCR') : p.how = 'OCR';   // 読めなかったことも覚えて、次に開いたとき読み直さない
+            // 表題欄を2通りで読む（そのまま細かく／罫線を消して）。決まらなければページ全部
+            const t = await rd(await canvas(p.page, 4900, .86)) + '\n' + await rd(noLines(await canvas(p.page, 3300, .86)));
+            let [k, n] = KRC.title(t);
+            if (!k) [k, n] = KRC.kind(await rd(await canvas(p.page, 3300)), '');
+            if (!p.k) k ? setKind(p, k, n, 'OCR2') : p.how = 'OCR2';   // 読めなかったことも覚えて、次に開いたとき読み直さない
             p.doc.dirty = true;
           } catch (e) { }
           p.wait = false; work.ocr[0]++; later();
@@ -116,10 +128,11 @@ const KR = (() => {
     const fk = KRC.file(name);
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n), p = { id: ++seq, n, doc, c, page, k: '', t: '', how: '', img: '' }, sv = kinds && kinds[n - 1];
-      if (sv && sv[2]) { p.k = sv[0]; p.t = sv[1]; p.how = sv[2]; }
+      if (sv && sv[2] && sv[2] !== 'OCR') {   // 'OCR'＝12/25に直す前の読み方。名前が合わないので読み直す
+        p.k = sv[0]; p.t = sv[1]; p.how = sv[2]; }
       else {
         const [k, t] = KRC.kind(...await pageText(page));
-        if (k) setKind(p, k, t, '文字'); else if (fk) setKind(p, fk, '', 'ファイル名'); else { p.wait = true; queue.push(p); work.ocr[1]++; }
+        if (k) setKind(p, k, t, '文字'); else if (fk[0]) setKind(p, fk[0], fk[1], 'ファイル名'); else { p.wait = true; queue.push(p); work.ocr[1]++; }
         doc.dirty = true;
       }
       p.img = await url(await canvas(page, 640));
@@ -130,6 +143,7 @@ const KR = (() => {
   }
   async function add(files) {
     const c = C; files = [...files]; if (!files.length || !c) return;
+    if (c.step === 2) c.step = 3;
     if (!c.saved) { try { await saveCase(); } catch (e) { return toast(e.message); } }
     busy++; draw();
     for (const f of files) {
@@ -146,38 +160,50 @@ const KR = (() => {
     }
     busy--; work.read = [0, 0]; draw();
   }
-  async function openCase(x) {
-    const c = C = { key: x.key, name: x.name, bc: x.bc === 'C' ? 'C' : 'B', st: x.st || '', off: [], con: [], docs: [], pages: [], sel: {}, insp: '', recs: [], saved: false };
+  async function openCase(x, rid) {   // rid：直す記録書（前の選び方から始める）
+    const c = C = { key: x.key, name: x.name, bc: x.bc === 'C' ? 'C' : 'B', st: x.st || '', off: [], con: [], docs: [], pages: [], sel: {}, insp: '', recs: [], saved: false, step: 2, old: '', want: null };
     ov = null; errs = []; queue = []; work.read = [0, 0]; work.ocr = [0, 0]; history.replaceState(null, '', '#case'); busy++; draw();
     let list = [];
     try {
       const d = await call('admKrCase', x.key);
       if (d.c) { Object.assign(c, d.c); c.saved = true; }
       c.recs = d.recs; list = d.dwg;
+      const w = rid && d.recs.find(r => r.id === rid), dr = !w && draft(c);
+      if (w) { c.insp = w.insp; c.bc = w.bc; if (w.st) c.st = w.st; c.old = rid; c.oldK = c.bc + c.insp; c.step = 4; if (w.dwg) c.want = { [w.insp]: w.dwg }; }
+      else if (dr) { c.insp = dr.insp; if (Object.keys(dr.sel).length) c.want = dr.sel; }
+      if (!insps().includes(c.insp)) c.insp = '';
     } catch (e) { busy--; if (C === c) { C = null; draw(); toast(e.message); } return; }
     draw();
     for (const w of list) {
       if (C !== c) break;
       try { const d = await openDoc(c, un64((await call('admKrDwg', w.id)).data), w.name, w.kinds, w.id); if (d.dirty) { ocrRun(); if (!d.pages.some(p => p.wait)) saveKinds(d); } } catch (e) { errs.push(w.name + '：' + (e.login ? e.message : '開けませんでした。画面を開き直してください。')); }
     }
+    if (C === c && c.want) { Object.entries(c.want).forEach(([k, l]) => { c.sel[k] = back(l); }); c.want = null; }
     busy--; work.read = [0, 0]; draw();
   }
+  // 途中でやめても、選んだ検査と図面をこのPCに覚えておく（記録書ができたら消す）
+  const DK = c => 'adm_kr_' + c.key;
+  const draft = c => { try { return JSON.parse(localStorage.getItem(DK(c)) || 'null'); } catch (e) { return null; } };
+  const keepDraft = () => { const c = C; if (!c.insp || c.want || old(c) || busy || work.up || ov?.t === 'done') return; const o = {}; Object.keys(c.sel).forEach(k => { o[k] = c.sel[k].map(byId).map(p => [p.doc.id, p.n]); }); try { localStorage.setItem(DK(c), JSON.stringify({ insp: c.insp, sel: o })); } catch (e) { } };
+  const found = l => l.map(a => C.pages.find(p => p.doc.id === a[0] && p.n === a[1])).filter(Boolean).map(p => p.id);
+  const back = l => { const a = found(l); if (a.length < l.length) errs.push(`前に選んだ図面のうち${l.length - a.length}枚は、一覧から外れているため入っていません。`); return a; };
   async function saveCase() { const c = C; await call('admKrCaseSave', { key: c.key, name: c.name, bc: c.bc, st: c.st, off: c.off, con: c.con }); c.saved = true; }
   const keep = () => { clearTimeout(keep.h); const c = C; keep.h = setTimeout(() => { if (C === c) saveCase().catch(e => toast(e.message)); }, 700); };
 
   // ---- いまの選択 ----
+  const old = c => c.old && c.oldK === c.bc + c.insp ? c.old : '';   // 直している途中で別の検査を選んだら、直しではなく新しい記録書にする（前の分は残る）
   const insps = () => C.bc === 'C' ? KRF.CK : I.procs.filter(p => I.items.some(i => i.proc === p.code)).map(p => p.name);
   const proc = () => C.bc === 'C' ? CPROC[C.insp] : (I.procs.find(p => p.name === C.insp) || {}).code;
   const needOf = k => I.need[k] || NEED0[k] || [];
   const byId = id => C.pages.find(p => p.id === id);
   const auto = () => C.pages.filter(p => needOf(C.insp).includes(p.k)).map(p => p.id);
-  const sel = () => C.sel[C.insp] || auto();
+  const sel = () => C.want && C.want[C.insp] ? found(C.want[C.insp]) : C.sel[C.insp] || auto();
   const edit = () => C.sel[C.insp] || (C.sel[C.insp] = auto());
   const miss = () => needOf(C.insp).filter(k => !sel().some(i => byId(i).k === k));
   const vary = () => C.bc === 'B' && I.items.some(i => i.proc === proc() && i.struct);
   const conds = () => C.bc === 'B' ? [...new Set(I.items.filter(i => i.proc === proc() && i.cond).flatMap(i => i.cond.split(',').map(s => s.trim())))] : [];
   const items = () => KRF.items(I.items, proc(), C.st, C.off);
-  const nm = p => p.t || p.k || (p.wait ? '図面名を読んでいます' : '図面名が読めません');
+  const nm = p => p.t || p.k || (p.wait ? '図面名を読んでいます' : '図面名が分かりません');
   const block = () => !C.insp ? '今回の検査を選んでください' : vary() && !C.st ? '工法を選んでください' : C.bc === 'C' && !C.con.length ? '契約した検査（■）を選んでください' : '';
 
   // ---- 記録書のPDF ----
@@ -222,62 +248,82 @@ const KR = (() => {
       const id = (await call('admKrNo')).id, r = await build(id, pages), file = c.name + '　記録書　' + c.insp + '.pdf';
       if (r.bytes.length > MAX) throw new Error('記録書が30MBを超えました。図面を減らしてください。');
       await saveCase();
-      const body = { id, key: c.key, bc: c.bc, insp: c.insp, proc: proc(), st: vary() ? c.st : '', ver: c.bc === 'B' ? I.ver : '', style: c.bc === 'B' ? KRF.STYLE : 'C', form: r.form, dwg: pages.map(p => [p.doc.id, p.n, p.k]), pages: r.n, file, data: b64(r.bytes) };
+      const body = { id, key: c.key, bc: c.bc, insp: c.insp, proc: proc(), st: vary() ? c.st : '', ver: c.bc === 'B' ? I.ver : '', style: c.bc === 'B' ? KRF.STYLE : 'C', form: r.form, dwg: pages.map(p => [p.doc.id, p.n, p.k]), pages: r.n, file, old: old(c), data: b64(r.bytes) };
       const s = await call('admKrMake', body).catch(() => call('admKrMake', body));   // 返事が届かなかったときに1回だけ送り直す（受け口は同じ番号を二重に作らない）
       const pdf = await (await pdfjs()).open(r.bytes), imgs = [];
       for (let n = 1; n <= pdf.numPages; n++) imgs.push(await url(await canvas(await pdf.getPage(n), 1500), 'image/jpeg', .85));
-      const rec = { id, key: c.key, name: c.name, bc: c.bc, insp: c.insp, pages: r.n, at: 'たった今', by: '' };
-      I.recs.unshift(rec); c.recs.unshift(rec);
+      const rec = { id, key: c.key, name: c.name, bc: c.bc, insp: c.insp, pages: r.n, at: 'たった今', by: '', st: body.st, dwg: body.dwg };
+      [I, c].forEach(o => { o.recs = [rec, ...o.recs.filter(x => x.id !== body.old)]; });   // 直した記録書は、前の分と入れ替わる
+      c.old = ''; try { localStorage.removeItem(DK(c)); } catch (e) { }
       ov = { t: 'done', file: s.file, bytes: r.bytes, imgs, id };
     } catch (e) { ov = null; toast(e.message); }
     busy--; draw();
   }
 
   // ---- 画面 ----
-  const recRow = r => `<button data-a="rec" data-v="${esc(r.id)}"><b>${esc(r.name)}　${esc(r.insp)}</b><span>${esc(r.bc)}検査・${r.pages}ページ・${esc(r.at)}${r.by ? '・' + esc(r.by) : ''}</span></button>`;
+  const recRow = (r, fix) => `<div class="rec"><div><b>${esc(r.name)}　${esc(r.insp)}</b><span>${esc(r.bc)}検査・${r.pages}ページ・${esc(r.at)}${r.by ? '・' + esc(r.by) : ''}</span></div><button data-a="rec" data-v="${esc(r.id)}">開く</button>${fix ? `<button data-a="fix" data-v="${esc(r.id)}">直す</button>` : ''}</div>`;
+  const STEP = ['案件を選ぶ', '検査を選ぶ', '図面を入れる', '図面を確かめる', 'できあがり'];
+  // 上に出す作業の順番。済んだ所は押すと戻れる
+  const steps = n => `<ol class="steps">${STEP.map((t, i) => { const k = i + 1, go = k < n && n < 5; return `<li class="${k === n ? 'on' : k < n ? 'ok' : ''}"${k === n ? ' aria-current="step"' : ''}><button data-a="step" data-v="${k}" ${go ? '' : 'disabled'}><i>${k}</i>${t}</button></li>`; }).join('')}</ol>`;
+  const next = (a, t, off) => `<div class="next"><button class="pri big" data-a="${a}" ${off ? 'disabled' : ''}>${t}</button></div>`;
+  const seg = (a, v, l, on) => `<button data-a="${a}" data-v="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`;
   function drawTop() {
     const q = Q.replace(/\s/g, ''), hit = I.cases.filter(c => !q || (c.name + (c.co || '')).replace(/\s/g, '').includes(q)).slice(0, q ? 30 : 12);
-    app.innerHTML = `<h1>記録書作成</h1><div class="two"><section><h2 style="margin-bottom:10px">案件を選ぶ</h2><input type="search" id="q" placeholder="案件名・工務店でさがす" value="${esc(Q)}" style="width:100%;margin-bottom:12px" aria-label="案件をさがす">
+    app.innerHTML = `${steps(1)}<div class="two"><section><h1>どの案件の記録書を作りますか</h1><input type="search" id="q" placeholder="案件名・工務店でさがす" value="${esc(Q)}" style="width:100%;margin-bottom:12px" aria-label="案件をさがす">
 <div class="rows">${hit.map(c => `<button data-a="case" data-v="${esc(c.key)}"><b>${esc(c.name)}</b>${c.co ? `<span>${esc(c.co)}</span>` : ''}</button>`).join('')}${q.length > 1 ? `<button data-a="new">${zi('folder')}<b>「${esc(Q.trim())}」で新しく作る</b></button>` : ''}${!q && !hit.length ? '<p>上の欄に案件名を入れてください。</p>' : ''}</div></section>
-<aside><h2>作った記録書</h2><div class="rows">${I.recs.slice(0, 8).map(recRow).join('') || '<p>まだありません</p>'}</div>${I.recs.length > 8 ? '<button data-a="all">すべて見る</button>' : ''}</aside></div>`;
+<aside><h2>作った記録書</h2><div class="rows">${I.recs.slice(0, 8).map(r => recRow(r, 1)).join('') || '<p>まだありません</p>'}</div>${I.recs.length > 8 ? '<button data-a="all">すべて見る</button>' : ''}</aside></div>`;
   }
   function drawCase() {
-    const c = C, s = c.insp ? sel() : [], need = c.insp ? needOf(c.insp) : [], ready = c.pages.length && !busy && !queue.length && !running, m = c.insp && ready ? miss() : [], bl = block(), cs = conds();
-    const seg = (a, v, l, on) => `<button data-a="${a}" data-v="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`;
-    let h = `<div class="hd"><h1 style="margin:0">${esc(c.name)}</h1><button data-a="home">案件を変える</button></div><div class="top">
-<div class="f"><span>検査の種類</span><div class="seg">${seg('bc', 'B', 'B検査', c.bc === 'B')}${seg('bc', 'C', 'C検査', c.bc === 'C')}</div></div>
-<label class="f"><span>今回の検査</span><select id="insp"><option value="">選んでください</option>${insps().map(k => `<option ${k === c.insp ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
-${c.insp && vary() ? `<div class="f"><span>工法</span><div class="seg">${STS.map(k => seg('st', k, k, c.st === k)).join('')}</div></div>` : ''}
-${c.insp && cs.length ? `<div class="f"><span>入れる項目（当てはまらない家なら押して外す）</span><div class="seg">${cs.map(k => seg('off', k, (c.off.includes(k) ? '□ ' : '■ ') + k, !c.off.includes(k))).join('')}</div></div>` : ''}
-${c.bc === 'C' ? `<button data-a="con">契約した検査（■）　${c.con.length}件</button>` : ''}</div>`;
+    const c = C, reading = busy || queue.length || running, left = c.pages.filter(p => p.wait).length;
+    let h = steps(c.step) + `<div class="cn">${esc(c.name)}${c.insp && c.step > 2 ? `　${esc(c.insp)}検査${vary() && c.st ? '（' + esc(c.st) + '）' : ''}` : ''}${old(c) ? '　<span>作った記録書を直しています</span>' : ''}</div>`;
     if (errs.length) h += `<div class="warn" style="margin-bottom:14px">${[...new Set(errs)].map(e => `<div class="err">${esc(e)}</div>`).join('')}<button data-a="errx">閉じる</button></div>`;
     const bar = (t, a) => `<div>${t}　${a[0]} / ${a[1]}ページ</div><div class="pb"><i style="width:${a[1] ? a[0] / a[1] * 100 : 0}%"></i></div>`;
     const now = (work.read[1] ? bar('図面を開いています', work.read) : busy && !ov ? '<div>図面を開いています</div>' : '') + (work.ocr[1] ? bar('図面名を読んでいます', work.ocr) : '') + (work.up ? '<div>図面をドライブに置いています。この画面を閉じないでください</div>' : '');
-    if (!c.pages.length && !busy) h += `<div class="drop"><b>工務店から届いた図面を、ここに入れてください</b><span class="why" style="font-size:16px">PDFか写真。何冊でもまとめて入れられます</span><button class="pri big" style="max-width:360px" data-a="pick">${zi('in')}図面を入れる</button></div>`;
-    if (now) h += `<div class="now" style="margin-top:14px">${now}</div>`;
+    const prog = now ? `<div class="now">${now}</div>` : '';
+    h += c.step === 2 ? stepInsp(c) : c.step === 3 ? stepIn(c, prog, reading, left) : stepPick(c, prog);
+    const sc = document.querySelector('aside ol')?.scrollTop; app.innerHTML = h; if (sc) document.querySelector('aside ol')?.scrollTo(0, sc);
+    if (c.step === 4) coverShow();
+    keepDraft();
+  }
+  function stepInsp(c) {
+    const cs = conds(), bl = block();
+    return `<h1>どの検査の記録書を作りますか</h1><div class="qs">
+<div class="f"><span>検査の種類</span><div class="seg">${seg('bc', 'B', 'B検査', c.bc === 'B')}${seg('bc', 'C', 'C検査', c.bc === 'C')}</div></div>
+<div class="f"><span>今回の検査</span><div class="seg">${insps().map(k => seg('insp', k, k, k === c.insp)).join('')}</div></div>
+${c.insp && vary() ? `<div class="f"><span>工法</span><div class="seg">${STS.map(k => seg('st', k, k, c.st === k)).join('')}</div></div>` : ''}
+${c.insp && cs.length ? `<div class="f"><span>入れる項目（当てはまらない家なら押して外す）</span><div class="seg">${cs.map(k => seg('off', k, (c.off.includes(k) ? '□ ' : '■ ') + k, !c.off.includes(k))).join('')}</div></div>` : ''}
+${c.bc === 'C' ? `<div class="f"><span>契約した検査（表紙の■）</span><div class="seg">${KRF.CK.map(k => seg('ck', k, (c.con.includes(k) ? '■ ' : '□ ') + k, c.con.includes(k))).join('')}</div></div>` : ''}</div>
+${next('go', bl ? esc(bl) : c.pages.length || busy ? '次へ：図面を確かめる' : '次へ：図面を入れる', bl)}
+${c.recs.length ? `<h2 style="margin:28px 0 10px">この案件で作った記録書</h2><div class="rows" style="max-width:720px">${c.recs.map(r => recRow(r, 1)).join('')}</div>` : ''}`;
+  }
+  function stepIn(c, prog, reading, left) {
+    const n = c.pages.length;
+    return `<h1>工務店から届いた図面を入れてください</h1><div class="drop"><b>ここに図面のファイルを置く</b><span class="why" style="font-size:16px">PDFか写真。何冊でもまとめて入れられます</span><button class="${n || reading ? '' : 'pri'} big" style="max-width:360px" data-a="pick">${zi('in')}${n ? '図面を足す' : 'ファイルを選ぶ'}</button></div>
+${prog ? `<div style="margin-top:16px">${prog}</div>` : ''}${c.docs.length ? `<div class="rows" style="margin-top:16px;max-width:720px">${c.docs.map(d => `<div class="rec"><div><b>${esc(d.name)}</b><span>${d.pages.length}ページ</span></div>${zi('ok')}</div>`).join('')}</div>` : ''}
+${n || reading ? next('go', reading ? (left ? `図面名を読んでいます（あと${left}ページ）` : '図面を開いています') : '次へ：図面を確かめる', reading) : ''}`;
+  }
+  function stepPick(c, prog) {
+    const s = sel(), need = needOf(c.insp), ready = c.pages.length && !busy && !queue.length && !running, m = ready ? miss() : [];
     const rank = p => need.includes(p.k) ? 2 : p.k ? 0 : 1, list = [...c.pages].sort((a, b) => rank(b) - rank(a));   // 使う種類 → 種類が決まらない → そのほか
-    if (c.pages.length || c.recs.length || c.insp) h += `<div class="two" style="margin-top:14px"><section>${c.pages.length ? `<div class="hd"><h2>届いた図面　${c.pages.length}枚</h2><div class="seg"><button data-a="pick">${zi('in')}図面を足す</button>${c.sel[c.insp] ? '<button data-a="auto">自動の選択に戻す</button>' : ''}</div></div>` : ''}
-${c.insp ? `<div class="hd"><div>${esc(c.insp)}で使う図面：<b>${need.length ? need.map(esc).join('・') : 'まだ決まっていません'}</b></div><button class="lk" data-a="need">直す</button></div>` : ''}
-<div class="grid">${list.map(p => { const o = s.indexOf(p.id); return `<div class="card ${o >= 0 ? 'on' : ''}"><button class="pic" data-a="zoom" data-v="${p.id}" aria-label="${esc(nm(p))}を拡大"><img src="${p.img}" alt=""><span class="z">${zi('search', 22)}</span></button><div class="b"><div><div class="n">${esc(nm(p))}</div><div class="why">${esc(p.doc.name)}　${p.n}ページ目</div>${!p.k && !p.wait ? '<div class="why w">絵を押して、種類を選んでください</div>' : ''}</div><button class="t" data-a="tog" data-v="${p.id}" ${c.insp ? '' : 'disabled'}>${o >= 0 ? zi('ok') + '入っています' : '記録書に入れる'}</button></div></div>`; }).join('')}</div></section>
-<aside>${c.insp ? `<h2>記録書の中身　${s.length + 1}ページ</h2>${bl ? `<div class="warn"><strong>${esc(bl)}</strong></div>` : `<button class="pic" data-a="cov" aria-label="表紙を拡大">${cvUrl && cvKey ? `<img src="${cvUrl}" alt="表紙">` : ''}<span class="z">${zi('search', 22)}</span></button>`}
+    const kd = p => !p.k && !p.wait ? `<select class="kd" data-p="${p.id}" aria-label="${p.n}ページ目の種類"><option value="">種類を選ぶ</option>${KRC.KIND.map(k => `<option>${k}</option>`).join('')}</select>` : '';
+    return `<h1>記録書に入れる図面を確かめてください</h1>${prog}<div class="two"><section>
+<div class="hd"><div>${esc(c.insp)}で使う図面：<b>${need.length ? need.map(esc).join('・') : 'まだ決まっていません'}</b><button class="lk" data-a="need">変える</button></div><div class="seg"><button data-a="pick">${zi('in')}図面を足す</button>${c.sel[c.insp] ? '<button data-a="auto">自動の選択に戻す</button>' : ''}</div></div>
+<div class="grid">${list.map(p => { const o = s.indexOf(p.id); return `<div class="card ${o >= 0 ? 'on' : ''}"><button class="pic" data-a="zoom" data-v="${p.id}" aria-label="${esc(nm(p))}を拡大"><img src="${p.img}" alt=""><span class="z">${zi('search', 22)}</span></button><div class="b"><div><div class="n">${esc(nm(p))}</div><div class="why">${esc(p.doc.name)}　${p.n}ページ目</div>${kd(p)}</div><button class="t" data-a="tog" data-v="${p.id}">${o >= 0 ? zi('ok') + '入っています' : '記録書に入れる'}</button></div></div>`; }).join('')}</div></section>
+<aside><h2>記録書の中身　${s.length + 1}ページ</h2><button class="pic" data-a="cov" aria-label="表紙を拡大">${cvUrl && cvKey ? `<img src="${cvUrl}" alt="表紙">` : ''}<span class="z">${zi('search', 22)}</span></button>
 <ol><li><b>1　表紙</b></li>${s.map((i, n) => `<li data-i="${i}"><button class="gr" aria-label="${esc(nm(byId(i)))}を動かす（上下の矢印キーでも動きます）">${GRIP}</button><b><span class="no">${n + 2}</span>　${esc(nm(byId(i)))}</b><button data-a="tog" data-v="${i}" aria-label="外す">${X}</button></li>`).join('')}</ol>${s.length > 1 ? '<div class="why">つかんで上下に動かすと、順番が変わります</div>' : ''}
-${m.length ? `<div class="warn"><strong>${zi('warn')}${esc(m.join('・'))}がありません</strong><button class="pri" data-a="ask">催促の文を作る</button></div>` : ''}<button class="${m.length ? '' : 'pri'} big" data-a="make" ${bl || busy || work.up || !c.pages.length ? 'disabled' : ''}>${m.length ? esc(m.join('・')) + 'なしで作る' : '記録書を作る'}</button>` : '<h2>今回の検査を選んでください</h2>'}
-${c.recs.length ? `<h2>この案件の記録書</h2><div class="rows">${c.recs.slice(0, 6).map(recRow).join('')}</div>` : ''}</aside></div>`;
-    const sc = document.querySelector('ol')?.scrollTop; app.innerHTML = h; if (sc) document.querySelector('ol')?.scrollTo(0, sc);
-    coverShow();
+${m.length ? `<div class="warn"><strong>${zi('warn')}${esc(m.join('・'))}がありません</strong><button data-a="ask">催促の文を作る</button></div>` : ''}<button class="pri big" data-a="make" ${block() || busy || work.up || !c.pages.length ? 'disabled' : ''}>${busy || work.up ? '図面を開き終わるまで待ってください' : m.length ? esc(m.join('・')) + 'なしで作る' : old(c) ? '直した記録書を作る' : '記録書を作る'}</button></aside></div>`;
   }
   function over() {
     let h = ''; const c = C;
     if (ov?.t === 'zoom') { const p = ov.i ? byId(ov.i) : null, on = p && c.insp && sel().includes(p.id), n = p ? c.pages.indexOf(p) : 0; h = `<div class="over" role="dialog" aria-label="拡大"><div class="bar"><h2>${p ? esc(nm(p)) : '表紙'}</h2>${p ? `<label style="display:flex;gap:8px;align-items:center">種類<select id="kind"><option value="">選んでください</option>${KRC.KIND.map(k => `<option ${k === p.k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>` : ''}<button data-a="close">${X}閉じる</button></div><div class="view" data-a="big"><img src="${ov.u || (p ? p.img : cvUrl)}" alt=""></div><div class="bar">${p ? `<button data-a="mv" data-v="-1" ${n ? '' : 'disabled'}>前の図面</button><button class="${on ? '' : 'pri'} big" style="width:auto" data-a="tog" data-v="${p.id}" ${c.insp ? '' : 'disabled'}>${on ? '記録書から外す' : '記録書に入れる'}</button><button data-a="mv" data-v="1" ${n < c.pages.length - 1 ? '' : 'disabled'}>次の図面</button>` : '<span>絵を押すと、さらに大きくなります</span>'}</div>${p ? `<div class="bar"><span class="why">${esc(p.doc.name)}　${p.n}ページ目</span><button class="lk" data-a="drop">この図面（${p.doc.pages.length}ページ）を一覧から外す</button></div>` : ''}</div>`; }
-    if (ov?.t === 'con') h = `<div class="sheet"><div role="dialog"><h2>契約した検査（■）</h2><div class="ck">${KRF.CK.map(k => `<button data-a="ck" data-v="${k}" aria-pressed="${c.con.includes(k)}">${c.con.includes(k) ? '■' : '□'}　${k}</button>`).join('')}</div><button class="pri big" data-a="close">閉じる</button></div></div>`;
     if (ov?.t === 'need') h = `<div class="sheet"><div role="dialog"><h2>${esc(c.insp)}で使う図面</h2><p style="margin:0">ほかの案件の${esc(c.insp)}にも使います。</p><div class="ck">${KRC.KIND.filter(k => k !== 'その他').map(k => `<button data-a="nk" data-v="${k}" aria-pressed="${ov.l.includes(k)}">${ov.l.includes(k) ? '■' : '□'}　${k}</button>`).join('')}</div><button class="pri big" data-a="nsave">これにする</button><button data-a="close">やめる</button></div></div>`;
     if (ov?.t === 'ask') h = `<div class="sheet"><div role="dialog"><h2>図面の催促</h2><div class="seg">${['メール', 'LINE'].map(k => `<button data-a="way" data-v="${k}" aria-pressed="${ov.w === k}">${k}</button>`).join('')}</div><label class="f"><span>いつまでに</span><input type="date" id="due" value="${ov.due}"></label><textarea id="msg" aria-label="催促の文">${esc(ov.txt)}</textarea><button class="pri big" data-a="copy">文をコピーする</button><button data-a="close">閉じる</button></div></div>`;
     if (ov?.t === 'wait') h = '<div class="over"><div></div><div class="st">記録書を作っています<div class="zload"><i></i></div></div><div></div></div>';
-    if (ov?.t === 'done') h = `<div class="over" role="dialog" aria-label="できあがり"><div class="bar"><h2>記録書ができました　${ov.imgs.length}ページ</h2><button data-a="close">閉じる</button></div><div class="view pages">${ov.imgs.map((u, i) => `<img src="${u}" alt="${i + 1}ページ目">`).join('')}</div><div class="bar"><span>iPadでは、アプリの「報告書」→「記録書」から開けます</span><button class="pri big" style="width:auto" data-a="save">${zi('down')}このPCに保存する</button></div></div>`;
+    if (ov?.t === 'done') h = `<div class="over done" role="dialog" aria-label="できあがり"><div class="bar">${steps(5)}<div><h1 style="margin:0">記録書ができました。アプリに保存しました</h1><div>PCでは「記録書作成」の最初の画面、iPadでは「報告書」の中の「記録書」から、いつでも開けます。Googleドライブにも入っています。</div></div></div><div class="view pages">${ov.imgs.map((u, i) => `<img src="${u}" alt="${i + 1}ページ目">`).join('')}</div><div class="bar"><div class="seg"><button data-a="fix" data-v="${ov.id}">この記録書を直す</button><button data-a="save">${zi('down')}PCにも保存する</button></div><div class="seg"><button data-a="more">同じ案件で次の検査を作る</button><button class="pri big" style="width:auto" data-a="home">終わる</button></div></div></div>`;
     $('ov').innerHTML = h; ZNAV.render('kiroku');
   }
   function drawList() {
-    app.innerHTML = `<div class="hd"><h1 style="margin:0">記録書</h1><button data-a="rep">報告書へ</button></div><div class="rows">${I.recs.map(recRow).join('') || '<p>まだありません</p>'}</div>`;
+    app.innerHTML = `<div class="hd"><h1 style="margin:0">記録書</h1><button data-a="rep">報告書へ</button></div><div class="rows">${I.recs.map(r => recRow(r)).join('') || '<p>まだありません</p>'}</div>`;
   }
   function draw() {
     if (!I) return;
@@ -286,7 +332,7 @@ ${c.recs.length ? `<h2>この案件の記録書</h2><div class="rows">${c.recs.s
     over();
   }
   const LIST = () => location.hash === '#list';
-  let lt = 0; const later = () => { if (!lt) lt = setTimeout(() => { lt = 0; if (!ov && document.activeElement?.id !== 'insp') draw(); }, 400); };
+  let lt = 0; const later = () => { if (!lt) lt = setTimeout(() => { lt = 0; if (!ov && document.activeElement?.className !== 'kd') draw(); }, 400); };
   const text = () => {
     const c = C, d = ov.due ? (x => `${x.getMonth() + 1}月${x.getDate()}日（${'日月火水木金土'[x.getDay()]}）`)(new Date(ov.due + 'T00:00')) : '＿月＿日', w = miss();
     return ov.w === 'LINE' ? `お世話になっております。住まいと土地の総合相談センターです。\n${c.name}の${c.insp}検査で使う図面のうち、${w.join('・')}がまだ届いていないようです。\n${d}までにPDFで送っていただけますか。\n行き違いでしたらご容赦ください。よろしくお願いいたします。`
@@ -300,13 +346,21 @@ ${c.recs.length ? `<h2>この案件の記録書</h2><div class="rows">${c.recs.s
   const act = {
     case(v) { openCase(I.cases.find(c => c.key === v)); return 1; }, new() { openCase({ key: 'N:' + crypto.randomUUID().replace(/-/g, '').slice(0, 20), name: Q.trim() }); return 1; },
     home() { if (work.up || busy) return toast('図面を置き終わるまで待ってください'); C = null; ov = null; history.replaceState(null, '', location.pathname); if (!I.items.length) return boot(); },
+    step(v) { if (+v === 1) return act.home(); C.step = +v; scrollTo(0, 0); }, go() { C.step = C.step === 2 && !C.pages.length && !busy ? 3 : 4; scrollTo(0, 0); },
+    insp(v) { C.insp = v; }, more() { C.insp = ''; C.step = 2; C.old = ''; ov = null; scrollTo(0, 0); },
+    fix(v) {   // 作った記録書を直す：同じ案件を開いているならそのまま、違えば開く
+      const r = I.recs.find(x => x.id === v) || C.recs.find(x => x.id === v); ov = null; scrollTo(0, 0);
+      if (!C || C.key !== r.key) { openCase(I.cases.find(c => c.key === r.key) || { key: r.key, name: r.name }, v); return 1; }
+      const w = C.recs.find(x => x.id === v) || r; C.bc = w.bc; C.insp = w.insp; if (w.st) C.st = w.st; C.old = v; C.oldK = C.bc + C.insp; C.step = 4;
+      if (w.dwg) { if (busy) C.want = Object.assign(C.want || {}, { [w.insp]: w.dwg }); else C.sel[w.insp] = back(w.dwg); }
+    },
     all() { location.hash = 'list'; }, rep() { location.href = 'kanri.html#list'; },
     rec(v) { const u = 'hokoku.html?what=kir&kid=' + encodeURIComponent(v); if (matchMedia('(max-width:760px)').matches || matchMedia('(pointer:coarse)').matches) location.href = u; else window.open(u, '_blank'); },
     bc(v) { C.bc = v; if (!insps().includes(C.insp)) C.insp = ''; keep(); }, st(v) { C.st = v; keep(); }, off(v) { const i = C.off.indexOf(v); i < 0 ? C.off.push(v) : C.off.splice(i, 1); keep(); },
-    con() { ov = { t: 'con' }; }, ck(v) { const i = C.con.indexOf(v); i < 0 ? C.con.push(v) : C.con.splice(i, 1); keep(); },
+    ck(v) { const i = C.con.indexOf(v); i < 0 ? C.con.push(v) : C.con.splice(i, 1); keep(); },
     pick() { $('fi').click(); return 1; }, errx() { errs = []; }, auto() { delete C.sel[C.insp]; },
     zoom(v) { zoom(+v); }, cov() { if (cvUrl) ov = { t: 'zoom', i: 0 }; }, mv(v) { zoom(C.pages[C.pages.indexOf(byId(ov.i)) + +v].id); }, close() { ov = null; },
-    tog(v) { const a = edit(), i = a.indexOf(+v); i < 0 ? a.push(+v) : a.splice(i, 1); },
+    tog(v) { if (C.want) return toast('図面を開き終わるまで待ってください'); const a = edit(), i = a.indexOf(+v); i < 0 ? a.push(+v) : a.splice(i, 1); },
     async drop() {
       const d = byId(ov.i).doc; if (!d.id) return toast('ドライブに置き終わるまで待ってください');
       try { await call('admKrDwgSave', { list: [{ id: d.id, off: true }] }); } catch (e) { return toast(e.message); }
@@ -324,10 +378,9 @@ ${c.recs.length ? `<h2>この案件の記録書</h2><div class="rows">${c.recs.s
   document.addEventListener('click', async e => { const b = e.target.closest('[data-a]'); if (!b || !I || b.disabled) return; const y = document.querySelector('.sheet')?.scrollTop; if (await act[b.dataset.a](b.dataset.v, b, e) === 1) return; draw(); if (y) document.querySelector('.sheet')?.scrollTo(0, y); });
   document.addEventListener('change', e => {
     const t = e.target;
-    if (t.id === 'insp') { C.insp = t.value; t.blur(); draw(); }
     if (t.id === 'fi') { const f = [...t.files]; t.value = ''; add(f); }
     if (t.id === 'due') { ov.due = t.value; ov.txt = text(); over(); }
-    if (t.id === 'kind') { const p = byId(ov.i); Object.keys(C.sel).forEach(k => { if (!needOf(k).includes(t.value) && needOf(k).includes(p.k)) C.sel[k] = C.sel[k].filter(i => i !== p.id); }); setKind(p, t.value, '', '人'); p.doc.dirty = true; saveKinds(p.doc); draw(); }
+    if (t.id === 'kind' || t.className === 'kd') { const p = byId(t.id ? ov.i : +t.dataset.p); t.blur(); Object.keys(C.sel).forEach(k => { if (!needOf(k).includes(t.value) && needOf(k).includes(p.k)) C.sel[k] = C.sel[k].filter(i => i !== p.id); }); setKind(p, t.value, '', '人'); p.doc.dirty = true; saveKinds(p.doc); draw(); }
   });
   document.addEventListener('input', e => { if (e.target.id === 'q') { Q = e.target.value; if (e.isComposing) return; const n = e.target.selectionStart; draw(); $('q').focus(); $('q').setSelectionRange(n, n); } if (e.target.id === 'msg') ov.txt = e.target.value; });
   document.addEventListener('compositionend', e => { if (e.target.id === 'q') { Q = e.target.value; draw(); $('q').focus(); $('q').setSelectionRange(Q.length, Q.length); } });
@@ -337,7 +390,7 @@ ${c.recs.length ? `<h2>この案件の記録書</h2><div class="rows">${c.recs.s
   // 記録書の中身を、つかんで並べ替える（12/22 鶴岡）
   let dg = null; const lis = () => [...document.querySelectorAll('li[data-i]')];
   const dropEnd = () => { if (!dg) return; const d = dg; dg = null; if (d.on) { C.sel[C.insp] = lis().map(x => +x.dataset.i); draw(); } };
-  document.addEventListener('pointerdown', e => { const li = e.target.closest('li[data-i]'); if (!li || e.button || e.target.closest('[data-a]') || (e.pointerType === 'touch' && !e.target.closest('.gr'))) return; dg = { li, y: e.clientY, off: e.clientY - li.getBoundingClientRect().top, on: 0 }; });
+  document.addEventListener('pointerdown', e => { const li = e.target.closest('li[data-i]'); if (!li || C.want || e.button || e.target.closest('[data-a]') || (e.pointerType === 'touch' && !e.target.closest('.gr'))) return; dg = { li, y: e.clientY, off: e.clientY - li.getBoundingClientRect().top, on: 0 }; });
   document.addEventListener('pointermove', e => {
     if (!dg) return; const { li } = dg; if (!dg.on) { if (Math.abs(e.clientY - dg.y) < 5) return; dg.on = 1; li.classList.add('dg'); }
     li.style.transform = ''; const at = lis().filter(x => x !== li).find(x => { const b = x.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
@@ -348,7 +401,7 @@ ${c.recs.length ? `<h2>この案件の記録書</h2><div class="rows">${c.recs.s
   document.addEventListener('pointerup', dropEnd); document.addEventListener('pointercancel', dropEnd);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && ov && ov.t !== 'wait') { ov = null; draw(); return; }
-    const g = e.target.closest?.('.gr'), k = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!g || !k) return; e.preventDefault();
+    if (C?.want) return; const g = e.target.closest?.('.gr'), k = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!g || !k) return; e.preventDefault();
     const a = edit(), i = +g.closest('li').dataset.i, n = a.indexOf(i), t = n + k; if (t < 0 || t >= a.length) return; a.splice(t, 0, a.splice(n, 1)[0]); draw(); document.querySelector(`li[data-i="${i}"] .gr`)?.focus();
   });
   async function boot() {
