@@ -134,7 +134,7 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 <div class="msg" id="msg"></div>
 <script src="app-auth.js?v=5"></script>
 <script src="app-nav.js?v=6"></script>
-<script src="bunseki.js?v=4"></script>
+<script src="bunseki.js?v=5"></script>
 <script>
 // 管理（アプリ化 段階2） v1 2026-12-09
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
@@ -142,7 +142,8 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
 // 報告書出力形式（12/22 鶴岡）：id は受け口の fmtDef・outFmt と同じ
 const OUTF = [['B1', 'B検査・点数あり', '市村塾'], ['B0', 'B検査・点数なし', '市村塾'], ['C', 'C検査・点数なし', '住まいと土地の総合相談センター']];
-const ADM_VER = 20;  // v20（12/24）：報告書の画面から、記録書作成で作った記録書の一覧（kirokusho.html#list）へ。見てよいのは管理者と社員
+const ADM_VER = 21;  // v21（12/25 鶴岡）：工務店の分析の「✕」を「不適」に（bunseki.js v5。点数の付け方は同じ）
+// v20（12/24）：報告書の画面から、記録書作成で作った記録書の一覧（kirokusho.html#list）へ。見てよいのは管理者と社員
 // v19（12/24）：工務店の分析の部位に、評価項目 30v10 の新しい項目を足す（bunseki.js v4）
 // v18（12/24 鶴岡）：評価項目は文だけの直しならすぐ反映（版は上げない）。★・減点値・追加・廃止や「次の版へ」に印を付けた直しは次の版の案へ
 const ADM_VER_17 = 17;  // v17（12/24 鶴岡）：メニューと題の「人」を「利用者」に

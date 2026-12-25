@@ -1,3 +1,4 @@
+// 工務店の分析 v5 2026-12-25（「✕」の表示を「不適」に：12/25 鶴岡。点数の付け方は同じ。下の説明の✕も不適のこと）
 // 工務店の分析 v4 2026-12-24（評価項目 30v10 の新しい項目を部位に入れる：枠組用の上棟-101〜136 は元の上棟と同じ部位、竣工-99・100）
 // v3 2026-12-23（会社全体に、工程の減点の内訳を部位ごとに出す。部位は BUI＝評価項目の部位_案_20261223_v2）
 // v2 2026-12-22（比較の監督は順位を付けない：12/22 鶴岡）
@@ -5,10 +6,10 @@
 // 決まり：定期評価_中身の案 v3（3章の計算）と 12/22 鶴岡決定（重大の割合はなし・★に「重大」・参考は順位に混ぜず下に分ける）。
 // 使い方：BUNSEKI.draw(置き場, 中身, { parts:[タブ], bui:部位を出すか, note:協力会社の説明を出すか })。中身は BUNSEKI.unpack（受け口 admBunseki の返事）で作る。
 // 中身 D：{ at, cos:[{id,name}], sup:{id:名前}, procs:[工程名…検査の順], items:{項目ID:[項目名,★,工程,部位,業種]},
-//          rows:[{co,sup,p:工程名,m:通し月(年*12+月-1),sc:点,fi:改善点の件数,ok:[採点して○の項目ID],ng:[✕の項目ID],old:旧ルールで採点,pt:{業種:協力会社}}], skip:{c,noCo} }
+//          rows:[{co,sup,p:工程名,m:通し月(年*12+月-1),sc:点,fi:改善点の件数,ok:[採点して○の項目ID],ng:[不適の項目ID],old:旧ルールで採点,pt:{業種:協力会社}}], skip:{c,noCo} }
 const BUNSEKI = (() => {
   const REF = { co: 5, person: 10, partner: 5, pair: 5, item: 5, base: 30 };   // 参考にする件数（これ未満）。監督の10件は職方と同じにした仮決め。base＝偏差値を出し始める工程の件数（仮決め。17 No.43）
-  const PT = { std: 3, star: 5 };                                     // ✕の減点（12/22 決定 v7）。部位と協力会社の点だけで使う
+  const PT = { std: 3, star: 5 };                                     // 不適（記録書の旧「✕」）の減点（12/22 決定 v7）。部位と協力会社の点だけで使う
   // 部位と項目番号（工程-番号）。迷った11項目は単独の部位（12/23 鶴岡）。M_評価項目「中分類」に入れたら、受け口の値に替える
   const BUI = {
     '遣り方': { '配置・寸法': '01 02 03 04 05' },
@@ -35,7 +36,7 @@ const BUNSEKI = (() => {
   const by = (L, f) => { const o = new Map(); L.forEach(x => { const k = f(x); if (!o.has(k)) o.set(k, []); o.get(k).push(x); }); return o; };
   const scs = L => avg(L.map(d => d.sc)), fis = L => avg(L.map(d => d.fi));
   const pts = id => D.items[id][1] ? PT.star : PT.std;
-  // よくある指摘：✕になった検査の数 ÷ その項目を採点した検査の数（対象外は入れない。1回の検査で同じ項目は1回）。並びは 発生率→件数→★
+  // よくある指摘：不適になった検査の数 ÷ その項目を採点した検査の数（対象外は入れない。1回の検査で同じ項目は1回）。並びは 発生率→件数→★
   function rank(L, only) {
     const o = {}, add = (id, x) => { if (!D.items[id] || (only && !only(id))) return; const e = o[id] || (o[id] = { id, n: 0, x: 0 }); e.n++; e.x += x; };
     L.forEach(d => { d.ok.forEach(id => add(id, 0)); d.ng.forEach(id => add(id, 1)); });
@@ -108,7 +109,7 @@ const BUNSEKI = (() => {
       sub = '<section class="p' + (r ? ' ref' : '') + '"><h2>' + esc(S.proc) + 'の減点の内訳 ' + (r ? R : '') + '</h2><p class="s">部位ごと・検査1回あたりの減点' + (PL.some(d => d.old) ? '。前の採点の検査も、今の点数（標準3・★5）で数え直しています。' : '') + '</p><table>' + L2.map(x => '<tr><td>' + esc(x[0]) + '</td><td style="width:38%"><div class="b"><i style="width:' + x[1] / mx * 100 + '%"></i></div></td><td class="n">' + r1(x[1]) + '点</td></tr>').join('') + '</table></section>';
     }
     return '<section class="p"><div class="k' + (rf ? ' ref' : '') + '"><div>検査数<b>' + n + '<small> 件</small></b>' + (rf ? R : '<span class="s">' + (okp ? '前の期間 ' + Q.length + '件' : '') + '</span>') + '</div><div>平均点<b>' + r1(a) + '<small> 点</small></b><span class="s">' + (okp ? '前の期間より ' + diff(a, scs(Q), true) : '') + '</span></div><div>改善点<b>' + r1(f) + '<small> 件／検査</small></b><span class="s">' + (okp ? '前の期間より ' + diff(f, fis(Q), false) : '') + '</span></div></div>' + (rf ? '<p class="s" style="margin-top:8px">検査が' + REF.co + '件未満なので、数字は参考です。</p>' : '') + '</section>'
-      + '<section class="p"><h2>よくある指摘ランキング</h2><p class="s">' + KEY + '</p>' + (top.length ? '<table class="rk">' + CG + '<thead><tr><th></th><th>項目</th><th class="bc">発生率</th><th></th><th class="n">✕／採点した検査</th></tr></thead><tbody>' + top.map(row).join('') + '</tbody></table>' : '<p>' + (RK.length ? REF.item + '件以上採点した項目に、指摘はまだありません。' : 'この期間の指摘はありません。') + '</p>')
+      + '<section class="p"><h2>よくある指摘ランキング</h2><p class="s">' + KEY + '</p>' + (top.length ? '<table class="rk">' + CG + '<thead><tr><th></th><th>項目</th><th class="bc">発生率</th><th></th><th class="n">不適／採点した検査</th></tr></thead><tbody>' + top.map(row).join('') + '</tbody></table>' : '<p>' + (RK.length ? REF.item + '件以上採点した項目に、指摘はまだありません。' : 'この期間の指摘はありません。') + '</p>')
       + (fb.length && !rf ? '<p style="margin-top:12px"><b>次のフィードバック会で扱う候補（★の指摘）：</b>' + fb.map(e => esc(e.nm)).join('・') + '</p>' : '')
       + (few.length ? '<h3 style="margin-top:20px">参考（採点した検査が' + REF.item + '件未満の項目）</h3><p class="s">件数が少ないので、順位は付けません。</p><table class="rk">' + CG + '<tbody>' + few.slice(0, 5).map(row).join('') + '</tbody></table>' + (few.length > 5 ? '<p class="s">ほか' + (few.length - 5) + '項目</p>' : '') : '') + '</section>'
       + '<div class="g"><section class="p"><h2>工程ごとの強みと弱み</h2><p class="s">' + (O.bui ? '工程を押すと、減点の内訳が変わります。' : '平均点の高い2つが強み、低い2つが弱みです。') + '</p><table><thead><tr><th>工程</th><th class="n">検査</th><th class="n">平均点</th><th class="n">最低</th><th></th></tr></thead><tbody>'
