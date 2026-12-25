@@ -134,7 +134,6 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 <div class="msg" id="msg"></div>
 <script src="app-auth.js?v=5"></script>
 <script src="app-nav.js?v=6"></script>
-<script src="bunseki.js?v=5"></script>
 <script>
 // 管理（アプリ化 段階2） v1 2026-12-09
 // 12/9 鶴岡決定：管理画面をアプリへまとめる。裏の処理は取り込みの受付係1つ（a='adm…'）。ログインは招待コード（端末の合言葉 sk）。
@@ -142,7 +141,8 @@ table.st .drag{cursor:grab;color:var(--muted);user-select:none;width:24px}table.
 // もとは 管理画面_試行 v14（Apps Script のウェブページ）。画面の中身はほぼそのまま、呼び出し先だけ受付係に替えた。
 // 報告書出力形式（12/22 鶴岡）：id は受け口の fmtDef・outFmt と同じ
 const OUTF = [['B1', 'B検査・点数あり', '市村塾'], ['B0', 'B検査・点数なし', '市村塾'], ['C', 'C検査・点数なし', '住まいと土地の総合相談センター']];
-const ADM_VER = 21;  // v21（12/25 鶴岡）：工務店の分析の「✕」を「不適」に（bunseki.js v5。点数の付け方は同じ）
+const ADM_VER = 22;  // v22（12/25）：工務店の分析の画面は、受け口 admBunseki の返事（js）から読み込む（取り込み v52.49。直すときは Drive の bunseki のファイルを新しくする）
+const ADM_VER_21 = 21;  // v21（12/25 鶴岡）：工務店の分析の「✕」を「不適」に（bunseki.js v5。点数の付け方は同じ）
 // v20（12/24）：報告書の画面から、記録書作成で作った記録書の一覧（kirokusho.html#list）へ。見てよいのは管理者と社員
 // v19（12/24）：工務店の分析の部位に、評価項目 30v10 の新しい項目を足す（bunseki.js v4）
 // v18（12/24 鶴岡）：評価項目は文だけの直しならすぐ反映（版は上げない）。★・減点値・追加・廃止や「次の版へ」に印を付けた直しは次の版の案へ
@@ -481,9 +481,12 @@ function drawMaster(){
 // 集計の切り替え（v12）：週の集計／工務店の分析
 const weekTabs = v => '<div class="mtabs wt">' + [['week', '週の集計'], ['bunseki', '工務店の分析']].map(x => '<button data-wt="' + x[0] + '" aria-pressed="' + (x[0] === v) + '">' + x[1] + '</button>').join('') + '</div>';
 const weekTabsOn = () => document.querySelectorAll('[data-wt]').forEach(b => b.onclick = () => go(b.dataset.wt));
+let BK = null, BKSRC = '';
 function drawBunseki(D){
   if (!$('#bk')) { $('#main').innerHTML = weekTabs('bunseki') + '<div id="bk"></div>'; weekTabsOn(); }
-  BUNSEKI.draw($('#bk'), BUNSEKI.unpack(D), { parts: ['company', 'kantoku', 'hikaku'], bui: true });
+  if (!D.js) { $('#bk').innerHTML = '<div class="panel">' + (DEMO ? '見本では工務店の分析を出しません。' : '読み込んでいます…') + '</div>'; return; }   // js のない前の覚え：新しい中身が届くと描き直す
+  if (BKSRC !== D.js) { BK = new Function(D.js + '\n;return BUNSEKI;')(); BKSRC = D.js; }
+  BK.draw($('#bk'), BK.unpack(D), { parts: ['company', 'kantoku', 'hikaku'], bui: true });
 }
 function drawWeek(D){
   const n = v => v === '' || v === null || v === undefined ? '—' : v;
@@ -667,19 +670,8 @@ async function demoCall(fn, a){
   if (fn === 'apiMasters') return { tabs: ['M_評価項目'], ver: { cur: 11 } };
   if (fn === 'apiMasterRows') return { head: ['項目ID', '項目名'], show: ['項目ID', '項目名'], key: ['項目ID'], ver: { cur: 11 }, rows: DEMO_D.items.map(i => ({ _k: i.id, 項目ID: i.id, 項目名: i.name })) };
   if (fn === 'apiWeekly') return { at: '見本', rows: [] };
-  if (fn === 'apiBunseki') return demoBunseki();
+  if (fn === 'apiBunseki') return {};
   throw new Error('見本では使えません');
-}
-// ?demo=1 の工務店の分析：架空の数字。受け口 admBunseki と同じ形
-function demoBunseki(){
-  const N = ['基礎配筋', '上棟', '防水'], items = N.flatMap((p, i) => Array.from({ length: 12 }, (_, j) => [p + '-' + String(j + 1).padStart(2, '0'), p + 'の項目' + (j + 1), j % 3 ? 0 : 1, 'P' + i])), now = new Date(), rows = [];
-  let z = 7; const r = () => (z = z * 16807 % 2147483647) / 2147483647;
-  for (let m = 13; m >= 0; m--) ['C00001', 'C00001', 'C00002'].concat(m ? [] : ['C00003']).forEach(co => N.forEach((p, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - m, 1), ok = [], ng = []; let sc = 100;
-    for (let j = 0; j < 12; j++) { const x = i * 12 + j; if (r() < .05) continue; if (r() < .06 + .02 * (j % 5)) { ng.push(x); sc -= items[x][2] ? 5 : 3; } else ok.push(x); }
-    rows.push([co, r() < .1 ? '' : co === 'C00001' ? (r() < .5 ? 'H1' : 'H2') : 'H3', 'P' + i, d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), sc, ng.length, ok, ng, m > 11 ? 1 : 0]);
-  }));
-  return { at: '見本', cos: [['C00001', 'A工務店'], ['C00002', 'B工務店'], ['C00003', 'C工務店']], sup: { H1: '監督1', H2: '監督2', H3: '監督3' }, procs: N.map((p, i) => ['P' + i, p]), items, rows, skip: { c: 2, noCo: 1 } };
 }
 $('#dlgf').addEventListener('submit', e => { const s = e.submitter; if (s && s.value === 'ok') { const t = $('#rsn'); if (t && t.required && !t.value.trim()) { e.preventDefault(); t.focus(); } } });
 $('#gear').onclick = () => ask('設定', '<p>この端末からログアウトします。もう一度使うときは、管理者から新しい招待コードをもらいます。</p>', 'ログアウト', null, async () => ZAPP.logout());
