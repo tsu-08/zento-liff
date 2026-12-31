@@ -157,7 +157,8 @@
 <div id="penv"><div class="prail"><button class="pb" aria-label="やめる" title="やめる" onclick="penClose()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="pb" aria-label="1つ戻す" title="1つ戻す" onclick="penUndo()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="pb ps" aria-label="保存" title="保存" onclick="penSave()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></button></div><canvas id="pcv"></canvas><div class="ptool"><button data-t="pen" class="on" onclick="penTool('pen')" aria-label="手描き" title="手描き"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></b></button><button data-t="arrow" onclick="penTool('arrow')" aria-label="矢印" title="矢印"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg></b></button><button data-t="circle" onclick="penTool('circle')" aria-label="丸" title="丸"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg></b></button><button data-t="erase" onclick="penTool('erase')" aria-label="消しゴム" title="消しゴム"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17l9-9 6 6-6 6H6z"/><path d="M12 20h9"/><path d="M9 11l6 6"/></svg></b></button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 20;   // v20（12/25 鶴岡）：判定の表記「✕」「不合格」を「不適」に（データの値は「不合格」のまま）
+const KN_VER = 21;   // v21（12/31）：招待コードの画面を、裏の送信や電波の戻りで検査の画面に描き替えない
+const KN_VER_20 = 20;   // v20（12/25 鶴岡）：判定の表記「✕」「不合格」を「不適」に（データの値は「不合格」のまま）
 const KN_VER_19 = 19;   // v19（12/19 鶴岡）：2本指で拡大・ずらし（つまんだときに塗りつぶしになる不具合を直す）。拡大したまま書ける
 const KN_VER_18 = 18;   // v18（12/19 鶴岡）：書く画面は上に ✕・戻す・✓保存（アイコン）、下に書く道具
 const KN_VER_17 = 17;   // v17（12/19 鶴岡）：書く画面は説明文なし・ボタンはアイコンだけ
@@ -214,12 +215,15 @@ let me = LS.get('me'), master = LS.get('master'), cases = LS.get('cases') || [],
 
 // ===== 始め：案件一覧と項目マスタを読み込む（失敗しても端末の分で始められる。つながったら自動で読み直す） =====
 let initOk = false;
+const joined = () => DEMO || ZAPP.app;   // v21：端末の登録がないとき（招待コードの画面）は、読み込みも送信も描き直しもしない
 async function init() {
+  if (!joined()) return;
   try {
     const d = await post({ a: 'knInit', proc: 'BS' });
     if (d && d.ok) { me = d.me; master = d.master; cases = d.cases || []; LS.set('me', me); LS.set('master', master); LS.set('cases', cases); initOk = true; }
   } catch (e) { }
   if (!initOk) setTimeout(() => { if (navigator.onLine) init(); }, 30000);
+  if (!joined()) return;
   if (view === 'list') { if ((document.activeElement || {}).id === 'cq') drawCases(); else drawList(); }
 }
 window.addEventListener('online', () => { if (!initOk) init(); kick(); });
@@ -240,6 +244,7 @@ async function drawList() {
   const row = i => { const s = st(i); return '<button class="row" onclick="openInsp(\'' + esc(i.key) + '\')"><div class="tx"><div class="t">' + esc(i.name) + '</div><div class="s">' + esc(i.tpl || i.procName) + '・' + esc(i.start.slice(5, 16)) + '・' + s[2] + '</div></div><span class="chip ' + s[1] + '">' + s[0] + '</span><span class="chev"></span></button>'; };
   const mst = master ? 'マスタ ' + esc(master.ver) + ' 取得済み' : '<span class="err">マスタがまだです。電波のよいところで開いてください</span>';
   const ph = phs.filter(x => !x.sent && !x.gone && x.blob);
+  if (!joined()) return;
   app.innerHTML = '<div class="lt"><span class="sp"></span>' + (ZAPP.app ? '<button class="tb" aria-label="設定" style="color:var(--sub)" onclick="settings()">' + zi('gear', 26) + '</button>' : '') + '</div>'
     + '<h1 class="large">検査</h1><div class="sub" style="margin:0 4px 12px">' + mst + (DEMO ? '　<b>見本（送りません）</b>' : '') + '</div>'
     + (act.length ? '<div class="gh">入力中・送信待ち（7日さわらないと消えます）</div><div class="grp">' + act.map(row).join('') + '</div>' : '')
@@ -759,7 +764,7 @@ function dirty(key, photo) {   // 変えたら版を上げる（送った版と�
 }
 async function kick(now) {
   if (busy) { if (now) setTimeout(kick, 2000); return; }
-  if (!navigator.onLine) return;
+  if (!navigator.onLine || !joined()) return;
   busy = true; clearTimeout(timer); let fail = false;
   try {
     for (const i of await DB.all('insp')) {
@@ -796,6 +801,7 @@ async function kick(now) {
     for (const i of await DB.all('insp')) if (i.sentAll && new Date(i.end.replace(/\//g, '-').replace(' ', 'T')).getTime() < old) { for (const p of await DB.phOf(i.key)) await DB.del('ph', p.pk); await DB.del('insp', i.key); }
   } catch (e) { fail = true; }
   busy = false;
+  if (!joined()) return;
   if (fail) timer = setTimeout(kick, 30000);
   if (view === 'insp') drawInsp(); else if (view === 'list' && (document.activeElement || {}).id !== 'cq') drawList();   // 探している途中は描き直さない
 }
