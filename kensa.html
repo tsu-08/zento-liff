@@ -24,7 +24,7 @@
 <meta name="theme-color" content="#1f7a6d">
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <script src="app-auth.js?v=5"></script>
-<script src="app-nav.js?v=6"></script>
+<script src="app-nav.js?v=7"></script>
 <style>
   :root { --bg:#f2f2f7; --card:#fff; --ink:#1d2421; --sub:#5d6b65; --line:#dde3df; --acc:#1f7a6d; --warn:#b4541a; --warnbg:#fdf1e8; --ok:#2e7d32; --ng:#c62828; --blue:#1a73e8; }
   @media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1a201d; --ink:#e8eeeb; --sub:#9aa8a1; --line:#2c3531; --acc:#4fb8a6; --warn:#f0a36b; --warnbg:#2b2018; } }
@@ -157,7 +157,8 @@
 <div id="penv"><div class="prail"><button class="pb" aria-label="やめる" title="やめる" onclick="penClose()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="pb" aria-label="1つ戻す" title="1つ戻す" onclick="penUndo()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="pb ps" aria-label="保存" title="保存" onclick="penSave()"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></button></div><canvas id="pcv"></canvas><div class="ptool"><button data-t="pen" class="on" onclick="penTool('pen')" aria-label="手描き" title="手描き"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></b></button><button data-t="arrow" onclick="penTool('arrow')" aria-label="矢印" title="矢印"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg></b></button><button data-t="circle" onclick="penTool('circle')" aria-label="丸" title="丸"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg></b></button><button data-t="erase" onclick="penTool('erase')" aria-label="消しゴム" title="消しゴム"><b><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17l9-9 6 6-6 6H6z"/><path d="M12 20h9"/><path d="M9 11l6 6"/></svg></b></button></div></div>
 <input id="libfile" type="file" accept="image/*" multiple style="display:none" onchange="libAdd(this)">
 <script>
-const KN_VER = 21;   // v21（12/31）：招待コードの画面を、裏の送信や電波の戻りで検査の画面に描き替えない
+const KN_VER = 22;   // v22（1/2）：工程を防水に決め打ちしない。シートの工程コード（proc）で検査の工程を決める（2月から10工程：12/25 鶴岡）
+const KN_VER_21 = 21;   // v21（12/31）：招待コードの画面を、裏の送信や電波の戻りで検査の画面に描き替えない
 const KN_VER_20 = 20;   // v20（12/25 鶴岡）：判定の表記「✕」「不合格」を「不適」に（データの値は「不合格」のまま）
 const KN_VER_19 = 19;   // v19（12/19 鶴岡）：2本指で拡大・ずらし（つまんだときに塗りつぶしになる不具合を直す）。拡大したまま書ける
 const KN_VER_18 = 18;   // v18（12/19 鶴岡）：書く画面は上に ✕・戻す・✓保存（アイコン）、下に書く道具
@@ -219,7 +220,7 @@ const joined = () => DEMO || ZAPP.app;   // v21：端末の登録がないとき
 async function init() {
   if (!joined()) return;
   try {
-    const d = await post({ a: 'knInit', proc: 'BS' });
+    const d = await post({ a: 'knInit', proc: 'ALL' });   // v22：全工程の項目とシート（受け口 v52.51〜）
     if (d && d.ok) { me = d.me; master = d.master; cases = d.cases || []; LS.set('me', me); LS.set('master', master); LS.set('cases', cases); initOk = true; }
   } catch (e) { }
   if (!initOk) setTimeout(() => { if (navigator.onLine) init(); }, 30000);
@@ -280,7 +281,7 @@ async function openCase(id) {
 // シートの行は共通の項目ID（採点する）か、メーカー独自（項目IDなし・採点しない：12/16 鶴岡）。受け口が master.sheets を返さないあいだは、構造で分けた仮のシート2つを使う
 function sheetsOf() {
   if (master && master.sheets && master.sheets.length) return master.sheets;
-  const by = want => (master.items || []).filter(it => !it.struct || it.struct.split(/[,、]/).some(x => want.indexOf(x.trim()) >= 0)).sort((a, b) => a.order - b.order).map(it => ({ id: it.id, name: it.name, star: !!it.star }));
+  const by = want => (master.items || []).filter(it => (!it.proc || it.proc === 'BS')).filter(it => !it.struct || it.struct.split(/[,、]/).some(x => want.indexOf(x.trim()) >= 0)).sort((a, b) => a.order - b.order).map(it => ({ id: it.id, name: it.name, star: !!it.star }));
   return [{ id: 'TMP-W', name: '防水検査（木造）', group: '新築現場インスペクションB', items: by(['在来', '枠組']) }, { id: 'TMP-S', name: '防水検査（鉄骨・ユニット）', group: '新築現場インスペクションB', items: by(['鉄骨', 'ユニット']) }];
 }
 let tplGroup = '', tplQ = '';
@@ -319,11 +320,13 @@ function makeInsp(id, sid, n) {
     : { id: 'X:' + sh.id + ':' + (n + 1), name: it.name, star: !!it.star, own: true });   // メーカー独自：写真と対象外だけ。採点しない
   KEYT = Math.max(Math.floor(Date.now() / 1000) * 1000, KEYT + 1000); const now = new Date(KEYT);   // 続けて足しても検査の番号が重ならないよう1秒ずつずらす
   const key = 'AP-' + (me && me.pid || 'H00000') + '-' + String(now.getFullYear()).slice(2) + pad(now.getMonth() + 1) + pad(now.getDate()) + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
-  const insp = { key, anken: c.id, bk: c.bk || '', name: c.name, proc: 'BS', procName: '防水', struct: '', sheet: sh.id, group: sh.group || '', ver: master.ver, items,
+  const proc = sh.proc || 'BS';   // v22：シートの工程コード。返ってこないシート（今までの防水の2枚など）は防水
+  const insp = { key, anken: c.id, bk: c.bk || '', name: c.name, proc, procName: sh.procName || PROCN[proc] || proc, struct: '', sheet: sh.id, group: sh.group || '', ver: master.ver, items,
     start: ymdhm(now), date: ymd(now), by: me && me.pid || '', byName: me && me.name || '', board: BOARD_NAME,
     tpl: sh.name, judge: {}, upd: {}, cmt: {}, grpN: 0, st: '入力中', draftAt: '', sentAll: false };
   return insp;
 }
+const PROCN = { YR: '遣り方', HK: '基礎配筋', AC: 'アンカー', KK: '基礎完成', JT: '上棟', BS: '防水', DN: '断熱', ZS: '内部造作下地', ZK: '内部造作完了', GK: '外装完了', SK: '竣工', CM: '中間気密', SM: '竣工気密', GA: '外構', ET: 'その他' };   // M_工程（v22）
 const structOf = s => !s ? '' : /鉄骨|ユニット/.test(s) ? '鉄骨・ユニット' : /在来|枠組|木造/.test(s) ? '木造' : '';
 
 // ===== 検査詳細 =====
@@ -342,7 +345,7 @@ async function backList() {   // 2：何も入れていない検査（写真な�
   cur && cases.some(c => c.id === cur.anken) ? openCase(cur.anken) : drawList();
 }
 function drawInsp() {
-  document.title = cur.name + ' 防水';
+  document.title = cur.name + ' ' + (cur.procName || '');
   const done = cur.st === 'おわり';
   const un = curPh.filter(p => !p.sent).length;
   const row = (r, i) => {
@@ -359,7 +362,7 @@ function drawInsp() {
       + (done ? '' : '<button class="cam" aria-label="撮る" onclick="camOpen(' + i + ')">' + CAM_SVG + '</button>') + '</div>' + (OPENROW === r.id ? rowDetail(r, i, ph, done) : '');
   };
   app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="backList()">' + BACK + '</button><span class="sp"></span>' + SHBTN() + '</div>'
-    + '<h2 style="margin:0 0 10px">' + esc(cur.name) + '<div class="sub">' + esc(cur.tpl || '防水') + '</div></h2>'
+    + '<h2 style="margin:0 0 10px">' + esc(cur.name) + '<div class="sub">' + esc(cur.tpl || cur.procName || '') + '</div></h2>'
     + '<div class="syncbar"><span>下書きの自動送信<br>' + (cur.draftAt ? '下書き送信済み ' + esc(cur.draftAt.slice(11)) : 'まだ送っていません（電波があれば自動で送ります）') + '</span><span class="sp"></span>' + (un ? '<span class="chip wait">未送信 ' + un + '枚</span>' : cur.draftAt && cur.savedRev === (cur.rev || 0) ? '<span class="chip done">送信済み</span>' : (cur.rev ? '<span class="chip wait">送信待ち</span>' : '')) + '</div>'
     + '<div class="grp">' + rowsOf().map(row).join('') + '</div>'
     + (done ? '<p class="hint">検査おわり ' + esc(cur.end || '') + '</p>'
@@ -426,7 +429,7 @@ function drawItem() {
         : '<p class="sub">まだ撮っていません</p>') + '</div>';
   }
   app.innerHTML = '<div class="lt stk"><button class="tb" aria-label="戻る" onclick="openInsp(\'' + esc(cur.key) + '\')">' + BACK + '</button><span class="sp"></span>' + (r.id === '__S' ? '' : SHBTN()) + '</div>'
-    + '<h2>' + (r.sp ? '' : curIdx + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + '</h2><div class="sub" style="margin:0 0 10px">' + esc(cur.name) + '　' + esc(cur.tpl || '防水') + '</div>' + body;
+    + '<h2>' + (r.sp ? '' : curIdx + '. ') + esc(r.name) + (r.star ? '<span class="star">★</span>' : '') + '</h2><div class="sub" style="margin:0 0 10px">' + esc(cur.name) + '　' + esc(cur.tpl || cur.procName || '') + '</div>' + body;
   ph.forEach(p => { if (p.src === 'アプリ撮影' && p.blob && p.ok == null) verify(p); });
 }
 function thumbs(L, done) {
